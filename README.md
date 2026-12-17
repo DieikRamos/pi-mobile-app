@@ -31,8 +31,10 @@ Watch replies stream, inspect thinking and tool calls live, answer `pi` dialogs 
 Requires Node.js 22+ and [`pi`](https://pi.dev) installed. No repository clone, build or npm install needed — Pi downloads the complete package: extension, hub and prebuilt PWA.
 
 ```bash
-pi install git:github.com/DieikRamos/pi-mobile-app@v0.5.5
+pi install git:github.com/DieikRamos/pi-mobile-app
 ```
+
+This tracks `main`, so `pi update --extensions` picks up new commits. To pin this exact release instead, use `pi install git:github.com/DieikRamos/pi-mobile-app@v0.5.5` (pinned tags stay fixed and must be reinstalled with a newer tag).
 
 Start `pi` in any project and run:
 
@@ -42,7 +44,7 @@ Start `pi` in any project and run:
 
 The extension starts the hub automatically and prints a **scannable terminal QR code**, the phone URL and the 6-character pairing code. Scan the QR or open the URL on your phone on the same Wi‑Fi and pair. On Android, the PWA shows an install popup with a **Download APK from GitHub** button (direct asset from [GitHub Releases](https://github.com/DieikRamos/pi-mobile-app/releases/latest)); the APK is not bundled or served by the hub.
 
-- **Update:** re-run `pi install` with a newer release tag, or omit `@v0.5.5` to track `main` and run `pi update --extensions`.
+- **Update:** run `pi update --extensions` (unpinned installs follow `main`). After an update, run `/reload` inside pi or restart pi to load the new extension code. If you installed a pinned tag such as `@v0.5.5`, run `pi install git:github.com/DieikRamos/pi-mobile-app` once to switch to the unpinned source; future `pi update --extensions` calls will then update it automatically.
 - **Remove:** `pi remove git:github.com/DieikRamos/pi-mobile-app`.
 - **Private repository note:** if the repository is not public, authenticate `git` on the computer first (`gh auth setup-git`) so Pi can clone it.
 - **Pi package gallery ready:** the root package declares `"keywords": ["pi-package"]`, `pi.extensions`, `pi.changelogPath` and ships the prebuilt PWA (`web/dist`); publish it to npm to make `pi install npm:pi-mobile-app` available in the [Pi package gallery](https://pi.dev/packages).

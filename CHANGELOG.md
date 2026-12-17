@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- README quick install now uses the unpinned git Pi package
+  (`pi install git:github.com/DieikRamos/pi-mobile-app`) so
+  `pi update --extensions` follows `main`; pinned tags are documented as fixed.
+
 ## [0.5.5] - 2026-12-17
 
 ### Added
