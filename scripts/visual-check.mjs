@@ -32,9 +32,13 @@ fs.mkdirSync(SHOTS, { recursive: true });
 
 // Deterministic "saved sessions" store for the hub (project folder fixtures).
 const VISUAL_SESSIONS = path.join(ROOT, ".tmp", "visual-sessions");
-const DEMO_CWD = "/home/demo/code-projects/pi-mobile-app";
+const DEMO_CWD = "/tmp/pi-mobile-demo/projects/pi-mobile-app";
 fs.rmSync(VISUAL_SESSIONS, { recursive: true, force: true });
-const savedDir = path.join(VISUAL_SESSIONS, "--home-demo-code-projects-pi-mobile-app--");
+fs.rmSync("/tmp/pi-mobile-demo", { recursive: true, force: true });
+fs.mkdirSync(path.join(DEMO_CWD, "src"), { recursive: true });
+fs.writeFileSync(path.join(DEMO_CWD, "README.md"), "# demo project\n");
+fs.writeFileSync(path.join(DEMO_CWD, "src", "auth.ts"), "export const auth = true;\n");
+const savedDir = path.join(VISUAL_SESSIONS, "--tmp-pi-mobile-demo-projects-pi-mobile-app--");
 fs.mkdirSync(savedDir, { recursive: true });
 const savedFile = path.join(savedDir, "2026-12-17T01-00-00-000Z_saved-demo-1.jsonl");
 fs.writeFileSync(
@@ -216,19 +220,19 @@ const demoSummary = {
   thinkingLevel: "high",
   busy: false,
   startedAt: now - 200000,
-  hostname: "demo-desktop",
+  hostname: "pi-desktop",
   pid: 4242,
 };
 
 const secondSummary = {
   id: "sess-demo-2",
   name: "api-keys",
-  cwd: "/home/demo/code-projects/api-gateway",
+  cwd: "/tmp/pi-mobile-demo/projects/api-gateway",
   model: { provider: "opencode-go", id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash" },
   thinkingLevel: "low",
   busy: true,
   startedAt: now - 60000,
-  hostname: "demo-desktop",
+  hostname: "pi-desktop",
   pid: 4343,
 };
 
@@ -266,12 +270,12 @@ const receivedCmds = [];
 const dialogSummary = {
   id: "sess-demo-3",
   name: "deploy",
-  cwd: "/home/demo/code-projects/my-app",
+  cwd: "/tmp/pi-mobile-demo/projects/my-app",
   model: { provider: "anthropic", id: "claude-sonnet-4-5", name: "Claude Sonnet 4.5" },
   thinkingLevel: "low",
   busy: true,
   startedAt: now - 5000,
-  hostname: "demo-desktop",
+  hostname: "pi-desktop",
   pid: 4444,
   uiPrompt: {
     kind: "confirm",

@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versioning follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [0.6.2] - 2026-12-17
+
+### Changed
+- **Sanitized test fixtures and screenshots**: replaced hardcoded personal
+  home paths and machine hostnames with generic demo fixture paths
+  (`/tmp/pi-mobile-demo/...`), `pi-desktop` fixture hostnames and a generic
+  placeholder address (`192.168.0.10`) in test fixtures and the pairing error
+  example; regenerated `docs/screens/` screenshots. No personal LAN IP or
+  hostname remains in source/docs.
+- Rebuilt `web/dist` and the Android APK so the packaged PWA uses the
+  sanitized placeholder; version **0.6.2** (`versionCode 14` / `versionName
+  "0.6.2"`).
+
 ## [0.6.1] - 2026-12-17
 
 ### Added
@@ -23,8 +38,6 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 - Version **0.6.1** (`versionCode 13` / `versionName "0.6.1"`); README quick
   install and standalone-server sections document the slash commands clearly.
-
-## [Unreleased]
 
 ## [0.6.0] - 2026-12-17
 
@@ -270,7 +283,8 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.6...v0.6.0
 [0.5.6]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.5...v0.5.6

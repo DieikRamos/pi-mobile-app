@@ -87,12 +87,12 @@ ext.send(
     session: {
       id: "native-test-1",
       name: "native-test",
-      cwd: "/home/demo/code-projects/pi-mobile-app",
+      cwd: "/tmp/pi-mobile-demo/projects/pi-mobile-app",
       model: { provider: "test", id: "test-model", name: "Test Model" },
       thinkingLevel: "low",
       busy: false,
       startedAt: Date.now(),
-      hostname: "demo-server",
+      hostname: "pi-desktop",
       pid: 1,
     },
     messages: [

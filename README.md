@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/DieikRamos/pi-mobile-app"><img src="https://img.shields.io/badge/repo-DieikRamos%2Fpi--mobile--app-8b7cf6?logo=github" alt="Repository" /></a>
-  <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.6.1-8b7cf6" alt="Version 0.6.1" /></a>
+  <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.6.2-8b7cf6" alt="Version 0.6.2" /></a>
   <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/release-APK%20download-8b7cf6?logo=android&logoColor=white" alt="Download APK" /></a>
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" />
   <img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2022-339933?logo=node.js&logoColor=white" alt="Node.js 22+" />
@@ -34,7 +34,7 @@ Requires Node.js 22+ and [`pi`](https://pi.dev) installed. No repository clone, 
 pi install git:github.com/DieikRamos/pi-mobile-app
 ```
 
-This tracks `main`, so `pi update --extensions` picks up new commits. To pin this exact release instead, use `pi install git:github.com/DieikRamos/pi-mobile-app@v0.6.1` (pinned tags stay fixed and must be reinstalled with a newer tag).
+This tracks `main`, so `pi update --extensions` picks up new commits. To pin this exact release instead, use `pi install git:github.com/DieikRamos/pi-mobile-app@v0.6.2` (pinned tags stay fixed and must be reinstalled with a newer tag).
 
 Start `pi` in any project and run:
 
@@ -55,7 +55,7 @@ Inside pi you can also control the server without leaving the prompt:
 
 After an extension update, run `/reload` inside pi (or restart pi) so the new `/mobile-server` commands are loaded.
 
-- **Update:** run `pi update --extensions` (unpinned installs follow `main`). After an update, run `/reload` inside pi or restart pi to load the new extension code. If you installed a pinned tag such as `@v0.6.1`, run `pi install git:github.com/DieikRamos/pi-mobile-app` once to switch to the unpinned source; future `pi update --extensions` calls will then update it automatically.
+- **Update:** run `pi update --extensions` (unpinned installs follow `main`). After an update, run `/reload` inside pi or restart pi to load the new extension code. If you installed a pinned tag such as `@v0.6.2`, run `pi install git:github.com/DieikRamos/pi-mobile-app` once to switch to the unpinned source; future `pi update --extensions` calls will then update it automatically.
 - **Remove:** `pi remove git:github.com/DieikRamos/pi-mobile-app`.
 - **Private repository note:** if the repository is not public, authenticate `git` on the computer first (`gh auth setup-git`) so Pi can clone it.
 - **Pi package gallery ready:** the root package declares `"keywords": ["pi-package"]`, `pi.extensions`, `pi.changelogPath` and ships the prebuilt PWA (`web/dist`); publish it to npm to make `pi install npm:pi-mobile-app` available in the [Pi package gallery](https://pi.dev/packages).
@@ -543,7 +543,7 @@ Contributions are very welcome! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
 ## Changelog
 
-Full version history is in [`CHANGELOG.md`](CHANGELOG.md). Latest version: **0.6.1** (`/mobile-server start|stop|status` slash commands inside pi for the detached server; standalone `pi-mobile` start/stop/status/pair CLI without opening pi; idle shutdown of hub-managed pi processes with automatic resume; foreground notification routing — silent for the active session, in-app toast for another session, system notifications in background; in-app QR scanner with auto-pairing; highlighted Android APK CTA; one-command `pi install` package with prebuilt PWA; desktop web layout; English UI and docs).
+Full version history is in [`CHANGELOG.md`](CHANGELOG.md). Latest version: **0.6.2** (sanitized fixtures/screenshots with generic paths, hostnames and placeholder addresses; `/mobile-server start|stop|status` slash commands inside pi for the detached server; standalone `pi-mobile` start/stop/status/pair CLI without opening pi; idle shutdown of hub-managed pi processes with automatic resume; foreground notification routing — silent for the active session, in-app toast for another session, system notifications in background; in-app QR scanner with auto-pairing; highlighted Android APK CTA; one-command `pi install` package with prebuilt PWA; desktop web layout; English UI and docs).
 
 ## License
 
