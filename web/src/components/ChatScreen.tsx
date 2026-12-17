@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, Loader2, PanelLeft } from "lucide-react";
-import type { CommandInfo, Connection } from "../types";
+import type { CommandInfo, Connection, PromptImage } from "../types";
 import type { useBridge } from "../lib/useBridge";
 import { BUILTIN_COMMANDS, THINKING_DESCRIPTIONS, THINKING_LEVELS, mergeCommands } from "../lib/commands";
 import { homeShorten, modelLabel } from "../lib/format";
@@ -14,6 +14,9 @@ import { SavedSessionsSheet } from "./SavedSessions";
 import { sessionTitle } from "./SessionList";
 
 type ModelOption = { provider: string; id: string; name: string; reasoning?: boolean };
+
+// Slash commands handled by the app itself; they never carry image attachments.
+const APP_COMMANDS = new Set(["resume", "new", "model", "thinking", "compact", "name", "abort", "stop"]);
 
 export function ChatScreen({
   bridge,
@@ -154,11 +157,17 @@ export function ChatScreen({
 
   // Slash commands that the app handles itself; everything else goes to pi.
   const handleSend = useCallback(
-    async (text: string): Promise<{ ok: boolean; error?: string }> => {
+    async (text: string, images: PromptImage[] = []): Promise<{ ok: boolean; error?: string }> => {
       const match = /^\/([a-zA-Z0-9_:-]+)(?:\s+([\s\S]*))?$/.exec(text.trim());
-      if (!match) return sendPrompt(text);
+      if (!match) return sendPrompt(text, images);
       const name = match[1].toLowerCase();
       const args = (match[2] || "").trim();
+      if (images.length > 0) {
+        if (APP_COMMANDS.has(name)) {
+          return { ok: false, error: "Remova as imagens para usar este comando" };
+        }
+        return sendPrompt(text, images);
+      }
       switch (name) {
         case "resume":
           setSavedOpen(true);

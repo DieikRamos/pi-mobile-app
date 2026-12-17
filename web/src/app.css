@@ -1102,9 +1102,32 @@ code,
 .bubble-text {
   font-size: 15px;
   line-height: 1.5;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: #f1eeff;
+  min-width: 0;
+}
+
+.bubble .md {
+  color: #f1eeff;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.bubble .md p {
+  margin: 0 0 0.6em;
+}
+
+.bubble .md p:last-child {
+  margin-bottom: 0;
+}
+
+.bubble .md a {
+  color: #ddd4ff;
+  text-decoration-color: rgba(221, 212, 255, 0.55);
+}
+
+.bubble .md .code-block {
+  margin: 0.5em 0;
 }
 
 .msg-image {
@@ -2701,4 +2724,200 @@ code,
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/* ==========================================================================
+   Images (messages, tool results, attachments) and link/image lightbox
+   ========================================================================== */
+
+.image-thumb {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: zoom-in;
+  overflow: hidden;
+  text-align: left;
+  line-height: 0;
+}
+
+.image-thumb:focus-visible {
+  outline: 2px solid var(--accent-border);
+  outline-offset: 2px;
+}
+
+.msg-image {
+  border: 1px solid var(--border);
+  background: #0b0b12;
+}
+
+.bubble .image-thumb {
+  border-radius: 12px;
+}
+
+.bubble .msg-image {
+  max-height: 320px;
+  border-color: rgba(180, 164, 255, 0.18);
+}
+
+.custom-card .custom-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 8px;
+}
+
+.tool-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 12px 10px;
+}
+
+.tool-images .image-thumb {
+  flex: 0 1 auto;
+  max-width: min(100%, 360px);
+}
+
+.tool-images .msg-image {
+  max-height: 320px;
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+.image-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--safe-top) + 58px) 14px calc(var(--safe-bottom) + 18px);
+  background: rgba(3, 3, 5, 0.9);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: fade-in 0.16s ease both;
+}
+
+.image-lightbox img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 14px;
+  object-fit: contain;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+  border: 1px solid var(--border-strong);
+  background: #0b0b12;
+}
+
+.image-lightbox-close {
+  position: absolute;
+  top: calc(var(--safe-top) + 12px);
+  right: 14px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  background: rgba(23, 23, 33, 0.92);
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+/* Composer image attachments */
+
+.composer-file-input {
+  display: none;
+}
+
+.composer-attachments {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 4px 8px;
+  scrollbar-width: none;
+}
+
+.composer-attachments::-webkit-scrollbar {
+  display: none;
+}
+
+.attachment-chip {
+  position: relative;
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #101018;
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+  animation: fade-up 0.16s ease both;
+}
+
+.attachment-chip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.attachment-remove {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 5, 8, 0.78);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+.attachment-remove:disabled {
+  opacity: 0.45;
+}
+
+.attachment-loading {
+  display: grid;
+  place-items: center;
+  color: var(--accent-strong);
+}
+
+.composer-preparing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px 7px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+
+.attach-btn {
+  width: 34px;
+  height: 34px;
+  background: rgba(255, 255, 255, 0.055);
+  color: var(--text-dim);
+  border: 1px solid #2d2d3c;
+}
+
+.attach-btn:active {
+  color: var(--accent-strong);
+  border-color: var(--accent-border);
+}
+
+.attach-btn:disabled {
+  opacity: 0.38;
+}
+
+.composer-box.drop-active {
+  border-color: var(--accent-border);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.4), 0 0 0 3px rgba(139, 124, 246, 0.16);
 }

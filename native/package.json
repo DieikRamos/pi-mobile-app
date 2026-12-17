@@ -1,6 +1,6 @@
 {
   "name": "pi-mobile-native",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Capacitor Android shell for the Pi Mobile PWA",
   "scripts": {
@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",
+    "@capacitor/browser": "^7.0.5",
     "@capacitor/core": "^7.6.11"
   },
   "devDependencies": {

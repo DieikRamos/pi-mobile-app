@@ -5,6 +5,7 @@ import type {
   DialogResponse,
   FileSuggestion,
   ProjectSuggestion,
+  PromptImage,
   SavedSession,
   SessionDetail,
   SessionSummary,
@@ -425,8 +426,10 @@ export function useBridge(conn: Connection) {
   }, [conn, subscribe]);
 
   const sendPrompt = useCallback(
-    async (text: string) => {
-      const result = await command("prompt", { text });
+    async (text: string, images: PromptImage[] = []) => {
+      const payload: Record<string, unknown> = { text };
+      if (images.length > 0) payload.images = images;
+      const result = await command("prompt", payload);
       if (result.ok && navigator.vibrate) navigator.vibrate(8);
       return result;
     },

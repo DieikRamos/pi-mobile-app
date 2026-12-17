@@ -103,6 +103,7 @@ const PAIR = state.pairCode;
 // ---------------------------------------------------------------------------
 
 const now = Date.now();
+const DEMO_IMG_B64 = fs.readFileSync(path.join(ROOT, "web", "public", "icons", "icon-192.png")).toString("base64");
 const baseMessages = [
   {
     role: "user",
@@ -163,6 +164,47 @@ const baseMessages = [
     model: "claude-sonnet-4-5",
     usage: { input: 2100, output: 210, totalTokens: 2310 },
     timestamp: now - 160000,
+  },
+  {
+    role: "user",
+    content: [
+      { type: "text", text: "Olha esse print e me manda a documentação do pi." },
+      { type: "image", data: DEMO_IMG_B64, mimeType: "image/png" },
+    ],
+    timestamp: now - 150000,
+  },
+  {
+    role: "assistant",
+    content: [
+      { type: "thinking", thinking: "O usuário mandou um print; vou conferir o arquivo e responder com o link." },
+      { type: "text", text: "Recebi o print. A documentação oficial está em [pi.dev/docs](https://pi.dev/docs)." },
+      { type: "toolCall", id: "call_demo_img", name: "read", arguments: { path: "docs/screens/03-chat.png" } },
+    ],
+    stopReason: "toolUse",
+    provider: "anthropic",
+    model: "claude-sonnet-4-5",
+    usage: { input: 1800, output: 70, totalTokens: 1870 },
+    timestamp: now - 149000,
+  },
+  {
+    role: "toolResult",
+    toolCallId: "call_demo_img",
+    toolName: "read",
+    content: [
+      { type: "text", text: "imagem lida: captura da tela de chat" },
+      { type: "image", data: DEMO_IMG_B64, mimeType: "image/png" },
+    ],
+    isError: false,
+    timestamp: now - 148000,
+  },
+  {
+    role: "assistant",
+    content: [{ type: "text", text: "Print carregado. Qualquer dúvida, é só chamar." }],
+    stopReason: "stop",
+    provider: "anthropic",
+    model: "claude-sonnet-4-5",
+    usage: { input: 1900, output: 30, totalTokens: 1930 },
+    timestamp: now - 147000,
   },
 ];
 
@@ -467,6 +509,13 @@ const context = await browser.newContext({
   colorScheme: "dark",
 });
 const page = await context.newPage();
+await page.addInitScript(() => {
+  window.__openedLinks = [];
+  window.open = (url, target, features) => {
+    window.__openedLinks.push({ url: String(url || ""), target: String(target || ""), features: String(features || "") });
+    return null;
+  };
+});
 const consoleErrors = [];
 page.on("console", (msg) => {
   if (msg.type() === "error") consoleErrors.push(msg.text());
@@ -519,6 +568,40 @@ await shot("03-chat.png");
 check("chat shows session title and model", (await page.locator(".topbar-name").innerText()) === "refactor auth" && (await page.locator(".topbar-sub").innerText()).includes("Claude Sonnet 4.5"));
 check("tool cards rendered from snapshot", (await page.locator(".tool").count()) >= 2);
 check("markdown code block rendered", (await page.locator(".md .code-block").count()) >= 1);
+
+// 3b. Images (user attachment + tool result) render inline, link opens outside the app.
+await page.waitForFunction(() => {
+  const img = document.querySelector(".msg-user .image-thumb .msg-image");
+  return Boolean(img && img.complete && img.naturalWidth > 0);
+}, null, { timeout: 5000 });
+check("user attached image renders inline", (await page.locator(".msg-user .image-thumb .msg-image").count()) >= 1);
+await page.waitForFunction(() => {
+  const img = document.querySelector(".tool-images .image-thumb .msg-image");
+  return Boolean(img && img.complete && img.naturalWidth > 0);
+}, null, { timeout: 5000 });
+check("tool result image renders inline", (await page.locator(".tool-images .image-thumb .msg-image").count()) >= 1);
+await page.locator('.md a[href*="pi.dev"]').first().scrollIntoViewIfNeeded();
+await sleep(300);
+await shot("25-links-images.png");
+const linksBefore = await page.evaluate(() => window.__openedLinks.length);
+await page.locator('.md a[href*="pi.dev"]').first().click();
+await sleep(200);
+const openedLinks = await page.evaluate(() => window.__openedLinks);
+check("markdown link opens externally", openedLinks.length > linksBefore && openedLinks.some((item) => item.url.includes("pi.dev")) && page.url().startsWith(BASE), JSON.stringify(openedLinks));
+await page.locator(".tool-images .image-thumb").first().scrollIntoViewIfNeeded();
+await sleep(250);
+await shot("26-tool-image.png");
+await page.locator(".tool-images .image-thumb").first().click();
+await page.waitForSelector(".image-lightbox img", { timeout: 5000 });
+await page.waitForFunction(() => {
+  const img = document.querySelector(".image-lightbox img");
+  return Boolean(img && img.complete && img.naturalWidth > 0);
+}, null, { timeout: 5000 });
+check("clicking an image opens the lightbox", true);
+await sleep(250);
+await shot("27-image-lightbox.png");
+await page.locator(".image-lightbox-close").click();
+await page.waitForSelector(".image-lightbox", { state: "detached" });
 
 // 4. Drawer
 await page.locator('button[aria-label="Abrir sessões"]').click();

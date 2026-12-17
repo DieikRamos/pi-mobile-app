@@ -17,8 +17,9 @@ import {
   Wrench,
   XCircle,
 } from "lucide-react";
-import type { AgentMessage, ToolCallBlock, ToolRun } from "../types";
-import { contentText, formatDuration, prettyArgs, stripAnsi, toolArgs, toolSummary } from "../lib/format";
+import type { AgentMessage, ContentBlock, ToolCallBlock, ToolRun } from "../types";
+import { formatDuration, prettyArgs, stripAnsi, toolArgs, toolSummary } from "../lib/format";
+import { ImageBlock } from "./ImageBlock";
 
 function ToolIcon({ name }: { name: string }) {
   const props = { size: 16, strokeWidth: 2 };
@@ -78,10 +79,28 @@ export function ToolCard({
   const args = toolArgs(block);
   const summary = toolSummary(name, args);
   const status = toolStatus(block, resultMessage, run);
-  const resultText = resultMessage ? stripAnsi(contentText(resultMessage.content)) : "";
+  const resultContent = resultMessage?.content;
+  const resultBlocks: ContentBlock[] = Array.isArray(resultContent)
+    ? (resultContent as ContentBlock[])
+    : typeof resultContent === "string" && resultContent
+      ? [{ type: "text", text: resultContent }]
+      : [];
+  const resultImages = resultBlocks.filter(
+    (item): item is Extract<ContentBlock, { type: "image" }> => item?.type === "image",
+  );
+  const resultText = resultMessage
+    ? stripAnsi(
+        typeof resultContent === "string"
+          ? resultContent
+          : resultBlocks
+              .filter((item): item is Extract<ContentBlock, { type: "text" }> => item?.type === "text")
+              .map((item) => item.text || "")
+              .join("\n"),
+      )
+    : "";
   const output = resultText || stripAnsi(run?.output || "");
   const duration = formatDuration(run?.durationMs);
-  const hasDetails = Boolean(Object.keys(args).length || output || block._partialArgs);
+  const hasDetails = Boolean(Object.keys(args).length || output || resultImages.length || block._partialArgs);
 
   const showPreview = name === "bash" || name === "powershell" || name === "codemode";
   const lastLine = (() => {
@@ -116,8 +135,16 @@ export function ToolCard({
       </button>
 
       {!open && showPreview && lastLine && status !== "error" && <div className="tool-preview">{lastLine}</div>}
-      {!open && showPreview && status === "running" && !lastLine && (
+      {!open && showPreview && status === "running" && !lastLine && !resultImages.length && (
         <div className="tool-preview muted">executando…</div>
+      )}
+
+      {resultImages.length > 0 && (
+        <div className="tool-images" aria-label="Imagens do resultado">
+          {resultImages.map((image, index) => (
+            <ImageBlock key={index} block={image} className="tool-image" alt={`imagem ${index + 1}`} />
+          ))}
+        </div>
       )}
 
       {open && (
@@ -128,7 +155,7 @@ export function ToolCard({
               <pre className="tool-pre">{prettyArgs(args)}</pre>
             </div>
           )}
-          {(output || status === "running" || status === "error") && (
+          {(output || ((status === "running" || status === "error") && resultImages.length === 0)) && (
             <div className="tool-section">
               <div className="tool-label">{status === "running" ? "Saída (ao vivo)" : "Saída"}</div>
               <pre className="tool-pre tool-output">{output || (status === "running" ? "…" : "(sem saída)")}</pre>

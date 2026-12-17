@@ -50,6 +50,8 @@ fs.mkdirSync(SESSIONS_DIR, { recursive: true });
 fs.mkdirSync(path.join(WORKSPACE, "src"), { recursive: true });
 fs.writeFileSync(path.join(WORKSPACE, "hello.txt"), "olá mundo\n");
 fs.writeFileSync(path.join(WORKSPACE, "src", "app.ts"), "export const app = true;\n");
+const TEST_IMAGE_BASE64 = fs.readFileSync(path.join(ROOT, "web", "public", "icons", "icon-192.png")).toString("base64");
+const TEST_IMAGES = [{ type: "image", data: TEST_IMAGE_BASE64, mimeType: "image/png" }];
 
 // A saved (not live) session for this folder, so list_sessions + resume_session are exercised.
 const encodedWorkspace = "--" + WORKSPACE.replace(/^[\\/]/, "").replace(/[\\/:]/g, "-") + "--";
@@ -255,6 +257,37 @@ try {
   // 7. The pi process is still healthy after the bridge roundtrip.
   check("pi kept running through the bridge", piExited === null);
 
+  // 7b. Prompt with an image through the extension-backed live session.
+  events.length = 0;
+  assistantText = "";
+  settled = false;
+  settledEvent = null;
+  cmdResult = null;
+  ws.send(
+    JSON.stringify({
+      type: "cmd",
+      id: "e2e-prompt-image-1",
+      sessionId,
+      command: {
+        name: "prompt",
+        text: "Responda apenas com a palavra: imagem-ext",
+        images: TEST_IMAGES,
+      },
+    }),
+  );
+  for (let i = 0; i < 240 && !(cmdResult && settled); i++) await sleep(250);
+  check("image prompt through the extension is accepted", cmdResult?.ok === true, JSON.stringify(cmdResult));
+  const extUserImageEvent = events.find(
+    (e) =>
+      e.type === "message_end" &&
+      e.message?.role === "user" &&
+      Array.isArray(e.message.content) &&
+      e.message.content.some((b) => b?.type === "image" && b.data && typeof b.mimeType === "string"),
+  );
+  check("image prompt reaches the live pi session as a user image block", Boolean(extUserImageEvent), JSON.stringify(events.filter((e) => e.type === "message_end").map((e) => ({ role: e.message?.role, blocks: Array.isArray(e.message?.content) ? e.message.content.map((b) => b.type) : String(e.message?.content || "").slice(0, 60) }))).slice(0, 700));
+  check("assistant answers the image prompt through the extension", assistantText.toLowerCase().includes("imagem-ext"), JSON.stringify(assistantText));
+  check("agent settles after the image prompt", settled && settledEvent?.aborted === false);
+
   // 8. Hub recovery: if the hub dies, the extension respawns it and re-attaches the session.
   const oldPid = hubPid;
   ws.close();
@@ -380,6 +413,36 @@ try {
   await waitFor(() => managed.detail && managed.detail.id === managed.sessionId, 10000, "managed resubscribe");
   const managedRoles = managed.detail.messages.map((m) => m.role);
   check("managed transcript snapshot survives in the hub", managedRoles.includes("user") && managedRoles.includes("assistant") && managed.detail.status === "idle", JSON.stringify({ roles: managedRoles, status: managed.detail.status }));
+
+  // 10b. Prompt with an image on the managed (RPC) session.
+  managed.events.length = 0;
+  sendApp({
+    type: "cmd",
+    id: "mg-img-1",
+    sessionId: managed.sessionId,
+    command: { name: "prompt", text: "Responda apenas com a palavra: imagem-ok", images: TEST_IMAGES },
+  });
+  await waitFor(() => managed.results.has("mg-img-1"), 30000, "managed image prompt accepted");
+  check("managed session accepts a prompt with an image", managed.results.get("mg-img-1").ok === true, JSON.stringify(managed.results.get("mg-img-1")));
+  await waitFor(
+    () =>
+      managed.events.some(
+        (e) =>
+          e.type === "message_end" &&
+          e.message?.role === "user" &&
+          Array.isArray(e.message.content) &&
+          e.message.content.some((b) => b?.type === "image" && b.data && typeof b.mimeType === "string"),
+      ),
+    30000,
+    "managed user image event",
+  );
+  check("managed prompt forwards the image block to the real pi session", true);
+  await waitFor(() => managed.events.some((e) => e.type === "agent_settled"), 90000, "managed image agent_settled");
+  const managedImageText = managed.events
+    .filter((e) => e.type === "message_update")
+    .map((e) => (e.assistantMessageEvent?.type === "text_delta" ? e.assistantMessageEvent.delta : ""))
+    .join("");
+  check("managed assistant replies to the image prompt", managedImageText.toLowerCase().includes("imagem-ok"), JSON.stringify(managedImageText));
 
   // 11. Dialogs answered from the phone (confirm → select → input) through a real extension.
   sendApp({ type: "cmd", id: "mg-2", sessionId: managed.sessionId, command: { name: "prompt", text: "/asktest" } });

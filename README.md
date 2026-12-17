@@ -3,10 +3,10 @@
 Seu **pi** local, no seu bolso. Uma extensão do pi + um app (PWA instalável e APK Android) que conversa com suas sessões do pi pela rede local (Wi‑Fi), sem nuvem.
 
 <p align="center">
-  <img src="docs/screens/03-chat.png" width="240" alt="Chat do Pi Mobile" />
+  <img src="docs/screens/29-real-image-reply.png" width="240" alt="Prompt com imagem anexada e resposta real" />
   <img src="docs/screens/20-saved-sessions.png" width="240" alt="Sessões ativas + sessões salvas por pasta" />
   <img src="docs/screens/16-slash-commands.png" width="240" alt="Paleta de comandos /" />
-  <img src="docs/screens/17-at-files.png" width="240" alt="Autocomplete de @arquivos" />
+  <img src="docs/screens/30-real-custom-image-link.png" width="240" alt="Imagem, link clicável e mensagem de extensão" />
 </p>
 
 ---
@@ -94,8 +94,10 @@ No app nativo, a tela de pareamento pede o endereço do computador (`http://<ip-
 ## O que dá para fazer no app
 
 - **Sessões ativas**: nome (ou pasta do projeto), prévia limpa da última mensagem, modelo, status (`ocioso`, `trabalhando`, `aguardando você`), tempo desde a última atividade.
-- **Chat ao vivo**: streaming token a token, bloco de **raciocínio** recolhível, markdown completo (títulos, listas, tabelas, blocos de código com *Copiar*, código inline), imagens.
-- **Ferramentas**: cada chamada vira um cartão expansível com ícone, argumentos, saída ao vivo, status (executando / ok / erro) e duração; `bash` mostra a última linha da saída enquanto roda.
+- **Chat ao vivo**: streaming token a token, bloco de **raciocínio** recolhível, markdown completo (títulos, listas, tabelas, blocos de código com *Copiar*, código inline), imagens e **links clicáveis** — tocar num link abre o navegador do sistema (no APK via Capacitor Browser) ou uma nova aba no PWA, sem tirar o app da conversa. Mensagens do usuário também renderizam markdown.
+- **Imagens como no pi**: anexos enviados pelo usuário, imagens em resultados de ferramentas (ex.: `read` de um PNG) e imagens em mensagens customizadas de extensões aparecem inline na conversa; tocar amplia em tela cheia (lightbox), com `Esc` ou toque fora para fechar. Imagens em markdown também são renderizadas.
+- **Anexar imagens nos prompts**: toque no botão de imagem do composer (abre galeria/câmera), cole do clipboard ou arraste o arquivo. Até 4 imagens por mensagem (PNG, JPEG, WebP ou GIF), com prévias e botão de remover. Imagens pequenas vão intactas; grandes são redimensionadas para até 1600 px e comprimidas no celular antes de enviar. Funciona nas sessões do hub e nas do terminal, inclusive junto com *steer*.
+- **Ferramentas**: cada chamada vira um cartão expansível com ícone, argumentos, saída ao vivo, status (executando / ok / erro) e duração; `bash` mostra a última linha da saída enquanto roda; resultados com imagem mostram a imagem no cartão.
 - **Controle**: enviar mensagem, *steer* durante execução, interromper (abort), compactar contexto.
 - **Comandos `/` como no pi**: digite `/` e escolha na paleta. Aparecem os comandos da sua sessão do pi (extensões, prompt templates, skills — via `get_commands`) e os atalhos do app: `/new` (nova sessão nesta pasta), `/resume` (abrir sessão salva), `/model` (picker com busca nos modelos configurados), `/thinking` (nível de raciocínio), `/compact [instruções]`, `/name <nome>` e `/abort`. Digitar `/nome args` e enviar também funciona; o que não é atalho do app vai direto para o pi (comandos de extensão/skill/template são executados pelo pi).
 - **`@` arquivos do projeto**: digite `@` (ou `@parcial`) no campo de mensagem para buscar arquivos da pasta da sessão (busca fuzzy, respeita `.gitignore` via `git ls-files`, fallback para varredura quando não é repo). Toque para inserir `@caminho/relativo` na mensagem, igual ao editor do pi.
@@ -122,16 +124,16 @@ npm run hub            # roda o hub manualmente (porta 8787)
 npm run dev:web        # Vite dev server (proxy /ws e /health → 8787)
 npm run apk            # build do APK Android (Capacitor + Gradle)
 
-npm run test:visual    # 30 checks + screenshots determinísticos em docs/screens/
-npm run test:e2e       # pi real em modo RPC + modelo real: 43 checks
-npm run test:browser   # UI real no Chrome móvel com pi real: 16 checks
-npm run test:native    # origem nativa (Capacitor http://localhost) + CORS do /health: 3 checks
+npm run test:visual    # 34 checks + screenshots determinísticos em docs/screens/
+npm run test:e2e       # pi real em modo RPC + modelo real: 50 checks
+npm run test:browser   # UI real no Chrome móvel com pi real: 22 checks
+npm run test:native    # origem nativa (Capacitor http://localhost) + CORS do /health: 4 checks
 ```
 
-- `scripts/visual-check.mjs`: sobe um hub isolado (porta 8799, estado em `.tmp/`), com um armazenamento de sessões salvas fixture, simula três sessões do pi (incluindo uma aguardando confirmação) e valida pareamento, lista de ativas + **sessões salvas por pasta**, chat, drawer, streaming, ferramentas, **abort**, **diálogo respondido**, **nova sessão**, e as novas paletas: **`/` comandos**, **`@` arquivos**, **`/resume`**, **`/name`** e **picker de modelo**. Gera as capturas 01–20 em `docs/screens/`.
-- `scripts/e2e-test.mjs`: sobe o **pi de verdade** (`pi --mode rpc --no-session -e extension/index.ts`) com `PI_CODING_AGENT_SESSION_DIR` isolado, verifica auto-start do hub, attach da sessão do terminal, prompt real com streaming, snapshot do transcript, recusa de código errado, **recuperação após matar o hub** (extensão re-spawna e re-anexa), **criação de sessão gerenciada** pelo protocolo do app, prompt real na sessão gerenciada, **diálogos reais (`/asktest`: confirm → select → input) respondidos pelo protocolo**, **`list_commands`/`list_models`/`set_name`/`set_thinking_level`**, **busca de `@` arquivos**, **`list_sessions` da pasta** (histórico + sessão viva) e **`resume_session`** de uma sessão salva (transcript e nome carregados, depois encerrada), e **encerramento da sessão gerenciada**.
-- `scripts/native-origin-test.mjs`: simula a origem do WebView do Capacitor (`http://localhost`, `isNativePlatform()=true`) contra o hub em outra origem; valida o campo de endereço vazio, o pareamento cross-origin (CORS no `/health` + WebSocket) e a ausência de erros de console.
-- `scripts/browser-managed-test.mjs`: navegador real (mobile Chrome) contra pi real: cria uma sessão pela folha “Nova sessão”, testa **`@`** (lista arquivos reais da pasta e insere `@notes.txt`), **`/`** (paleta com built-ins + comandos do pi, escolher `/name` e renomear de verdade via RPC), **`/model`** (picker com o catálogo real), **`/resume`** (sessão salva com selo “ao vivo”), conversa com o modelo real, responde os diálogos reais pelo UI (confirmar → escolher → digitar), vê o toast da extensão e encerra a sessão pelo drawer. Gera as capturas 21–24 em `docs/screens/`.
+- `scripts/visual-check.mjs`: sobe um hub isolado (porta 8799, estado em `.tmp/`), com um armazenamento de sessões salvas fixture, simula três sessões do pi (incluindo uma aguardando confirmação) e valida pareamento, lista de ativas + **sessões salvas por pasta**, chat, **imagem anexada no prompt**, **imagem em resultado de ferramenta**, **link do markdown abrindo fora do app**, **lightbox de imagem**, drawer, streaming, ferramentas, **abort**, **diálogo respondido**, **nova sessão**, e as paletas: **`/` comandos**, **`@` arquivos**, **`/resume`**, **`/name`** e **picker de modelo**. Gera as capturas 01–20 e 25–27 em `docs/screens/`.
+- `scripts/e2e-test.mjs`: sobe o **pi de verdade** (`pi --mode rpc --no-session -e extension/index.ts`) com `PI_CODING_AGENT_SESSION_DIR` isolado, verifica auto-start do hub, attach da sessão do terminal, prompt real com streaming, **prompt com imagem pelo caminho da extensão** (bloco `image` chega ao pi real e o modelo responde), snapshot do transcript, recusa de código errado, **recuperação após matar o hub** (extensão re-spawna e re-anexa), **criação de sessão gerenciada** pelo protocolo do app, prompt real na sessão gerenciada + **prompt com imagem no RPC gerenciado**, **diálogos reais (`/asktest`: confirm → select → input) respondidos pelo protocolo**, **`list_commands`/`list_models`/`set_name`/`set_thinking_level`**, **busca de `@` arquivos**, **`list_sessions` da pasta** (histórico + sessão viva) e **`resume_session`** de uma sessão salva (transcript e nome carregados, depois encerrada), e **encerramento da sessão gerenciada**.
+- `scripts/native-origin-test.mjs`: simula a origem do WebView do Capacitor Android (`http://localhost`, `androidBridge`) contra o hub em outra origem; valida o campo de endereço vazio, o pareamento cross-origin (CORS no `/health` + WebSocket), **link do markdown abrindo fora do app sem navegar o WebView** e a ausência de erros de console.
+- `scripts/browser-managed-test.mjs`: navegador real (mobile Chrome) contra pi real: cria uma sessão pela folha “Nova sessão”, testa **`@`** (lista arquivos reais da pasta e insere `@notes.txt`), **`/`** (paleta com built-ins + comandos do pi, escolher `/name` e renomear de verdade via RPC), **`/model`** (picker com o catálogo real), **anexa uma imagem pelo composer e envia com o prompt** (prévia, bubble com imagem, resposta real “imagem-ok”), **`/resume`** (sessão salva com selo “ao vivo”), **comando de extensão `/imgtest`** (mensagem custom com imagem + link; imagem inline e link abrindo fora do app), conversa com o modelo real, responde os diálogos reais pelo UI (confirmar → escolher → digitar), vê o toast da extensão e encerra a sessão pelo drawer. Gera as capturas 21–24 e 28–30 em `docs/screens/`.
 - `scripts/gen-icons.mjs` / `scripts/gen-android-icons.mjs`: ícones PWA e Android a partir do SVG da marca (Chrome headless).
 - `scripts/install-extension.mjs [--remove]`: adiciona/remove a extensão em `~/.pi/agent/settings.json` (com backup).
 - `scripts/build-apk.sh`: build completo do APK.
@@ -150,9 +152,9 @@ npm run test:native    # origem nativa (Capacitor http://localhost) + CORS do /h
 
 ### Protocolo (resumo)
 
-- **Extensão ↔ hub** (`/ext`): `attach` (sessão + transcript), `event` (eventos normalizados do pi), `state` (patch de metadados/status), `cmd_result`; recebe `cmd` e `dialog_response` (encaminhado para sessões de extensão).
-- **Hub ↔ `pi --mode rpc`** (stdio JSONL): comandos `get_state`, `get_messages`, `prompt` (com `streamingBehavior`), `abort`, `compact`, `extension_ui_response`; eventos `message_*`, `tool_execution_*`, `agent_*`, `session_info_changed`, `thinking_level_changed`, `compaction_end`, `extension_ui_request` (diálogos/notify) — normalizados para o mesmo formato dos eventos da extensão.
-- **App ↔ hub** (`/ws?token=...`): hub → app `hello`, `sessions`, `session` (snapshot), `session_state`, `event`, `session_removed`, `cmd_result`, `create_result`, `projects`, `dialog_result`; app → hub `subscribe`, `cmd {prompt|abort|compact}`, `create_session {cwd, name?}`, `close_session`, `list_projects`, `dialog_response`, `ping`.
+- **Extensão ↔ hub** (`/ext`): `attach` (sessão + transcript, incluindo blocos `image`), `event` (eventos normalizados do pi, com `message.content` completo), `state` (patch de metadados/status), `cmd_result`; recebe `cmd` e `dialog_response` (encaminhado para sessões de extensão).
+- **Hub ↔ `pi --mode rpc`** (stdio JSONL): comandos `get_state`, `get_messages`, `prompt` (com `streamingBehavior` e `images: ImageContent[]`), `abort`, `compact`, `extension_ui_response`; eventos `message_*`, `tool_execution_*`, `agent_*`, `session_info_changed`, `thinking_level_changed`, `compaction_end`, `extension_ui_request` (diálogos/notify) — normalizados para o mesmo formato dos eventos da extensão.
+- **App ↔ hub** (`/ws?token=...`): hub → app `hello`, `sessions`, `session` (snapshot), `session_state`, `event`, `session_removed`, `cmd_result`, `create_result`, `projects`, `dialog_result`; app → hub `subscribe`, `cmd {prompt {text, images?}|abort|compact|...}`, `create_session {cwd, name?}`, `close_session`, `list_projects`, `dialog_response`, `ping`. Imagens no protocolo usam `{type:"image", data: base64, mimeType}` (PNG/JPEG/WebP/GIF), com limite de 8 imagens por comando no hub (o app envia até 4) e frames WebSocket de até 32 MB.
 
 ## Estrutura
 
@@ -165,7 +167,7 @@ pi-mobile-app/
 │   └── hub.mjs        HTTP + WebSocket + sessões gerenciadas (zero deps)
 ├── web/               app React + Vite + TS (PWA)
 │   ├── public/        manifest, service worker, ícones
-│   └── src/
+│   └── src/           componentes (ImageBlock, Markdown…), lib (images, links, markdown…)
 ├── native/            shell Capacitor (Android) + projeto Gradle
 ├── scripts/           visual-check, e2e-test, browser-managed-test, gen-*, build-apk, install
 ├── docs/screens/      capturas geradas pelos testes
@@ -178,5 +180,6 @@ pi-mobile-app/
 - **Sessões do hub** vivem enquanto o hub estiver rodando (o hub mata os processos filhos ao encerrar). Elas são salvas como sessões normais do pi em `~/.pi/agent/sessions`, então dá para retomá-las depois no terminal com `/resume` ou pelo app em **Sessões salvas**.
 - **Lista de sessões salvas** lê o armazenamento do pi (`~/.pi/agent/sessions`, ou `PI_CODING_AGENT_SESSION_DIR` quando definido; suporta layout por pasta e flat). Sessões com 0 mensagens não aparecem; sessões de outras pastas aparecem agrupadas na tela inicial e podem ser abertas pela lista.
 - **`@` arquivos** usa o índice do projeto (até ~5000 arquivos, ignorando `node_modules`, `dist`, `build`, etc. e `.gitignore` em repositórios git). O texto inserido é `@caminho/relativo` literal, como no editor do pi (o modelo lê o arquivo com as ferramentas).
+- **Imagens nos prompts**: o app aceita até 4 imagens por mensagem nos formatos PNG, JPEG, WebP e GIF (até 20 MB cada na origem). Imagens pequenas são enviadas como estão; as demais são redimensionadas (máx. 1600 px) e recomprimidas no celular para caber no WebSocket. Você precisa de um modelo com entrada de imagem configurado no pi para o modelo enxergar o conteúdo (o pi avisa quando o modelo não suporta). Links em markdown abrem no navegador externo; o app nunca navega o WebView para fora da conversa.
 - **APK debug**: assinado com a chave de debug, para sideload; publicar em loja exigiria keystore de release e um build `assembleRelease`/AAB.
 - **Sem HTTPS embutido**: use na LAN ou via VPN. (Para PWA instalável completa fora de `localhost`, um proxy HTTPS na frente do hub resolve.)

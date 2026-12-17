@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { renderMarkdown } from "../lib/markdown";
+import { openExternalLink } from "../lib/links";
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -31,6 +32,13 @@ export function Markdown({ text }: { text: string }) {
 
   const handleClick = async (event: React.MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
+    const anchor = target?.closest("a[href]") as HTMLAnchorElement | null;
+    if (anchor) {
+      event.preventDefault();
+      event.stopPropagation();
+      void openExternalLink(anchor.getAttribute("href") || "");
+      return;
+    }
     const button = target?.closest(".copy-btn") as HTMLButtonElement | null;
     if (!button) return;
     const code = button.closest(".code-block")?.querySelector("code")?.textContent ?? "";

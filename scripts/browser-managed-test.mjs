@@ -40,6 +40,11 @@ fs.mkdirSync(SESSIONS_DIR, { recursive: true });
 fs.mkdirSync(SHOTS, { recursive: true });
 fs.writeFileSync(path.join(WORKSPACE, "notes.txt"), "lembretes do projeto\n");
 
+const BROWSER_TEST_IMG_B64 = fs.readFileSync(path.join(ROOT, "web", "public", "icons", "icon-192.png")).toString("base64");
+const FIXTURE_IMAGE = path.join(ROOT, ".tmp", "browser-e2e-image.png");
+fs.mkdirSync(path.dirname(FIXTURE_IMAGE), { recursive: true });
+fs.copyFileSync(path.join(ROOT, "web", "public", "icons", "icon-192.png"), FIXTURE_IMAGE);
+
 const askExtensionPath = path.join(ROOT, ".tmp", "browser-e2e-ask-extension.ts");
 fs.writeFileSync(
   askExtensionPath,
@@ -53,6 +58,19 @@ export default function (pi: ExtensionAPI) {
       const env = await ctx.ui.select("Ambiente", ["staging", "production"]);
       const note = await ctx.ui.input("Observação", "opcional");
       ctx.ui.notify(\`confirm=\${ok} select=\${env} input=\${note}\`, "info");
+    },
+  });
+  pi.registerCommand("imgtest", {
+    description: "Sends a custom message with an image and a link",
+    handler: async () => {
+      pi.sendMessage({
+        customType: "teste-imagem",
+        content: [
+          { type: "text", text: "Mensagem com imagem e [link de teste](https://example.com/teste)." },
+          { type: "image", data: "${BROWSER_TEST_IMG_B64}", mimeType: "image/png" },
+        ],
+        display: true,
+      });
     },
   });
 }
@@ -133,6 +151,13 @@ try {
     colorScheme: "dark",
   });
   const page = await context.newPage();
+  await page.addInitScript(() => {
+    window.__openedLinks = [];
+    window.open = (url, target, features) => {
+      window.__openedLinks.push({ url: String(url || ""), target: String(target || ""), features: String(features || "") });
+      return null;
+    };
+  });
   const consoleErrors = [];
   page.on("console", (msg) => {
     if (msg.type() === "error") consoleErrors.push(msg.text());
@@ -198,6 +223,31 @@ try {
   await page.locator('.picker-sheet button[aria-label="Fechar"]').click();
   await page.waitForSelector(".picker-sheet", { state: "detached" });
 
+  // 2e. Attach an image from the composer UI and send it with a prompt.
+  await page.locator(".composer-file-input").setInputFiles(FIXTURE_IMAGE);
+  await page.waitForSelector(".composer-attachments .attachment-chip img", { timeout: 10000 });
+  await sleep(300);
+  await shot("28-real-image-attachment.png");
+  check("image attachment preview appears in the composer", (await page.locator(".composer-attachments .attachment-chip").count()) === 1);
+  await page.locator(".composer-input").fill("Responda apenas com a palavra: imagem-ok");
+  await page.locator(".send-btn.ready").click();
+  await page.waitForSelector(".msg-user .image-thumb .msg-image", { timeout: 30000 });
+  await page.waitForFunction(() => {
+    const img = document.querySelector(".msg-user .image-thumb .msg-image");
+    return Boolean(img && img.complete && img.naturalWidth > 0);
+  }, null, { timeout: 15000 });
+  check("sent image appears in the user bubble", true);
+  await page.waitForFunction(
+    () => Array.from(document.querySelectorAll(".msg-assistant .md")).some((el) => (el.textContent || "").toLowerCase().includes("imagem-ok")),
+    null,
+    { timeout: 90000 },
+  );
+  await page.waitForSelector(".status-pill.status-idle", { timeout: 30000 });
+  check("real model replies to the image prompt", true);
+  check("attachment strip clears after sending", (await page.locator(".composer-attachments .attachment-chip").count()) === 0);
+  await sleep(300);
+  await shot("29-real-image-reply.png");
+
   // 3. Real prompt roundtrip.
   await page.locator(".composer-input").fill("Responda apenas com a palavra: oi");
   await page.locator(".send-btn.ready").click();
@@ -220,6 +270,28 @@ try {
   check("/resume sheet lists saved sessions of the folder", savedTexts.length >= 1 && savedTexts.some((t) => t.toLowerCase().includes("ao vivo")), savedTexts.join(" | "));
   await page.locator('.saved-sheet button[aria-label="Fechar"]').click();
   await page.waitForSelector(".saved-sheet", { state: "detached" });
+
+  // 3c. Real extension custom message with image + link.
+  await page.locator(".composer-input").fill("/imgtest");
+  await page.locator(".send-btn.ready").click();
+  await page.waitForSelector(".custom-card .image-thumb .msg-image", { timeout: 15000 });
+  await page.waitForFunction(() => {
+    const img = document.querySelector(".custom-card .image-thumb .msg-image");
+    return Boolean(img && img.complete && img.naturalWidth > 0);
+  }, null, { timeout: 10000 });
+  check("custom message from the extension shows its image", true);
+  const customLink = page.locator('.custom-card .md a[href*="example.com/teste"]').first();
+  await customLink.scrollIntoViewIfNeeded();
+  await customLink.click();
+  await sleep(250);
+  const openedLinks = await page.evaluate(() => window.__openedLinks || []);
+  check(
+    "link in the custom message opens externally without leaving the app",
+    openedLinks.some((item) => item.url.includes("https://example.com/teste")) && page.url().startsWith(BASE),
+    JSON.stringify(openedLinks),
+  );
+  await sleep(250);
+  await shot("30-real-custom-image-link.png");
 
   // 4. Real extension dialogs answered from the phone UI.
   await page.locator(".composer-input").fill("/asktest");

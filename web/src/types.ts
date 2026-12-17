@@ -1,6 +1,12 @@
 export type TextBlock = { type: "text"; text: string };
 export type ThinkingBlock = { type: "thinking"; thinking: string; redacted?: boolean };
-export type ImageBlock = { type: "image"; data?: string; mimeType?: string };
+export type ImageBlock = {
+  type: "image";
+  data?: string;
+  mimeType?: string;
+  source?: { type?: string; media_type?: string; mimeType?: string; data?: string };
+};
+export type PromptImage = { type: "image"; data: string; mimeType: string };
 export type ToolCallBlock = {
   type: "toolCall";
   id?: string;

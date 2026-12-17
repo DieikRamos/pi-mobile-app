@@ -23,9 +23,9 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const WEB_DIST = path.join(ROOT, "web", "dist");
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
-const MAX_FRAME = 16 * 1024 * 1024;
+const MAX_FRAME = 32 * 1024 * 1024;
 
 const STATE_DIR = process.env.PI_MOBILE_STATE_DIR || path.join(os.homedir(), ".pi", "agent", "mobile-bridge");
 const TOKEN_FILE = path.join(STATE_DIR, "token");
@@ -1068,6 +1068,24 @@ async function handleResumeSession(conn, msg) {
   }
 }
 
+const ALLOWED_IMAGE_MIME = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
+
+function parsePromptImages(raw) {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) throw new Error("Anexos de imagem inválidos");
+  if (raw.length > 8) throw new Error("Muitas imagens (máximo 8)");
+  return raw.map((item) => {
+    if (!item || typeof item !== "object") throw new Error("Imagem inválida");
+    let mimeType = typeof item.mimeType === "string" ? item.mimeType.toLowerCase() : "image/png";
+    if (mimeType === "image/jpg") mimeType = "image/jpeg";
+    if (!ALLOWED_IMAGE_MIME.has(mimeType)) throw new Error(`Formato de imagem não suportado: ${mimeType}`);
+    const data = typeof item.data === "string" ? item.data.replace(/\s+/g, "") : "";
+    if (!data || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new Error("Dados da imagem inválidos");
+    if (data.length > 12 * 1024 * 1024) throw new Error("Imagem muito grande");
+    return { type: "image", data, mimeType };
+  });
+}
+
 async function handleManagedCommand(conn, rec, id, command) {
   const managed = rec.managed;
   try {
@@ -1141,15 +1159,21 @@ async function handleManagedCommand(conn, rec, id, command) {
       }
       case "prompt": {
         const text = typeof command.text === "string" ? command.text : "";
-        if (!text.trim()) throw new Error("Mensagem vazia");
+        const images = parsePromptImages(command.images);
+        if (!text.trim() && images.length === 0) throw new Error("Mensagem vazia");
         const behavior = command.behavior === "followUp" ? "followUp" : "steer";
         const cmd = { type: "prompt", message: text };
+        if (images.length) cmd.images = images;
         if (rec.info.busy) cmd.streamingBehavior = behavior;
         try {
           await managedRpc(managed, cmd, 30000);
         } catch (err) {
           if (!cmd.streamingBehavior && /stream|busy|running/i.test(err.message || "")) {
-            await managedRpc(managed, { type: "prompt", message: text, streamingBehavior: behavior }, 30000);
+            await managedRpc(
+              managed,
+              { type: "prompt", message: text, ...(images.length ? { images } : {}), streamingBehavior: behavior },
+              30000,
+            );
           } else {
             throw err;
           }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, FileText, Loader2, Square } from "lucide-react";
-import type { CommandInfo, FileSuggestion, SessionStatus } from "../types";
+import { ArrowUp, FileText, ImagePlus, Loader2, Square, X } from "lucide-react";
+import type { CommandInfo, FileSuggestion, PromptImage, SessionStatus } from "../types";
+import { MAX_ATTACHMENTS, prepareImageFile, type PreparedImage } from "../lib/images";
 
 type SendResult = { ok: boolean; error?: string };
 
@@ -19,7 +20,7 @@ export function Composer({
   onFiles,
 }: {
   status: SessionStatus;
-  onSend: (text: string) => Promise<SendResult>;
+  onSend: (text: string, images: PromptImage[]) => Promise<SendResult>;
   onAbort: () => Promise<unknown> | void;
   commands?: CommandInfo[];
   onFiles?: (query: string) => Promise<FileSuggestion[]>;
@@ -31,11 +32,15 @@ export function Composer({
   const [files, setFiles] = useState<FileSuggestion[]>([]);
   const [filesLoading, setFilesLoading] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const [attachments, setAttachments] = useState<PreparedImage[]>([]);
+  const [preparing, setPreparing] = useState(0);
+  const [dropActive, setDropActive] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const errorTimer = useRef<number | undefined>(undefined);
 
   const busy = status === "running" || status === "waiting";
-  const canSend = text.trim().length > 0 && !sending;
+  const canSend = (text.trim().length > 0 || attachments.length > 0) && !sending && preparing === 0;
 
   // `/command` palette: only while the whole text is the command token.
   const slashMatch = /^\/([^\s]*)$/.exec(text);
@@ -99,7 +104,7 @@ export function Composer({
   const showError = (message: string) => {
     setError(message);
     if (errorTimer.current) window.clearTimeout(errorTimer.current);
-    errorTimer.current = window.setTimeout(() => setError(null), 4000);
+    errorTimer.current = window.setTimeout(() => setError(null), 5000);
   };
 
   const syncCaret = () => {
@@ -141,21 +146,74 @@ export function Composer({
     }
   };
 
+  const addImages = async (fileList: File[]) => {
+    if (fileList.length === 0) return;
+    const imageFiles = fileList.filter(
+      (file) => file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(file.name || ""),
+    );
+    if (imageFiles.length === 0) {
+      showError("Só é possível anexar imagens (PNG, JPEG, WebP ou GIF)");
+      return;
+    }
+    const room = Math.max(0, MAX_ATTACHMENTS - attachments.length);
+    if (room === 0) {
+      showError(`Máximo de ${MAX_ATTACHMENTS} imagens por mensagem`);
+      return;
+    }
+    const incoming = imageFiles.slice(0, room);
+    if (imageFiles.length > incoming.length) {
+      showError(`Máximo de ${MAX_ATTACHMENTS} imagens por mensagem`);
+    }
+    setPreparing((count) => count + incoming.length);
+    const results = await Promise.all(
+      incoming.map(async (file) => {
+        try {
+          return await prepareImageFile(file);
+        } catch (err) {
+          return { error: (err as Error)?.message || "Não foi possível preparar a imagem" };
+        }
+      }),
+    );
+    setPreparing((count) => Math.max(0, count - incoming.length));
+    const prepared = results.filter((result): result is PreparedImage => !("error" in result));
+    const failure = results.find((result): result is { error: string } => "error" in result);
+    if (failure) showError(failure.error);
+    if (prepared.length > 0) {
+      setAttachments((current) => [...current, ...prepared].slice(0, MAX_ATTACHMENTS));
+    }
+  };
+
+  const removeAttachment = (id: string) => {
+    if (sending) return;
+    setAttachments((current) => current.filter((item) => item.id !== id));
+  };
+
   const submit = async () => {
     const value = text.trim();
-    if (!value || sending) return;
+    if ((!value && attachments.length === 0) || sending || preparing > 0) return;
     setSending(true);
     setError(null);
     setDismissed(true);
+    const images: PromptImage[] = attachments.map((item) => ({
+      type: "image",
+      data: item.data,
+      mimeType: item.mimeType,
+    }));
     setText("");
     setCaret(0);
-    const result = await onSend(value);
+    let result: SendResult;
+    try {
+      result = await onSend(value, images);
+    } catch (err) {
+      result = { ok: false, error: (err as Error)?.message || "Não foi possível enviar" };
+    }
     setSending(false);
     if (!result.ok) {
       showError(result.error || "Não foi possível enviar");
       setText((current) => current || value);
       return;
     }
+    setAttachments([]);
     const el = textareaRef.current;
     if (el) {
       el.style.height = "auto";
@@ -174,6 +232,15 @@ export function Composer({
     void submit();
   };
 
+  const handlePaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = Array.from(event.clipboardData?.files || []);
+    const images = files.filter((file) => file.type.startsWith("image/"));
+    if (images.length > 0) {
+      event.preventDefault();
+      void addImages(images);
+    }
+  };
+
   const paletteOpen = slashOpen || atOpen;
   const dirOf = (filePath: string) => {
     const index = filePath.lastIndexOf("/");
@@ -184,7 +251,7 @@ export function Composer({
     <div className="composer-wrap">
       <div className="composer">
         {error && <div className="composer-error">{error}</div>}
-        {busy && text.trim() && !paletteOpen && (
+        {busy && (text.trim() || attachments.length > 0) && !paletteOpen && (
           <div className="composer-hint">steer — o pi recebe isso no próximo turno</div>
         )}
 
@@ -241,13 +308,69 @@ export function Composer({
           </div>
         )}
 
-        <div className="composer-box">
+        {(attachments.length > 0 || preparing > 0) && (
+          <div className="composer-attachments" aria-label="Imagens anexadas">
+            {attachments.map((item) => (
+              <div className="attachment-chip" key={item.id}>
+                <img src={item.preview} alt={item.name} />
+                <button
+                  type="button"
+                  className="attachment-remove"
+                  onClick={() => removeAttachment(item.id)}
+                  aria-label={`Remover ${item.name}`}
+                  disabled={sending}
+                >
+                  <X size={11} strokeWidth={2.6} />
+                </button>
+              </div>
+            ))}
+            {preparing > 0 && (
+              <div className="attachment-chip attachment-loading" aria-label="Preparando imagem">
+                <Loader2 size={15} className="spin" />
+              </div>
+            )}
+          </div>
+        )}
+        {preparing > 0 && (
+          <div className="composer-preparing">
+            <Loader2 size={11} className="spin" /> preparando imagem…
+          </div>
+        )}
+
+        <div
+          className={`composer-box ${dropActive ? "drop-active" : ""}`}
+          onDragOver={(event) => {
+            if (event.dataTransfer?.types?.includes("Files")) {
+              event.preventDefault();
+              setDropActive(true);
+            }
+          }}
+          onDragLeave={() => setDropActive(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDropActive(false);
+            const dropped = Array.from(event.dataTransfer?.files || []);
+            if (dropped.length > 0) void addImages(dropped);
+          }}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="composer-file-input"
+            onChange={(event) => {
+              const picked = Array.from(event.target.files || []);
+              event.target.value = "";
+              void addImages(picked);
+            }}
+          />
           <textarea
             ref={textareaRef}
             className="composer-input"
             value={text}
             rows={1}
-            placeholder={status === "running" ? "Mensagem (steer)… / @ arquivos" : "Mensagem para o pi… / @ arquivos"}
+            placeholder={status === "running" ? "Steer… / @ arquivos · imagens" : "Mensagem… / @ arquivos · imagens"}
             aria-label="Mensagem"
             onChange={(event) => {
               setText(event.target.value);
@@ -258,6 +381,7 @@ export function Composer({
             onKeyUp={syncCaret}
             onSelect={syncCaret}
             onClick={syncCaret}
+            onPaste={handlePaste}
           />
           <div className="composer-actions">
             {busy && (
@@ -273,6 +397,16 @@ export function Composer({
                 <Square size={13} fill="currentColor" />
               </button>
             )}
+            <button
+              type="button"
+              className="round-btn attach-btn"
+              aria-label="Anexar imagem"
+              title="Anexar imagem"
+              disabled={sending || preparing > 0 || attachments.length >= MAX_ATTACHMENTS}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <ImagePlus size={17} strokeWidth={2} />
+            </button>
             <button
               type="button"
               className={`round-btn send-btn ${canSend ? "ready" : ""}`}

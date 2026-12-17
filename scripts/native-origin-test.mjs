@@ -95,7 +95,15 @@ ext.send(
       hostname: "demo-server",
       pid: 1,
     },
-    messages: [{ role: "user", content: "oi", timestamp: Date.now() - 1000 }],
+    messages: [
+      { role: "user", content: "oi", timestamp: Date.now() - 2000 },
+      {
+        role: "assistant",
+        content: [{ type: "text", text: "Veja [o site](https://example.com/nativo)." }],
+        stopReason: "stop",
+        timestamp: Date.now() - 1000,
+      },
+    ],
   }),
 );
 
@@ -110,9 +118,18 @@ page.on("console", (msg) => {
 });
 page.on("pageerror", (err) => errors.push(String(err)));
 
-// Pretend to be the Capacitor WebView (origin http://localhost:5196, isNativePlatform → true).
+// Pretend to be the Capacitor Android WebView (origin http://localhost:5196).
+// androidBridge makes @capacitor/core report the android platform, so
+// isNativePlatform() is true; link opens fall back to window.open here because
+// the native Browser plugin header only exists in the real APK.
 await page.addInitScript(() => {
+  window.androidBridge = {};
   window.Capacitor = { isNativePlatform: () => true };
+  window.__openedLinks = [];
+  window.open = (url) => {
+    window.__openedLinks.push(String(url || ""));
+    return null;
+  };
 });
 
 const results = [];
@@ -136,6 +153,19 @@ try {
   await page.waitForSelector(".sessions-page", { timeout: 10000 });
   await page.waitForSelector(".session-card", { timeout: 10000 });
   check("cross-origin pairing connects (CORS health + WS)", (await page.locator(".session-card").count()) === 1);
+
+  // Open the session and click the markdown link from the native shell.
+  await page.locator(".session-card").first().click();
+  await page.waitForSelector(".chat-shell");
+  await page.waitForSelector('.md a[href*="example.com"]');
+  await page.locator('.md a[href*="example.com"]').first().click();
+  await sleep(250);
+  const openedLinks = await page.evaluate(() => window.__openedLinks || []);
+  check(
+    "native shell opens markdown links externally without leaving the app",
+    openedLinks.some((url) => url.includes("https://example.com/nativo")) && page.url().startsWith(`http://localhost:${SHELL_PORT}`),
+    JSON.stringify({ openedLinks, url: page.url() }),
+  );
   check("no CORS/console errors in the native-origin flow", errors.length === 0, errors.join(" | "));
 } finally {
   await browser.close();

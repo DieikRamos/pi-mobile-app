@@ -363,6 +363,24 @@ function truncate(text: string, max = 60000): string {
   return text.slice(0, max) + `\n… [${text.length - max} caracteres omitidos]`;
 }
 
+const ALLOWED_IMAGE_MIME = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
+
+function parsePromptImages(raw: any): Array<{ type: "image"; data: string; mimeType: string }> {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) throw new Error("Anexos de imagem inválidos");
+  if (raw.length > 8) throw new Error("Muitas imagens (máximo 8)");
+  return raw.map((item: any) => {
+    if (!item || typeof item !== "object") throw new Error("Imagem inválida");
+    let mimeType = typeof item.mimeType === "string" ? item.mimeType.toLowerCase() : "image/png";
+    if (mimeType === "image/jpg") mimeType = "image/jpeg";
+    if (!ALLOWED_IMAGE_MIME.has(mimeType)) throw new Error(`Formato de imagem não suportado: ${mimeType}`);
+    const data = typeof item.data === "string" ? item.data.replace(/\s+/g, "") : "";
+    if (!data || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new Error("Dados da imagem inválidos");
+    if (data.length > 12 * 1024 * 1024) throw new Error("Imagem muito grande");
+    return { type: "image", data, mimeType };
+  });
+}
+
 async function handleCommand(msg: any) {
   const id = String(msg.id || "");
   const command = msg.command || {};
@@ -375,7 +393,14 @@ async function handleCommand(msg: any) {
         break;
       case "prompt": {
         const text = typeof command.text === "string" ? command.text : "";
-        if (!text.trim()) {
+        let images: Array<{ type: "image"; data: string; mimeType: string }> = [];
+        try {
+          images = parsePromptImages(command.images);
+        } catch (err) {
+          cmdResult(id, false, (err as Error).message || String(err));
+          break;
+        }
+        if (!text.trim() && images.length === 0) {
           cmdResult(id, false, "Mensagem vazia");
           break;
         }
@@ -386,7 +411,8 @@ async function handleCommand(msg: any) {
         const busy = !ctx.isIdle();
         const options: any = { expandPromptTemplates: true };
         if (busy) options.deliverAs = command.behavior === "followUp" ? "followUp" : "steer";
-        sendUserMessageFn(text, options);
+        const content = images.length > 0 ? [{ type: "text", text }, ...images] : text;
+        sendUserMessageFn(content, options);
         cmdResult(id, true);
         break;
       }
