@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { FolderOpen, Loader2, Plus, Smartphone, Terminal, X, Zap } from "lucide-react";
+import { Download, FolderOpen, Loader2, Plus, Smartphone, Terminal, X, Zap } from "lucide-react";
 import type { Connection, SavedSession } from "../types";
 import { LogoMark, Wordmark } from "./Logo";
 import { SessionList } from "./SessionList";
@@ -8,7 +8,8 @@ import { NewSessionSheet } from "./NewSessionSheet";
 import { SavedSessionCard } from "./SavedSessions";
 import type { useBridge } from "../lib/useBridge";
 import { baseName, homeShorten } from "../lib/format";
-import { RELEASES_URL } from "../lib/release";
+import { ANDROID_APK_URL, RELEASES_URL } from "../lib/release";
+import { isAndroidBrowser } from "../lib/android";
 
 function isNativeShell(): boolean {
   if (typeof window === "undefined") return false;
@@ -79,6 +80,7 @@ export function SessionsScreen({
   } = bridge;
   const online = state.phase === "online";
   const hostname = sessions[0]?.hostname;
+  const androidBrowser = isAndroidBrowser();
   const [newOpen, setNewOpen] = useState(false);
   const [saved, setSaved] = useState<SavedSession[]>([]);
   const [savedLoading, setSavedLoading] = useState(true);
@@ -171,6 +173,21 @@ export function SessionsScreen({
             </span>
           </button>
 
+          {androidBrowser && (
+            <a className="android-app-cta" href={ANDROID_APK_URL} download rel="noopener noreferrer">
+              <span className="android-app-cta-icon">
+                <Smartphone size={17} />
+              </span>
+              <span className="android-app-cta-body">
+                <span className="android-app-cta-title">Get the Android app</span>
+                <span className="android-app-cta-sub">Background alerts, native links and an app icon — direct APK from GitHub.</span>
+              </span>
+              <span className="android-app-cta-btn">
+                <Download size={13} /> APK
+              </span>
+            </a>
+          )}
+
           {state.endedNotice && (
             <div className="notice notice-neutral" role="status">
               <Zap size={15} />
@@ -249,7 +266,7 @@ export function SessionsScreen({
 
       <footer className="sessions-foot">
         <span className="foot-dot" /> pi mobile · on the same local network, no cloud
-        {!isNativeShell() && (
+        {!isNativeShell() && !androidBrowser && (
           <a className="apk-link small" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
             Download Android APK
           </a>

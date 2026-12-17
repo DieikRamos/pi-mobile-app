@@ -344,6 +344,29 @@ code,
   cursor: default;
 }
 
+.scan-qr-btn {
+  width: 100%;
+  height: 46px;
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 14px;
+  border: 1px solid rgba(139, 124, 246, 0.35);
+  background: rgba(139, 124, 246, 0.09);
+  color: var(--accent-strong);
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.scan-qr-btn:active {
+  transform: scale(0.985);
+  background: rgba(139, 124, 246, 0.16);
+  border-color: var(--accent-border);
+}
+
 .pairing-hint {
   margin: 22px 4px 0;
   font-size: 12.5px;
@@ -3143,6 +3166,78 @@ code,
 }
 
 /* ==========================================================================
+   Android APK call-to-action (sessions screen + drawer)
+   ========================================================================== */
+
+.android-app-cta {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: 18px;
+  border: 1px solid rgba(139, 124, 246, 0.36);
+  background: linear-gradient(135deg, rgba(139, 124, 246, 0.18), rgba(139, 124, 246, 0.055));
+  text-decoration: none;
+  color: var(--text);
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.android-app-cta:active {
+  transform: scale(0.99);
+  border-color: var(--accent-border);
+}
+
+.android-app-cta-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(139, 124, 246, 0.22);
+  color: var(--accent-strong);
+}
+
+.android-app-cta-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.android-app-cta-title {
+  font-size: 13.5px;
+  font-weight: 630;
+  letter-spacing: -0.015em;
+}
+
+.android-app-cta-sub {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-dim);
+}
+
+.android-app-cta-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #a091ff, #7c6cf2);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  box-shadow: 0 5px 14px rgba(124, 108, 242, 0.35);
+}
+
+.android-drawer-cta {
+  text-decoration: none;
+}
+
+/* ==========================================================================
    Android browser install prompt
    ========================================================================== */
 
@@ -3232,6 +3327,162 @@ code,
   font-size: 10px;
   color: var(--text-faint);
   text-align: center;
+}
+
+/* ==========================================================================
+   QR scanner
+   ========================================================================== */
+
+.qr-scanner-root {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.qr-scanner-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: fade-in 0.18s ease both;
+}
+
+.qr-scanner-card {
+  position: relative;
+  width: min(100%, 440px);
+  max-height: 92dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 26px;
+  background: linear-gradient(180deg, #181530 0%, #101019 150px);
+  border: 1px solid rgba(139, 124, 246, 0.32);
+  box-shadow: 0 26px 80px rgba(0, 0, 0, 0.65);
+  animation: fade-up 0.22s ease both;
+}
+
+.qr-scanner-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.qr-scanner-head h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 660;
+  letter-spacing: -0.025em;
+}
+
+.qr-scanner-head p {
+  margin: 5px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.qr-scanner-head code {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-radius: 5px;
+  padding: 1px 4px;
+  font-size: 11px;
+}
+
+.qr-scanner-view {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-height: 46dvh;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid var(--border-strong);
+  background: #07070b;
+}
+
+.qr-scanner-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.qr-scanner-frame {
+  position: absolute;
+  inset: 15%;
+  pointer-events: none;
+  border-radius: 18px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.28);
+}
+
+.qr-scanner-frame span {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-color: var(--accent-strong);
+  border-style: solid;
+}
+
+.qr-scanner-frame span:nth-child(1) {
+  top: 0;
+  left: 0;
+  border-width: 3px 0 0 3px;
+  border-radius: 12px 0 0 0;
+}
+
+.qr-scanner-frame span:nth-child(2) {
+  top: 0;
+  right: 0;
+  border-width: 3px 3px 0 0;
+  border-radius: 0 12px 0 0;
+}
+
+.qr-scanner-frame span:nth-child(3) {
+  bottom: 0;
+  left: 0;
+  border-width: 0 0 3px 3px;
+  border-radius: 0 0 0 12px;
+}
+
+.qr-scanner-frame span:nth-child(4) {
+  bottom: 0;
+  right: 0;
+  border-width: 0 3px 3px 0;
+  border-radius: 0 0 12px 0;
+}
+
+.qr-scanner-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  background: rgba(7, 7, 11, 0.48);
+}
+
+.qr-scanner-file-input {
+  display: none;
+}
+
+.qr-scanner-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qr-scanner-actions .ghost-btn {
+  text-decoration: none;
 }
 
 /* ==========================================================================

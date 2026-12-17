@@ -554,6 +554,28 @@ check(
   JSON.stringify(pairingDownloadHref),
 );
 
+// 1b. QR scanner: decode a pairing QR image and connect automatically.
+await page.locator(".pairing-card .code-input").fill(PAIR);
+await sleep(180);
+const pairingQrSvg = await page.evaluate(() => document.querySelector(".pairing-qr-card .qr-code")?.outerHTML || "");
+if (!pairingQrSvg) throw new Error("pairing QR SVG missing");
+const qrPage = await context.newPage();
+await qrPage.setViewportSize({ width: 320, height: 320 });
+await qrPage.setContent(
+  `<!doctype html><html><body style="margin:0;background:#fff;display:grid;place-items:center;height:100vh"><style>svg{width:300px;height:300px;display:block}</style>${pairingQrSvg}</body></html>`,
+);
+const qrImagePath = path.join(ROOT, ".tmp", "pairing-qr-scan.png");
+await qrPage.screenshot({ path: qrImagePath });
+await qrPage.close();
+await page.locator(".scan-qr-btn").click();
+await page.waitForSelector(".qr-scanner-card");
+check("pairing scan button opens the QR scanner", await page.locator(".qr-scanner-card").isVisible());
+await page.locator(".qr-scanner-file-input").setInputFiles(qrImagePath);
+await page.waitForSelector(".sessions-page", { timeout: 10000 });
+await page.waitForSelector(".sessions-section:not(.saved-section) .session-card");
+check("scanning a pairing QR image connects automatically", (await page.locator(".sessions-section:not(.saved-section) .session-card").count()) === 3);
+await page.evaluate(() => localStorage.clear());
+
 // 2. Deep-link pairing → sessions screen
 await page.goto(`${BASE}/#pair=${PAIR}`, { waitUntil: "networkidle" });
 await page.reload({ waitUntil: "networkidle" });
@@ -897,6 +919,20 @@ await androidPage.locator(".android-prompt-card .ghost-btn").click();
 await androidPage.waitForSelector(".android-prompt-card", { state: "detached" });
 await androidPage.reload({ waitUntil: "networkidle" });
 check("Android install prompt can be dismissed to continue in the browser", (await androidPage.locator(".android-prompt-card").count()) === 0);
+await androidPage.goto(`${BASE}/#pair=${PAIR}`, { waitUntil: "networkidle" });
+await androidPage.reload({ waitUntil: "networkidle" });
+await androidPage.waitForSelector(".sessions-page");
+await androidPage.waitForSelector(".android-app-cta");
+await sleep(400);
+await androidPage.screenshot({ path: path.join(SHOTS, "35-android-sessions-apk-cta.png") });
+console.log("📸", "35-android-sessions-apk-cta.png");
+const androidCtaHref = await androidPage.locator(".android-app-cta").getAttribute("href");
+check(
+  "Android sessions screen highlights the APK download after continuing in browser",
+  androidCtaHref === "https://github.com/DieikRamos/pi-mobile-app/releases/latest/download/Pi-Mobile-debug.apk" &&
+    (await androidPage.locator(".android-app-cta").innerText()).includes("Get the Android app"),
+  JSON.stringify(androidCtaHref),
+);
 await androidContext.close();
 
 check("no browser console errors", consoleErrors.length === 0);

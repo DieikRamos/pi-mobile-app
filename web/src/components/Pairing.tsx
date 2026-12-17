@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { AlertCircle, ArrowRight, Loader2, Smartphone, Terminal } from "lucide-react";
+import { AlertCircle, ArrowRight, Loader2, ScanLine, Smartphone, Terminal } from "lucide-react";
 import type { Connection } from "../types";
 import { LogoMark } from "./Logo";
 import { QrCode } from "./QrCode";
+import { QrScanner } from "./QrScanner";
 import { RELEASES_URL } from "../lib/release";
 
 function isNativeShell(): boolean {
@@ -16,6 +17,19 @@ function defaultHost(): string {
   if (isNativeShell() || capacitor) return "";
   if (window.location.protocol === "http:" || window.location.protocol === "https:") return window.location.origin;
   return "";
+}
+
+function parsePairingQr(raw: string): Connection | null {
+  try {
+    const url = new URL(raw.trim());
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
+    const token = hash.get("pair") || hash.get("token") || url.searchParams.get("pair") || url.searchParams.get("token");
+    if (!token) return null;
+    return { baseUrl: url.origin, token };
+  } catch {
+    return null;
+  }
 }
 
 function normalizeHost(input: string): string | null {
@@ -46,21 +60,21 @@ export function Pairing({
   const [token, setToken] = useState(initialToken || "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(error || null);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   const fallbackUrl = typeof window !== "undefined" ? window.location.origin : "http://192.168.0.10:8787";
   const pwaUrl = normalizeHost(host) || fallbackUrl;
   const pairToken = token.trim();
   const qrValue = pairToken ? `${pwaUrl}/#pair=${encodeURIComponent(pairToken)}` : pwaUrl;
 
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const connectTo = async (rawHost: string, rawToken: string) => {
     if (busy) return;
-    const baseUrl = normalizeHost(host);
+    const baseUrl = normalizeHost(rawHost);
     if (!baseUrl) {
       setErr("Invalid address. Example: http://192.168.0.10:8787");
       return;
     }
-    if (!token.trim()) {
+    if (!rawToken.trim()) {
       setErr("Enter the pairing code shown by /mobile in pi.");
       return;
     }
@@ -75,7 +89,24 @@ export function Pairing({
       setErr("Could not find Pi Mobile at that address. Check the IP and that pi is running on the computer.");
       return;
     }
-    onConnect({ baseUrl, token: token.trim() });
+    onConnect({ baseUrl, token: rawToken.trim() });
+  };
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    await connectTo(host, token);
+  };
+
+  const handleScan = (value: string) => {
+    const parsed = parsePairingQr(value);
+    setScannerOpen(false);
+    if (!parsed) {
+      setErr("That QR code is not a Pi Mobile pairing code.");
+      return;
+    }
+    setHost(parsed.baseUrl);
+    setToken(parsed.token);
+    void connectTo(parsed.baseUrl, parsed.token);
   };
 
   return (
@@ -129,6 +160,17 @@ export function Pairing({
               {!busy && <ArrowRight size={17} />}
             </button>
           </form>
+
+          <button
+            type="button"
+            className="scan-qr-btn"
+            onClick={() => {
+              setErr(null);
+              setScannerOpen(true);
+            }}
+          >
+            <ScanLine size={16} /> Scan QR code to pair
+          </button>
 
           <p className="pairing-hint">
             On the computer, run <code>pi</code> and type <code>/mobile</code>. The terminal shows the address and code.
@@ -202,6 +244,7 @@ Pairing code: ABC123`}</pre>
           <div className="connect-foot">Both devices on the same Wi-Fi or VPN · sessions stay on your machine</div>
         </aside>
       </div>
+      {scannerOpen && <QrScanner onResult={handleScan} onClose={() => setScannerOpen(false)} />}
     </div>
   );
 }

@@ -1,10 +1,12 @@
 import { useEffect } from "react";
-import { LayoutGrid, Plus, Power, X } from "lucide-react";
+import { Download, LayoutGrid, Plus, Power, X } from "lucide-react";
 import type { Connection } from "../types";
 import type { useBridge } from "../lib/useBridge";
 import { HostCard } from "./HostCard";
 import { LogoMark, Wordmark } from "./Logo";
 import { SessionList } from "./SessionList";
+import { isAndroidBrowser } from "../lib/android";
+import { ANDROID_APK_URL } from "../lib/release";
 
 export function Drawer({
   open,
