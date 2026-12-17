@@ -11,6 +11,24 @@ All notable changes to this project are documented here. The format follows
   (`pi install git:github.com/DieikRamos/pi-mobile-app`) so
   `pi update --extensions` follows `main`; pinned tags are documented as fixed.
 
+## [0.5.6] - 2026-12-17
+
+### Added
+- **In-app QR scanner**: **Scan QR code to pair** on the pairing screen opens
+  the live camera (Android app; browsers with camera access) or accepts a QR
+  image file, parses the Pi Mobile pairing URL and connects automatically.
+  Uses `jsqr`; Android manifest adds the `CAMERA` permission.
+- **Android APK call-to-action after Continue in browser**: sessions screen
+  shows a highlighted **Get the Android app** card with an **APK** button and
+  the sessions drawer has a **Download Android APK** link.
+- Screenshot `docs/screens/35-android-sessions-apk-cta.png`; visual suite is
+  now 47 checks (QR scanner auto-pair and Android CTA).
+
+### Changed
+- Android app version bumped to `versionCode 11` / `versionName 0.5.6`;
+  GitHub Release `v0.5.6` carries `Pi-Mobile-debug.apk` and
+  `Pi-Mobile-0.5.6-debug.apk`.
+
 ## [0.5.5] - 2026-12-17
 
 ### Added
@@ -197,7 +215,8 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.5...HEAD
+[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.6...HEAD
+[0.5.6]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.5...v0.5.6
 [0.5.5]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.2...v0.5.3
