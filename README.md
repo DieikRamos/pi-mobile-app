@@ -10,7 +10,8 @@
 
 <p align="center">
   <a href="https://github.com/DieikRamos/pi-mobile-app"><img src="https://img.shields.io/badge/repo-DieikRamos%2Fpi--mobile--app-8b7cf6?logo=github" alt="Repository" /></a>
-  <img src="https://img.shields.io/badge/version-0.5.2-8b7cf6" alt="Version 0.5.2" />
+  <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.5.2-8b7cf6" alt="Version 0.5.2" /></a>
+  <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/release-APK%20download-8b7cf6?logo=android&logoColor=white" alt="Download APK" /></a>
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" />
   <img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2022-339933?logo=node.js&logoColor=white" alt="Node.js 22+" />
   <img src="https://img.shields.io/badge/Android-APK%20%2B%20Capacitor%207-3ddc84?logo=android&logoColor=white" alt="Android" />
@@ -277,6 +278,7 @@ Rebuild requirements:
 - Gradle wrapper included in `native/android/gradlew`.
 
 Install on the phone:
+- Download the latest APK directly from [GitHub Releases](https://github.com/DieikRamos/pi-mobile-app/releases/latest) (`Pi-Mobile-0.5.2-debug.apk`);
 - With the hub running, open `http://<computer-ip>:8787/pi-mobile.apk` in the phone browser (or tap *Download Android app (APK)* on the pairing screen);
 - or install directly: `adb install -r dist/pi-mobile-debug.apk` (allow “install from unknown sources” on the device).
 

@@ -20,6 +20,7 @@ All notable changes to this project are documented here. The format follows
 - `visual` test suite now has 39 checks (desktop sidebar, wide chat column,
   multi-column sessions and desktop pairing connect steps).
 - Android app version bumped to `versionCode 7` / `versionName 0.5.2`.
+- GitHub Release `v0.5.2` with `Pi-Mobile-0.5.2-debug.apk` attached for direct download.
 
 ## [0.5.1] - 2026-12-17
 
