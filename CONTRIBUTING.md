@@ -3,6 +3,9 @@
 Thanks for your interest in contributing! This document summarizes the
 development workflow, code standards and commit rules.
 
+> Using an AI coding agent? Read [`AGENTS.md`](AGENTS.md) first — it contains
+> the repository invariants, verification gates and release checklist.
+
 ## Code of conduct
 
 Be respectful and collaborative. Technical discussions are welcome; personal
@@ -81,7 +84,7 @@ pi    # inside pi: /mobile
 | `npm run test:browser` | Real mobile Chrome + hub + real `pi` (23 checks) | Chrome + authenticated `pi` |
 | `npm run test:native` | Simulated Capacitor origin + native plugin (7 checks) | Chrome/Chromium |
 | `npm run test:cli` | Standalone `pi-mobile` CLI start/status/stop + `/mobile-server` slash commands + extension stop marker (23 checks) | authenticated `pi` |
-| `npm run test:idle` | Hub-managed pi idle sleep + auto-resume lifecycle (12 checks) | authenticated `pi` |
+| `npm run test:idle` | Hub-managed pi idle sleep + auto-resume lifecycle (14 checks) | authenticated `pi` |
 
 - Run `npm run test:visual` whenever you change UI/CSS and refresh the screenshots
   in `docs/screens/` if needed (they are versioned and used in the README).
