@@ -1,0 +1,17 @@
+{
+  "name": "pi-mobile-native",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Capacitor Android shell for the Pi Mobile PWA",
+  "scripts": {
+    "sync": "cap sync android",
+    "apk": "npm --prefix ../web run build && cap sync android && cd android && ./gradlew assembleDebug && mkdir -p ../../dist && cp app/build/outputs/apk/debug/app-debug.apk ../../dist/pi-mobile-debug.apk"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11"
+  }
+}

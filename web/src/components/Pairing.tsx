@@ -4,10 +4,12 @@ import type { Connection } from "../types";
 import { LogoMark } from "./Logo";
 
 function defaultHost(): string {
-  if (typeof window !== "undefined" && window.location.protocol.startsWith("http")) {
-    return window.location.origin;
-  }
-  return "http://192.168.0.10:8787";
+  if (typeof window === "undefined") return "";
+  const capacitor = (window as any).Capacitor;
+  const isNativeShell = Boolean(capacitor?.isNativePlatform?.());
+  if (isNativeShell) return "";
+  if (window.location.protocol === "http:" || window.location.protocol === "https:") return window.location.origin;
+  return "";
 }
 
 function normalizeHost(input: string): string | null {

@@ -4,8 +4,10 @@ import type { Connection } from "../types";
 import type { useBridge } from "../lib/useBridge";
 import { homeShorten, modelLabel } from "../lib/format";
 import { Composer } from "./Composer";
+import { DialogPrompt } from "./DialogPrompt";
 import { Drawer } from "./Drawer";
 import { MessageList } from "./MessageList";
+import { NewSessionSheet } from "./NewSessionSheet";
 import { sessionTitle } from "./SessionList";
 
 export function ChatScreen({
@@ -17,8 +19,9 @@ export function ChatScreen({
   conn: Connection;
   onUnpair: () => void;
 }) {
-  const { state, sessions, detail, sendPrompt, abort } = bridge;
+  const { state, sessions, detail, sendPrompt, abort, endSession, respondDialog, createSession, listProjects, selectSession } = bridge;
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
   const [nearBottom, setNearBottom] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
@@ -104,7 +107,47 @@ export function ChatScreen({
 
       <Composer status={status} onSend={sendPrompt} onAbort={abort} />
 
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} bridge={bridge} conn={conn} onUnpair={onUnpair} />
+      {state.toasts.length > 0 && (
+        <div className="toast-stack" aria-live="polite">
+          {state.toasts.map((toast) => (
+            <div key={toast.id} className={`toast toast-${toast.type}`}>
+              {toast.message}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {detail?.uiPrompt?.requestId && (
+        <DialogPrompt
+          prompt={detail.uiPrompt as NonNullable<typeof detail.uiPrompt> & { requestId: string }}
+          onRespond={(response) => respondDialog(detail.uiPrompt!.requestId!, response)}
+        />
+      )}
+
+      <Drawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        bridge={bridge}
+        conn={conn}
+        onUnpair={onUnpair}
+        onNewSession={() => setNewOpen(true)}
+        onEndSession={async () => {
+          if (!state.activeId) return;
+          await endSession(state.activeId);
+          setDrawerOpen(false);
+        }}
+      />
+
+      <NewSessionSheet
+        open={newOpen}
+        onClose={() => setNewOpen(false)}
+        listProjects={listProjects}
+        createSession={createSession}
+        onCreated={(sessionId) => {
+          setNewOpen(false);
+          selectSession(sessionId);
+        }}
+      />
     </div>
   );
 }

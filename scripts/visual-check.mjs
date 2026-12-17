@@ -172,6 +172,55 @@ sent(extSecond, {
 let receivedPrompt = null;
 let abortReceived = false;
 let activeAbortable = null;
+let dialogResponse = null;
+
+const dialogSummary = {
+  id: "sess-demo-3",
+  name: "deploy",
+  cwd: "/home/demo/code-projects/my-app",
+  model: { provider: "anthropic", id: "claude-sonnet-4-5", name: "Claude Sonnet 4.5" },
+  thinkingLevel: "low",
+  busy: true,
+  startedAt: now - 5000,
+  hostname: "demo-desktop",
+  pid: 4444,
+  uiPrompt: {
+    kind: "confirm",
+    title: "Permitir deploy em produção?",
+    message: "O agente quer rodar npm run deploy e publicar a nova versão agora.",
+    requestId: "dlg-confirm-1",
+  },
+};
+const extDialog = await connectExt();
+sent(extDialog, {
+  type: "attach",
+  session: dialogSummary,
+  messages: [
+    { role: "user", content: "Faz o deploy da nova versão em produção.", timestamp: now - 9000 },
+    {
+      role: "assistant",
+      content: [
+        { type: "text", text: "Preparando o deploy de produção. Preciso da sua confirmação antes de publicar." },
+        { type: "toolCall", id: "call_deploy_1", name: "bash", arguments: { command: "npm run deploy" } },
+      ],
+      stopReason: "toolUse",
+      provider: "anthropic",
+      model: "claude-sonnet-4-5",
+      usage: { input: 900, output: 40, totalTokens: 940 },
+      timestamp: now - 8000,
+    },
+  ],
+});
+extDialog.onmessage = (event) => {
+  if (typeof event.data !== "string") return;
+  let msg;
+  try {
+    msg = JSON.parse(event.data);
+  } catch {
+    return;
+  }
+  if (msg.type === "dialog_response") dialogResponse = msg.response;
+};
 
 extMain.onmessage = async (event) => {
   if (typeof event.data !== "string") return;
@@ -359,7 +408,8 @@ await page.waitForSelector(".sessions-page");
 await page.waitForSelector(".session-card");
 await sleep(350);
 await shot("02-sessions.png");
-check("pair link connects and lists 2 sessions", (await page.locator(".session-card").count()) === 2);
+check("pair link connects and lists 3 sessions", (await page.locator(".session-card").count()) === 3);
+check("waiting badge visible for dialog session", (await page.locator(".meta-badge.waiting").count()) >= 1);
 check("running badge visible in session list", (await page.locator(".meta-badge.running").count()) >= 1);
 
 // 3. Open the first session → chat snapshot
@@ -377,7 +427,7 @@ await page.locator('button[aria-label="Abrir sessões"]').click();
 await page.waitForSelector(".drawer");
 await sleep(350);
 await shot("04-drawer.png");
-check("drawer lists sessions", (await page.locator(".drawer .session-card").count()) === 2);
+check("drawer lists sessions", (await page.locator(".drawer .session-card").count()) === 3);
 await page.locator('.drawer button[aria-label="Fechar"]').click();
 await sleep(200);
 
@@ -420,11 +470,41 @@ await shot("09-aborted.png");
 check("abort command reaches the pi session", abortReceived === true);
 check("aborted message is marked", (await page.locator(".msg-aborted").count()) === 1);
 
+// 10. Dialog from a session answered on the phone
+await page.locator('button[aria-label="Abrir sessões"]').click();
+await page.waitForSelector(".drawer");
+await page.locator(".drawer .session-card", { hasText: "deploy" }).click();
+await page.waitForSelector(".dialog-sheet");
+await sleep(400);
+await shot("10-dialog.png");
+check("dialog from pi appears in the app", (await page.locator(".dialog-title").innerText()) === "Permitir deploy em produção?");
+check("dialog offers cancel and confirm", (await page.locator(".dialog-buttons .ghost-btn").count()) === 1 && (await page.locator(".dialog-buttons .primary-btn").count()) === 1);
+await page.locator(".dialog-buttons .ghost-btn").click();
+await page.waitForSelector(".dialog-sheet", { state: "detached" });
+for (let i = 0; i < 20 && !dialogResponse; i++) await sleep(100);
+check("dialog answer reaches the session", dialogResponse?.confirmed === false, JSON.stringify(dialogResponse));
+
+// 11. Start a new session sheet from the drawer
+await page.locator('button[aria-label="Abrir sessões"]').click();
+await page.waitForSelector(".drawer");
+await page.locator(".drawer .ghost-btn.accent").click();
+await page.waitForSelector(".sheet");
+await page.waitForFunction(() => document.querySelectorAll(".project-item").length > 0, null, { timeout: 6000 });
+await sleep(350);
+await shot("11-new-session.png");
+check("new session sheet lists project folders", (await page.locator(".project-item").count()) >= 1);
+await page.locator(".project-item").first().click();
+const cwdValue = await page.locator(".sheet input.mono").inputValue();
+check("selecting a project fills the folder field", cwdValue.length > 0);
+await page.locator('.sheet button[aria-label="Fechar"]').click();
+await page.waitForSelector(".sheet", { state: "detached" });
+
 check("no browser console errors", consoleErrors.length === 0);
 if (consoleErrors.length) console.log("console errors:", consoleErrors);
 
 await browser.close();
 extMain.close();
 extSecond.close();
+extDialog.close();
 hub.kill("SIGTERM");
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} checks passed. Screenshots in docs/screens/`);

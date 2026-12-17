@@ -4,3 +4,9 @@ web/dist/
 .DS_Store
 .tmp/
 *.tsbuildinfo
+
+# native build outputs
+dist/
+native/node_modules/
+native/android/local.properties
+native/android/.idea/

@@ -408,6 +408,10 @@ async function handleCommand(msg: any) {
 }
 
 export default function (pi: ExtensionAPI) {
+  // The hub spawns its own pi processes in RPC mode and speaks the RPC protocol
+  // directly; don't double-attach those managed sessions.
+  if (process.env.PI_MOBILE_MANAGED === "1") return;
+
   // pi.sendUserMessage is invoked from the WS callback (outside a pi event handler),
   // so keep a reference to it here.
   sendUserMessageFn = (content, options) => pi.sendUserMessage(content, options);

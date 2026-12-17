@@ -56,7 +56,7 @@ export function MessageList({ detail }: { detail: SessionDetail }) {
     <>
       {visible.map((message, index) => renderMessage(message, index, toolResults, toolRuns))}
 
-      {detail.status === "waiting" && detail.uiPrompt && (
+      {detail.status === "waiting" && detail.uiPrompt && !detail.uiPrompt.requestId && (
         <div className="notice notice-waiting">
           <Hand size={16} />
           <div>

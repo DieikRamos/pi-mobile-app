@@ -17,12 +17,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
+import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const WEB_DIST = path.join(ROOT, "web", "dist");
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_FRAME = 16 * 1024 * 1024;
 
@@ -86,6 +87,8 @@ const sessions = new Map();
 const apps = new Set();
 /** @type {Map<string, {app: AppConn, timer: NodeJS.Timeout}>} */
 const pendingCommands = new Map();
+/** @type {Set<ManagedSession>} */
+const managedChildren = new Set();
 
 /**
  * @typedef {{
@@ -173,6 +176,7 @@ function summaryOf(rec) {
     updatedAt: info.updatedAt,
     hostname: info.hostname,
     pid: info.pid,
+    managed: Boolean(rec.managed),
     messageCount: rec.messages.filter((m) => m && m.role !== "system").length,
     preview: computePreview(rec.messages),
   };
@@ -474,6 +478,7 @@ function handleExtMessage(conn, msg) {
         },
         messages: Array.isArray(msg.messages) ? msg.messages.filter((m) => m && m.role !== "system") : [],
         ext: conn,
+        managed: null,
         subscribers: prev?.subscribers || new Set(),
         removeTimer: null,
       };
@@ -491,8 +496,7 @@ function handleExtMessage(conn, msg) {
       if (!rec || rec.ext !== conn) return;
       const event = msg.event;
       if (!event || typeof event !== "object") return;
-      applyExtensionEvent(rec, event);
-      sendToSubscribers(rec.info.id, { type: "event", sessionId: rec.info.id, event });
+      dispatchEvent(rec, event);
       break;
     }
     case "state": {
@@ -610,6 +614,561 @@ function detachExtSession(conn, sessionId) {
   sendToSubscribers(sessionId, { type: "session_state", sessionId, state: { ...summaryOf(rec), offline: true } });
 }
 
+// ---------------------------------------------------------------------------
+// Hub-managed sessions (pi --mode rpc)
+//
+// Sessions started from the phone run as RPC-mode pi processes owned by the
+// hub. The hub speaks the RPC JSONL protocol directly, which also gives the
+// app full dialog support (confirm / select / input / editor).
+// ---------------------------------------------------------------------------
+
+function resolvePiBin() {
+  if (process.env.PI_MOBILE_PI_BIN) return process.env.PI_MOBILE_PI_BIN;
+  const wrapper = path.join(os.homedir(), ".pi", "agent", "bin", "pi");
+  if (fs.existsSync(wrapper)) return wrapper;
+  const root = process.env.PI_MANAGED_INSTALL_ROOT || path.join(os.homedir(), ".pi", "agent", "install");
+  try {
+    const version = fs.readFileSync(path.join(root, "current-version"), "utf8").trim();
+    const bin = path.join(root, "releases", version, "node_modules", ".bin", "pi");
+    if (fs.existsSync(bin)) return bin;
+  } catch {
+    /* fall back to PATH */
+  }
+  return "pi";
+}
+
+function compactToolText(result) {
+  try {
+    if (typeof result === "string") return result;
+    if (result && Array.isArray(result.content)) {
+      return result.content
+        .map((block) => {
+          if (!block || typeof block !== "object") return "";
+          if (block.type === "text") return block.text || "";
+          if (block.type === "image") return "[image]";
+          return "";
+        })
+        .join("\n");
+    }
+    if (result && typeof result.output === "string") return result.output;
+    if (result === undefined || result === null) return "";
+    return JSON.stringify(result);
+  } catch {
+    return "";
+  }
+}
+
+function truncateText(text, max = 60000) {
+  if (text.length <= max) return text;
+  return text.slice(0, max) + `\n… [${text.length - max} caracteres omitidos]`;
+}
+
+function spawnManagedPi(cwd, name) {
+  const args = ["--mode", "rpc"];
+  if (name) args.push("--name", name);
+  const extra = process.env.PI_MOBILE_EXTRA_EXTENSION;
+  if (extra) {
+    for (const ext of extra.split(path.delimiter).filter(Boolean)) args.push("-e", ext);
+  }
+  const child = spawn(resolvePiBin(), args, {
+    cwd,
+    env: { ...process.env, PI_MOBILE_MANAGED: "1" },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  const managed = {
+    child,
+    cwd,
+    pending: new Map(),
+    nextId: 1,
+    stdoutBuf: "",
+    stderrTail: "",
+    pendingDialogs: new Map(),
+    dialogTimers: new Map(),
+    rec: null,
+    alive: true,
+  };
+  managedChildren.add(managed);
+  managed.write = (payload) => {
+    if (!managed.alive || !child.stdin.writable) return false;
+    try {
+      child.stdin.write(JSON.stringify(payload) + "\n");
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  child.stdout.setEncoding("utf8");
+  child.stdout.on("data", (chunk) => {
+    managed.stdoutBuf += chunk;
+    let idx;
+    while ((idx = managed.stdoutBuf.indexOf("\n")) >= 0) {
+      let line = managed.stdoutBuf.slice(0, idx);
+      managed.stdoutBuf = managed.stdoutBuf.slice(idx + 1);
+      if (line.endsWith("\r")) line = line.slice(0, -1);
+      if (!line.trim()) continue;
+      let record;
+      try {
+        record = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      try {
+        handleManagedRecord(managed, record);
+      } catch (err) {
+        console.error("[hub] managed record error", err);
+      }
+    }
+  });
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk) => {
+    managed.stderrTail = (managed.stderrTail + chunk).slice(-4000);
+  });
+  child.stdin.on("error", () => {});
+  child.on("error", (err) => {
+    const error = new Error(`não foi possível iniciar o pi: ${err.message}`);
+    for (const pending of managed.pending.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(error);
+    }
+    managed.pending.clear();
+    managed.alive = false;
+    managedChildren.delete(managed);
+  });
+  child.on("exit", (code, signal) => handleManagedExit(managed, code, signal));
+  return managed;
+}
+
+function managedRpc(managed, command, timeoutMs = 20000) {
+  return new Promise((resolve, reject) => {
+    if (!managed.alive) {
+      reject(new Error("o processo do pi encerrou"));
+      return;
+    }
+    const id = `hub_${managed.nextId++}`;
+    const timer = setTimeout(() => {
+      managed.pending.delete(id);
+      reject(new Error("tempo esgotado aguardando o pi"));
+    }, timeoutMs);
+    timer.unref?.();
+    managed.pending.set(id, { resolve, reject, timer });
+    const ok = managed.write({ id, ...command });
+    if (!ok) {
+      clearTimeout(timer);
+      managed.pending.delete(id);
+      reject(new Error("não foi possível falar com o pi"));
+    }
+  });
+}
+
+function normalizeRpcEvent(record) {
+  const type = record.type;
+  switch (type) {
+    case "message_start":
+    case "message_end":
+      return { type, message: record.message };
+    case "message_update": {
+      const ame = record.assistantMessageEvent;
+      if (!ame || !ame.type) return null;
+      const out = { type: ame.type, contentIndex: ame.contentIndex };
+      if (typeof ame.delta === "string") out.delta = ame.delta;
+      if (typeof ame.content === "string") out.content = ame.content;
+      if (ame.toolCall) out.toolCall = ame.toolCall;
+      if (ame.type === "toolcall_start") {
+        out.block = {
+          type: "toolCall",
+          id: ame.id ?? ame.toolCall?.id,
+          name: ame.toolName ?? ame.toolCall?.name,
+          arguments: ame.toolCall?.arguments ?? {},
+        };
+      }
+      return { type: "message_update", assistantMessageEvent: out };
+    }
+    case "tool_execution_start":
+      return { type, toolCallId: record.toolCallId, toolName: record.toolName, args: record.args };
+    case "tool_execution_update":
+      return {
+        type,
+        toolCallId: record.toolCallId,
+        toolName: record.toolName,
+        output: truncateText(compactToolText(record.partialResult)),
+      };
+    case "tool_execution_end":
+      return {
+        type,
+        toolCallId: record.toolCallId,
+        toolName: record.toolName,
+        isError: Boolean(record.isError),
+        durationMs: record.durationMs,
+        output: truncateText(compactToolText(record.result)),
+      };
+    case "agent_start":
+      return { type: "agent_start" };
+    case "agent_settled":
+      return { type: "agent_settled", aborted: Boolean(record.aborted) };
+    case "agent_end":
+      return { type: "agent_end", willRetry: Boolean(record.willRetry) };
+    case "session_info_changed":
+      return { type: "session_info_changed", name: record.name || undefined };
+    case "thinking_level_changed":
+      return { type: "thinking_level_select", level: record.level };
+    case "compaction_end":
+      if (record.aborted) return null;
+      if (record.errorMessage) return { type: "session_compact_failed", reason: record.reason, errorMessage: record.errorMessage };
+      if (record.result) return { type: "session_compact", reason: record.reason };
+      return null;
+    default:
+      return null;
+  }
+}
+
+function dispatchEvent(rec, event) {
+  applyExtensionEvent(rec, event);
+  sendToSubscribers(rec.info.id, { type: "event", sessionId: rec.info.id, event });
+}
+
+function handleManagedRecord(managed, record) {
+  if (!record || typeof record !== "object") return;
+  if (record.type === "response") {
+    const pending = managed.pending.get(record.id);
+    if (!pending) return;
+    managed.pending.delete(record.id);
+    clearTimeout(pending.timer);
+    if (record.success) pending.resolve(record.data ?? {});
+    else pending.reject(new Error(record.error || "comando recusado pelo pi"));
+    return;
+  }
+  if (record.type === "extension_ui_request") {
+    if (managed.rec) handleManagedUiRequest(managed.rec, record);
+    return;
+  }
+  if (record.type === "extension_error") {
+    if (managed.rec) {
+      dispatchEvent(managed.rec, {
+        type: "hub_notify",
+        notifyType: "error",
+        message: `Extensão: ${record.error || "erro"}`,
+      });
+    }
+    return;
+  }
+  if (!managed.rec) return;
+  const event = normalizeRpcEvent(record);
+  if (event) dispatchEvent(managed.rec, event);
+}
+
+function handleManagedUiRequest(rec, req) {
+  const managed = rec.managed;
+  if (!managed) return;
+  if (["select", "confirm", "input", "editor"].includes(req.method)) {
+    const dialog = {
+      requestId: req.id,
+      kind: req.method,
+      title: req.title || "",
+      message: typeof req.message === "string" ? req.message : undefined,
+      options: Array.isArray(req.options) ? req.options : undefined,
+      placeholder: req.placeholder,
+      prefill: req.prefill,
+      timeout: typeof req.timeout === "number" ? req.timeout : undefined,
+    };
+    managed.pendingDialogs.set(req.id, dialog);
+    const timer = setTimeout(
+      () => clearManagedDialog(rec, req.id),
+      dialog.timeout ? dialog.timeout + 1000 : 10 * 60 * 1000,
+    );
+    timer.unref?.();
+    managed.dialogTimers.set(req.id, timer);
+    rec.info.uiPrompt = dialog;
+    rec.info.updatedAt = Date.now();
+    sendToSubscribers(rec.info.id, {
+      type: "event",
+      sessionId: rec.info.id,
+      event: { type: "ui_dialog", dialog },
+    });
+    sendToSubscribers(rec.info.id, { type: "session_state", sessionId: rec.info.id, state: summaryOf(rec) });
+    broadcastSessions();
+  } else if (req.method === "notify") {
+    dispatchEvent(rec, {
+      type: "hub_notify",
+      notifyType: req.notifyType || "info",
+      message: req.message || "",
+    });
+  }
+}
+
+function clearManagedDialog(rec, requestId) {
+  const managed = rec.managed;
+  if (managed) {
+    managed.pendingDialogs.delete(requestId);
+    const timer = managed.dialogTimers.get(requestId);
+    if (timer) {
+      clearTimeout(timer);
+      managed.dialogTimers.delete(requestId);
+    }
+  }
+  if (rec.info.uiPrompt && rec.info.uiPrompt.requestId === requestId) rec.info.uiPrompt = null;
+  rec.info.updatedAt = Date.now();
+  sendToSubscribers(rec.info.id, {
+    type: "event",
+    sessionId: rec.info.id,
+    event: { type: "ui_dialog_closed", requestId },
+  });
+  sendToSubscribers(rec.info.id, { type: "session_state", sessionId: rec.info.id, state: summaryOf(rec) });
+  broadcastSessions();
+}
+
+function removeManagedSession(rec) {
+  if (sessions.get(rec.info.id) === rec) sessions.delete(rec.info.id);
+  broadcastSessions();
+  for (const app of apps) {
+    if (app.subscriptions.has(rec)) app.subscriptions.delete(rec);
+    if (app.sessionId === rec.info.id) {
+      sendJson(app, { type: "session_removed", sessionId: rec.info.id, managed: true });
+    }
+  }
+}
+
+function handleManagedExit(managed, code, signal) {
+  managed.alive = false;
+  managedChildren.delete(managed);
+  const error = new Error(
+    `o pi encerrou (${signal || code || "fim"})${managed.stderrTail ? `: ${managed.stderrTail.trim().slice(-300)}` : ""}`,
+  );
+  for (const pending of managed.pending.values()) {
+    clearTimeout(pending.timer);
+    pending.reject(error);
+  }
+  managed.pending.clear();
+  for (const timer of managed.dialogTimers.values()) clearTimeout(timer);
+  managed.dialogTimers.clear();
+  managed.pendingDialogs.clear();
+  if (managed.rec) removeManagedSession(managed.rec);
+}
+
+async function handleCreateSession(conn, msg) {
+  const id = msg.id;
+  if (!id) return;
+  try {
+    const raw = typeof msg.cwd === "string" ? msg.cwd.trim() : "";
+    if (!raw) throw new Error("Informe a pasta do projeto");
+    const expanded = raw === "~" || raw.startsWith("~/") ? path.join(os.homedir(), raw.slice(1)) : raw;
+    const cwd = path.resolve(expanded);
+    let stat;
+    try {
+      stat = fs.statSync(cwd);
+    } catch {
+      throw new Error(`Pasta não encontrada: ${cwd}`);
+    }
+    if (!stat.isDirectory()) throw new Error(`Isso não é uma pasta: ${cwd}`);
+    const managed = spawnManagedPi(cwd, typeof msg.name === "string" ? msg.name.trim() || undefined : undefined);
+    let state;
+    try {
+      state = await managedRpc(managed, { type: "get_state" }, 30000);
+      if (!state || typeof state.sessionId !== "string") throw new Error("o pi não retornou o estado da sessão");
+    } catch (err) {
+      try {
+        managed.child.kill("SIGTERM");
+      } catch {
+        /* ignore */
+      }
+      throw err;
+    }
+    let messages = [];
+    try {
+      const messagesData = await managedRpc(managed, { type: "get_messages" }, 30000);
+      messages = Array.isArray(messagesData.messages)
+        ? messagesData.messages.filter((m) => m && m.role !== "system")
+        : [];
+    } catch {
+      messages = [];
+    }
+    const model = state.model
+      ? { provider: state.model.provider, id: state.model.id, name: state.model.name || state.model.id }
+      : null;
+    const rec = {
+      info: {
+        id: state.sessionId,
+        name: state.sessionName || undefined,
+        cwd,
+        model,
+        thinkingLevel: state.thinkingLevel,
+        busy: Boolean(state.isStreaming),
+        uiPrompt: null,
+        startedAt: Date.now(),
+        updatedAt: Date.now(),
+        hostname: os.hostname(),
+        pid: managed.child.pid,
+        sessionFile: state.sessionFile,
+      },
+      messages,
+      ext: null,
+      managed,
+      subscribers: new Set(),
+      removeTimer: null,
+    };
+    managed.rec = rec;
+    sessions.set(state.sessionId, rec);
+    broadcastSessions();
+    sendJson(conn, { type: "create_result", id, ok: true, sessionId: state.sessionId });
+  } catch (err) {
+    sendJson(conn, { type: "create_result", id, ok: false, error: (err && err.message) || String(err) });
+  }
+}
+
+async function handleManagedCommand(conn, rec, id, command) {
+  const managed = rec.managed;
+  try {
+    switch (command?.name) {
+      case "ping":
+        break;
+      case "prompt": {
+        const text = typeof command.text === "string" ? command.text : "";
+        if (!text.trim()) throw new Error("Mensagem vazia");
+        const behavior = command.behavior === "followUp" ? "followUp" : "steer";
+        const cmd = { type: "prompt", message: text };
+        if (rec.info.busy) cmd.streamingBehavior = behavior;
+        try {
+          await managedRpc(managed, cmd, 30000);
+        } catch (err) {
+          if (!cmd.streamingBehavior && /stream|busy|running/i.test(err.message || "")) {
+            await managedRpc(managed, { type: "prompt", message: text, streamingBehavior: behavior }, 30000);
+          } else {
+            throw err;
+          }
+        }
+        break;
+      }
+      case "abort":
+        await managedRpc(managed, { type: "abort" }, 60000);
+        break;
+      case "compact":
+        await managedRpc(managed, { type: "compact" }, 180000);
+        break;
+      default:
+        throw new Error(`Comando desconhecido: ${command?.name}`);
+    }
+    sendJson(conn, { type: "cmd_result", id, ok: true });
+  } catch (err) {
+    sendJson(conn, { type: "cmd_result", id, ok: false, error: (err && err.message) || String(err) });
+  }
+}
+
+function dialogResponsePayload(kind, response) {
+  if (!response || response.cancelled) return { cancelled: true };
+  if (kind === "confirm") return { confirmed: Boolean(response.confirmed) };
+  return { value: typeof response.value === "string" ? response.value : "" };
+}
+
+function handleDialogResponse(conn, msg) {
+  const requestId = typeof msg.requestId === "string" ? msg.requestId : "";
+  const rec = msg.sessionId ? sessions.get(msg.sessionId) : null;
+  if (!requestId) return;
+  if (!rec) {
+    sendJson(conn, { type: "dialog_result", id: requestId, requestId, ok: false, error: "Sessão indisponível" });
+    return;
+  }
+  if (rec.managed) {
+    const dialog = rec.managed.pendingDialogs.get(requestId);
+    if (!dialog) {
+      sendJson(conn, { type: "dialog_result", id: requestId, requestId, ok: false, error: "Este pedido expirou" });
+      return;
+    }
+    const reply = { type: "extension_ui_response", id: requestId, ...dialogResponsePayload(dialog.kind, msg.response) };
+    rec.managed.write(reply);
+    clearManagedDialog(rec, requestId);
+    sendJson(conn, { type: "dialog_result", id: requestId, requestId, ok: true });
+    return;
+  }
+  if (rec.ext) {
+    rec.ext.ws.sendJson({ type: "dialog_response", requestId, response: msg.response || {} });
+    if (rec.info.uiPrompt && rec.info.uiPrompt.requestId === requestId) {
+      rec.info.uiPrompt = null;
+      rec.info.updatedAt = Date.now();
+      sendToSubscribers(rec.info.id, {
+        type: "event",
+        sessionId: rec.info.id,
+        event: { type: "ui_dialog_closed", requestId },
+      });
+      sendToSubscribers(rec.info.id, { type: "session_state", sessionId: rec.info.id, state: summaryOf(rec) });
+      broadcastSessions();
+    }
+    sendJson(conn, { type: "dialog_result", id: requestId, requestId, ok: true });
+    return;
+  }
+  sendJson(conn, { type: "dialog_result", id: requestId, requestId, ok: false, error: "Sessão sem suporte a diálogos" });
+}
+
+function listProjects() {
+  const projects = [];
+  const seen = new Set();
+  const sessionsRoot = path.join(os.homedir(), ".pi", "agent", "sessions");
+  try {
+    const files = [];
+    for (const dirEntry of fs.readdirSync(sessionsRoot, { withFileTypes: true })) {
+      if (!dirEntry.isDirectory()) continue;
+      const dir = path.join(sessionsRoot, dirEntry.name);
+      let names = [];
+      try {
+        names = fs.readdirSync(dir);
+      } catch {
+        continue;
+      }
+      for (const name of names) {
+        if (!name.endsWith(".jsonl")) continue;
+        const full = path.join(dir, name);
+        try {
+          files.push({ full, mtime: fs.statSync(full).mtimeMs });
+        } catch {
+          /* skip */
+        }
+      }
+    }
+    files.sort((a, b) => b.mtime - a.mtime);
+    for (const file of files.slice(0, 150)) {
+      try {
+        const fd = fs.openSync(file.full, "r");
+        const buf = Buffer.alloc(4096);
+        const bytes = fs.readSync(fd, buf, 0, buf.length, 0);
+        fs.closeSync(fd);
+        const firstLine = buf.subarray(0, bytes).toString("utf8").split("\n")[0];
+        const header = JSON.parse(firstLine);
+        if (header?.type !== "session" || typeof header.cwd !== "string" || !header.cwd || seen.has(header.cwd)) continue;
+        if (path.resolve(header.cwd) === path.resolve(os.homedir())) continue;
+        seen.add(header.cwd);
+        try {
+          if (fs.statSync(header.cwd).isDirectory()) {
+            projects.push({ path: header.cwd, name: path.basename(header.cwd) || header.cwd, lastUsed: file.mtime });
+          }
+        } catch {
+          /* folder gone */
+        }
+      } catch {
+        /* unreadable header */
+      }
+      if (projects.length >= 6) break;
+    }
+  } catch {
+    /* no sessions yet */
+  }
+  const extras = [];
+  for (const base of ["code-projects", "Projects"]) {
+    const root = path.join(os.homedir(), base);
+    try {
+      for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+        if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name === "node_modules") continue;
+        const full = path.join(root, entry.name);
+        if (seen.has(full)) continue;
+        seen.add(full);
+        extras.push({ path: full, name: entry.name, lastUsed: 0 });
+      }
+    } catch {
+      /* no such folder */
+    }
+  }
+  extras.sort((a, b) => a.name.localeCompare(b.name));
+  return [...projects, ...extras].slice(0, 12);
+}
+
 function handleAppMessage(conn, msg) {
   switch (msg.type) {
     case "subscribe": {
@@ -642,21 +1201,63 @@ function handleAppMessage(conn, msg) {
       const id = typeof msg.id === "string" ? msg.id : null;
       if (!id) return;
       const rec = msg.sessionId ? sessions.get(msg.sessionId) : null;
-      if (!rec || !rec.ext) {
+      if (!rec) {
         sendJson(conn, { type: "cmd_result", id, ok: false, error: "Sessão indisponível" });
         return;
       }
-      const timer = setTimeout(() => {
-        const pending = pendingCommands.get(id);
-        if (!pending) return;
-        pendingCommands.delete(id);
-        sendJson(pending.app, { type: "cmd_result", id, ok: false, error: "Tempo esgotado" });
-      }, 15000);
+      if (rec.managed) {
+        void handleManagedCommand(conn, rec, id, msg.command);
+        return;
+      }
+      if (!rec.ext) {
+        sendJson(conn, { type: "cmd_result", id, ok: false, error: "Sessão indisponível" });
+        return;
+      }
+      const timer = setTimeout(
+        () => {
+          const pending = pendingCommands.get(id);
+          if (!pending) return;
+          pendingCommands.delete(id);
+          sendJson(pending.app, { type: "cmd_result", id, ok: false, error: "Tempo esgotado" });
+        },
+        msg.command?.name === "compact" ? 180000 : 15000,
+      );
       timer.unref?.();
       pendingCommands.set(id, { app: conn, timer });
       rec.ext.ws.sendJson({ type: "cmd", id, sessionId: rec.info.id, command: msg.command });
       break;
     }
+    case "create_session":
+      void handleCreateSession(conn, msg);
+      break;
+    case "close_session": {
+      const id = typeof msg.id === "string" ? msg.id : null;
+      const rec = msg.sessionId ? sessions.get(msg.sessionId) : null;
+      if (!rec || !rec.managed) {
+        if (id) {
+          sendJson(conn, {
+            type: "cmd_result",
+            id,
+            ok: false,
+            error: "Só sessões iniciadas pelo celular podem ser encerradas aqui",
+          });
+        }
+        break;
+      }
+      if (id) sendJson(conn, { type: "cmd_result", id, ok: true });
+      try {
+        rec.managed.child.kill("SIGTERM");
+      } catch {
+        /* ignore */
+      }
+      break;
+    }
+    case "list_projects":
+      sendJson(conn, { type: "projects", id: msg.id, projects: listProjects() });
+      break;
+    case "dialog_response":
+      handleDialogResponse(conn, msg);
+      break;
     case "ping":
       conn.ws.sendJson({ type: "pong" });
       break;
@@ -935,6 +1536,13 @@ async function main() {
   });
 
   const shutdown = () => {
+    for (const managed of managedChildren) {
+      try {
+        managed.child.kill("SIGTERM");
+      } catch {
+        /* ignore */
+      }
+    }
     removeStateIfOurs();
     process.exit(0);
   };

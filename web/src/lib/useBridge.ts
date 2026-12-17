@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
-import type { Connection, SessionDetail, SessionSummary } from "../types";
+import type { Connection, DialogResponse, ProjectSuggestion, SessionDetail, SessionSummary, ToastItem } from "../types";
 import { applyEvent } from "./events";
 
 export type Phase = "connecting" | "online" | "offline";
@@ -12,6 +12,7 @@ type State = {
   detail: SessionDetail | null;
   loadingSession: boolean;
   endedNotice: string | null;
+  toasts: ToastItem[];
 };
 
 type Action =
@@ -24,9 +25,12 @@ type Action =
   | { type: "select"; id: string }
   | { type: "clear_active" }
   | { type: "event"; sessionId: string; event: any }
+  | { type: "dialog_answered"; requestId?: string }
   | { type: "offline" }
   | { type: "auth_failed" }
-  | { type: "dismiss_notice" };
+  | { type: "dismiss_notice" }
+  | { type: "toast"; toast: ToastItem }
+  | { type: "dismiss_toast"; id: string };
 
 const initialState: State = {
   phase: "connecting",
@@ -36,12 +40,10 @@ const initialState: State = {
   detail: null,
   loadingSession: false,
   endedNotice: null,
+  toasts: [],
 };
 
-function summarize(detail: SessionDetail): SessionSummary {
-  const { messages, toolRuns, ...summary } = detail;
-  return summary;
-}
+type PendingRequest = { resolve: (msg: any) => void; timer: number };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
@@ -114,12 +116,28 @@ function reducer(state: State, action: Action): State {
     case "event":
       if (!state.detail || state.detail.id !== action.sessionId) return state;
       return { ...state, detail: applyEvent(state.detail, action.event) };
+    case "dialog_answered": {
+      if (!state.detail || !state.detail.uiPrompt) return state;
+      if (state.detail.uiPrompt.requestId && state.detail.uiPrompt.requestId !== action.requestId) return state;
+      return {
+        ...state,
+        detail: {
+          ...state.detail,
+          uiPrompt: null,
+          status: state.detail.status === "waiting" ? "running" : state.detail.status,
+        },
+      };
+    }
     case "offline":
       return { ...state, phase: "offline" };
     case "auth_failed":
       return { ...state, phase: "offline", authFailed: true };
     case "dismiss_notice":
       return { ...state, endedNotice: null };
+    case "toast":
+      return { ...state, toasts: [...state.toasts.slice(-2), action.toast] };
+    case "dismiss_toast":
+      return { ...state, toasts: state.toasts.filter((toast) => toast.id !== action.id) };
     default:
       return state;
   }
@@ -137,6 +155,11 @@ export function activeSessionKey(conn: Connection): string {
   return `pi-mobile.active.v1:${conn.baseUrl}`;
 }
 
+function makeId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return `r_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+}
+
 export function useBridge(conn: Connection) {
   const [state, dispatch] = useReducer(reducer, initialState, (base) => ({
     ...base,
@@ -145,13 +168,11 @@ export function useBridge(conn: Connection) {
 
   const wsRef = useRef<WebSocket | null>(null);
   const activeIdRef = useRef<string | null>(state.activeId);
-  const detailRef = useRef<SessionDetail | null>(state.detail);
-  const pendingRef = useRef(
-    new Map<string, { resolve: (value: { ok: boolean; error?: string }) => void; timer: number }>(),
-  );
+  const pendingRef = useRef(new Map<string, PendingRequest>());
+  const toastSeqRef = useRef(0);
+  const toastTimersRef = useRef(new Set<number>());
 
   activeIdRef.current = state.activeId;
-  detailRef.current = state.detail;
 
   const send = useCallback((payload: unknown) => {
     const ws = wsRef.current;
@@ -180,6 +201,24 @@ export function useBridge(conn: Connection) {
     let gotHello = false;
     let fastFailures = 0;
     let openedAt = 0;
+    const timeouts = new Set<number>();
+
+    const resolveAllPending = (error: string) => {
+      for (const [, pending] of pendingRef.current) {
+        window.clearTimeout(pending.timer);
+        pending.resolve({ ok: false, error });
+      }
+      pendingRef.current.clear();
+    };
+
+    const scheduleRetry = () => {
+      if (closedByUs) return;
+      const delays = [600, 1000, 1600, 2500, 4000];
+      const delay = delays[Math.min(attempt, delays.length - 1)];
+      attempt++;
+      dispatch({ type: "offline" });
+      retryTimer = window.setTimeout(connect, delay);
+    };
 
     const connect = () => {
       if (closedByUs) return;
@@ -234,15 +273,33 @@ export function useBridge(conn: Connection) {
             dispatch({ type: "session_missing", sessionId: msg.sessionId });
             localStorage.removeItem(activeSessionKey(conn));
             break;
-          case "event":
-            dispatch({ type: "event", sessionId: msg.sessionId, event: msg.event });
+          case "event": {
+            const event = msg.event;
+            if (event?.type === "hub_notify" && typeof event.message === "string" && event.message.trim()) {
+              const toastId = `t${++toastSeqRef.current}`;
+              dispatch({
+                type: "toast",
+                toast: { id: toastId, message: event.message, type: event.notifyType || "info" },
+              });
+              const timer = window.setTimeout(() => {
+                timeouts.delete(timer);
+                dispatch({ type: "dismiss_toast", id: toastId });
+              }, 4500);
+              timeouts.add(timer);
+            }
+            dispatch({ type: "event", sessionId: msg.sessionId, event });
             break;
-          case "cmd_result": {
-            const pending = pendingRef.current.get(msg.id);
+          }
+          case "cmd_result":
+          case "create_result":
+          case "dialog_result":
+          case "projects": {
+            const key = msg.id ?? msg.requestId;
+            const pending = key ? pendingRef.current.get(key) : undefined;
             if (pending) {
               window.clearTimeout(pending.timer);
-              pendingRef.current.delete(msg.id);
-              pending.resolve({ ok: Boolean(msg.ok), error: msg.error });
+              pendingRef.current.delete(key);
+              pending.resolve(msg);
             }
             break;
           }
@@ -253,11 +310,7 @@ export function useBridge(conn: Connection) {
 
       ws.onclose = () => {
         if (wsRef.current === ws) wsRef.current = null;
-        for (const [id, pending] of pendingRef.current) {
-          window.clearTimeout(pending.timer);
-          pending.resolve({ ok: false, error: "Conexão perdida" });
-          pendingRef.current.delete(id);
-        }
+        resolveAllPending("Conexão perdida");
         if (closedByUs) return;
         if (!gotHello && Date.now() - openedAt < 1500) {
           fastFailures++;
@@ -277,20 +330,13 @@ export function useBridge(conn: Connection) {
       };
     };
 
-    const scheduleRetry = () => {
-      if (closedByUs) return;
-      const delays = [600, 1000, 1600, 2500, 4000];
-      const delay = delays[Math.min(attempt, delays.length - 1)];
-      attempt++;
-      dispatch({ type: "offline" });
-      retryTimer = window.setTimeout(connect, delay);
-    };
-
     connect();
 
     return () => {
       closedByUs = true;
       if (retryTimer) window.clearTimeout(retryTimer);
+      for (const timer of timeouts) window.clearTimeout(timer);
+      timeouts.clear();
       for (const [, pending] of pendingRef.current) window.clearTimeout(pending.timer);
       pendingRef.current.clear();
       const socket = ws;
@@ -309,29 +355,21 @@ export function useBridge(conn: Connection) {
     };
   }, [conn, subscribe]);
 
-  const command = useCallback(
-    (name: string, payload: Record<string, unknown> = {}): Promise<{ ok: boolean; error?: string }> => {
+  const request = useCallback(
+    (build: (id: string) => Record<string, unknown>, timeoutMs = 15000, fixedId?: string): Promise<any> => {
       return new Promise((resolve) => {
         const ws = wsRef.current;
         if (!ws || ws.readyState !== WebSocket.OPEN) {
           resolve({ ok: false, error: "Sem conexão com o pi" });
           return;
         }
-        const id =
-          typeof crypto !== "undefined" && "randomUUID" in crypto
-            ? crypto.randomUUID()
-            : `c_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+        const id = fixedId || makeId();
         const timer = window.setTimeout(() => {
           pendingRef.current.delete(id);
           resolve({ ok: false, error: "Tempo esgotado" });
-        }, 15000);
+        }, timeoutMs);
         pendingRef.current.set(id, { resolve, timer });
-        const ok = send({
-          type: "cmd",
-          id,
-          sessionId: activeIdRef.current,
-          command: { name, ...payload },
-        });
+        const ok = send(build(id));
         if (!ok) {
           window.clearTimeout(timer);
           pendingRef.current.delete(id);
@@ -340,6 +378,23 @@ export function useBridge(conn: Connection) {
       });
     },
     [send],
+  );
+
+  const command = useCallback(
+    async (name: string, payload: Record<string, unknown> = {}) => {
+      const timeout = name === "compact" ? 180000 : 15000;
+      const msg = await request(
+        (id) => ({
+          type: "cmd",
+          id,
+          sessionId: activeIdRef.current,
+          command: { name, ...payload },
+        }),
+        timeout,
+      );
+      return { ok: Boolean(msg.ok), error: msg.error as string | undefined };
+    },
+    [request],
   );
 
   const selectSession = useCallback(
@@ -371,6 +426,50 @@ export function useBridge(conn: Connection) {
     return command("abort");
   }, [command]);
 
+  const createSession = useCallback(
+    async (cwd: string, name?: string): Promise<{ ok: boolean; sessionId?: string; error?: string }> => {
+      const msg = await request(
+        (id) => ({ type: "create_session", id, cwd, name: name || undefined }),
+        45000,
+      );
+      return { ok: Boolean(msg.ok), sessionId: msg.sessionId, error: msg.error };
+    },
+    [request],
+  );
+
+  const listProjects = useCallback(async (): Promise<{ ok: boolean; projects: ProjectSuggestion[] }> => {
+    const msg = await request((id) => ({ type: "list_projects", id }), 6000);
+    if (Array.isArray(msg.projects)) return { ok: true, projects: msg.projects };
+    return { ok: false, projects: [] };
+  }, [request]);
+
+  const respondDialog = useCallback(
+    async (requestId: string, response: DialogResponse): Promise<{ ok: boolean; error?: string }> => {
+      dispatch({ type: "dialog_answered", requestId });
+      const msg = await request(
+        (id) => ({
+          type: "dialog_response",
+          id,
+          sessionId: activeIdRef.current,
+          requestId: id,
+          response,
+        }),
+        12000,
+        requestId,
+      );
+      return { ok: Boolean(msg.ok), error: msg.error };
+    },
+    [request],
+  );
+
+  const endSession = useCallback(
+    async (sessionId: string): Promise<{ ok: boolean; error?: string }> => {
+      const msg = await request((id) => ({ type: "close_session", id, sessionId }), 10000);
+      return { ok: Boolean(msg.ok), error: msg.error };
+    },
+    [request],
+  );
+
   const dismissNotice = useCallback(() => dispatch({ type: "dismiss_notice" }), []);
 
   return useMemo(
@@ -383,7 +482,22 @@ export function useBridge(conn: Connection) {
       sendPrompt,
       abort,
       dismissNotice,
+      createSession,
+      listProjects,
+      respondDialog,
+      endSession,
     }),
-    [state, selectSession, closeSession, sendPrompt, abort, dismissNotice],
+    [
+      state,
+      selectSession,
+      closeSession,
+      sendPrompt,
+      abort,
+      dismissNotice,
+      createSession,
+      listProjects,
+      respondDialog,
+      endSession,
+    ],
   );
 }

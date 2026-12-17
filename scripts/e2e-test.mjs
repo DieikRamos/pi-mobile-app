@@ -50,9 +50,32 @@ fs.mkdirSync(WORKSPACE, { recursive: true });
 // ---------------------------------------------------------------------------
 
 const extensionPath = path.join(ROOT, "extension", "index.ts");
+const askExtensionPath = path.join(ROOT, ".tmp", "e2e-ask-extension.ts");
+fs.writeFileSync(
+  askExtensionPath,
+  `import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
+export default function (pi: ExtensionAPI) {
+  pi.registerCommand("asktest", {
+    description: "Triggers confirm, select and input dialogs for the bridge test",
+    handler: async (_args, ctx) => {
+      const ok = await ctx.ui.confirm("Permitir deploy?", "Publicar em produção agora?");
+      const env = await ctx.ui.select("Ambiente", ["staging", "production"]);
+      const note = await ctx.ui.input("Observação", "opcional");
+      ctx.ui.notify(\`confirm=\${ok} select=\${env} input=\${note}\`, "info");
+    },
+  });
+}
+`,
+);
 const pi = spawn("pi", ["--mode", "rpc", "--no-session", "-e", extensionPath], {
   cwd: WORKSPACE,
-  env: { ...process.env, PI_MOBILE_STATE_DIR: STATE_DIR, PI_MOBILE_PORT: String(PORT) },
+  env: {
+    ...process.env,
+    PI_MOBILE_STATE_DIR: STATE_DIR,
+    PI_MOBILE_PORT: String(PORT),
+    PI_MOBILE_EXTRA_EXTENSION: askExtensionPath,
+  },
   stdio: ["pipe", "pipe", "pipe"],
 });
 let piStderr = "";
@@ -252,6 +275,112 @@ try {
   });
   const recoveredRoles = (recoveredDetail?.messages || []).map((m) => m.role);
   check("session re-attaches with its transcript after hub restart", recoveredRoles.includes("user") && recoveredRoles.includes("assistant"), JSON.stringify(recoveredRoles));
+
+  // 9. Create a hub-managed session from the phone protocol (pi --mode rpc owned by the hub).
+  const ws3 = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${recovered.pairCode}`);
+  ws = ws3;
+  const managed = {
+    sessionId: null,
+    sessions: [],
+    events: [],
+    dialogs: [],
+    toasts: [],
+    results: new Map(),
+    detail: null,
+    state: null,
+    removed: false,
+  };
+  ws3.onmessage = (ev) => {
+    if (typeof ev.data !== "string") return;
+    const msg = JSON.parse(ev.data);
+    if (msg.type === "hello" || msg.type === "sessions") managed.sessions = msg.sessions || [];
+    if (["create_result", "cmd_result", "dialog_result"].includes(msg.type)) managed.results.set(msg.id, msg);
+    if (msg.type === "session" && msg.session.id === managed.sessionId) managed.detail = msg.session;
+    if (msg.type === "session_state" && msg.sessionId === managed.sessionId) managed.state = msg.state;
+    if (msg.type === "session_removed" && msg.sessionId === managed.sessionId) managed.removed = true;
+    if (msg.type === "event" && msg.sessionId === managed.sessionId) {
+      managed.events.push(msg.event);
+      if (msg.event.type === "ui_dialog") managed.dialogs.push(msg.event.dialog);
+      if (msg.event.type === "hub_notify") managed.toasts.push(msg.event);
+    }
+  };
+  await new Promise((resolve, reject) => {
+    ws3.onopen = resolve;
+    ws3.onerror = () => reject(new Error("ws3 failed"));
+  });
+  const sendApp = (payload) => ws3.send(JSON.stringify(payload));
+  const waitFor = async (predicate, timeoutMs, label) => {
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      if (predicate()) return true;
+      await sleep(100);
+    }
+    throw new Error(`timeout waiting for ${label}`);
+  };
+
+  sendApp({ type: "create_session", id: "create-1", cwd: WORKSPACE, name: "from-phone" });
+  await waitFor(() => managed.results.has("create-1"), 40000, "create_result");
+  const createResult = managed.results.get("create-1");
+  check("create_session starts a managed pi session", createResult.ok === true && typeof createResult.sessionId === "string", JSON.stringify(createResult));
+  managed.sessionId = createResult.sessionId;
+  await waitFor(() => managed.sessions.some((s) => s.id === managed.sessionId && s.managed === true), 10000, "managed session listed");
+  const managedSummary = managed.sessions.find((s) => s.id === managed.sessionId);
+  check("managed session is listed with name, cwd and model", managedSummary.name === "from-phone" && managedSummary.cwd === WORKSPACE && Boolean(managedSummary.model?.id), JSON.stringify(managedSummary));
+  sendApp({ type: "subscribe", sessionId: managed.sessionId });
+  await waitFor(() => managed.detail && managed.detail.id === managed.sessionId, 10000, "managed detail");
+  check("managed session snapshot starts empty", managed.detail.messages.length === 0);
+
+  // 10. Prompt roundtrip on the managed session.
+  sendApp({ type: "cmd", id: "mg-1", sessionId: managed.sessionId, command: { name: "prompt", text: "Responda apenas com a palavra: oi" } });
+  await waitFor(() => managed.results.has("mg-1"), 30000, "managed prompt accepted");
+  check("managed session accepts a prompt", managed.results.get("mg-1").ok === true, JSON.stringify(managed.results.get("mg-1")));
+  await waitFor(() => managed.events.some((e) => e.type === "agent_settled"), 90000, "managed agent_settled");
+  const managedText = managed.events
+    .filter((e) => e.type === "message_update")
+    .map((e) => (e.assistantMessageEvent?.type === "text_delta" ? e.assistantMessageEvent.delta : ""))
+    .join("");
+  check("managed session streams the real model reply", managedText.toLowerCase().includes("oi"), JSON.stringify(managedText));
+  check(
+    "managed session forwards user and assistant message events",
+    managed.events.some((e) => e.type === "message_end" && e.message?.role === "user") &&
+      managed.events.some((e) => e.type === "message_end" && e.message?.role === "assistant"),
+  );
+  managed.detail = null;
+  sendApp({ type: "subscribe", sessionId: managed.sessionId });
+  await waitFor(() => managed.detail && managed.detail.id === managed.sessionId, 10000, "managed resubscribe");
+  const managedRoles = managed.detail.messages.map((m) => m.role);
+  check("managed transcript snapshot survives in the hub", managedRoles.includes("user") && managedRoles.includes("assistant") && managed.detail.status === "idle", JSON.stringify({ roles: managedRoles, status: managed.detail.status }));
+
+  // 11. Dialogs answered from the phone (confirm → select → input) through a real extension.
+  sendApp({ type: "cmd", id: "mg-2", sessionId: managed.sessionId, command: { name: "prompt", text: "/asktest" } });
+  await waitFor(() => managed.dialogs.length >= 1, 30000, "confirm dialog");
+  const confirmDialog = managed.dialogs[0];
+  check("confirm dialog reaches the app", confirmDialog.kind === "confirm" && confirmDialog.title === "Permitir deploy?" && confirmDialog.message === "Publicar em produção agora?", JSON.stringify(confirmDialog));
+  await waitFor(() => managed.state?.uiPrompt?.requestId === confirmDialog.requestId, 5000, "dialog in session state");
+  sendApp({ type: "dialog_response", sessionId: managed.sessionId, requestId: confirmDialog.requestId, response: { confirmed: true } });
+  await waitFor(() => managed.dialogs.length >= 2, 20000, "select dialog");
+  const selectDialog = managed.dialogs[1];
+  check("select dialog carries its options", selectDialog.kind === "select" && selectDialog.options?.includes("staging") && selectDialog.options?.includes("production"), JSON.stringify(selectDialog));
+  sendApp({ type: "dialog_response", sessionId: managed.sessionId, requestId: selectDialog.requestId, response: { value: "staging" } });
+  await waitFor(() => managed.dialogs.length >= 3, 20000, "input dialog");
+  const inputDialog = managed.dialogs[2];
+  check("input dialog carries its placeholder", inputDialog.kind === "input" && inputDialog.placeholder === "opcional", JSON.stringify(inputDialog));
+  sendApp({ type: "dialog_response", sessionId: managed.sessionId, requestId: inputDialog.requestId, response: { value: "testado pelo celular" } });
+  await waitFor(
+    () => managed.toasts.some((t) => String(t.message).includes("confirm=true select=staging input=testado pelo celular")),
+    20000,
+    "dialog result notify",
+  );
+  check("the extension receives the answers given on the phone", true);
+  await waitFor(() => managed.state && managed.state.uiPrompt == null, 5000, "dialog cleared");
+  check("dialog clears from session state after answering", true);
+
+  // 12. Close the managed session from the phone.
+  sendApp({ type: "close_session", id: "close-1", sessionId: managed.sessionId });
+  await waitFor(() => managed.results.has("close-1"), 10000, "close_session ack");
+  check("close_session is acknowledged", managed.results.get("close-1").ok === true);
+  await waitFor(() => managed.removed === true, 10000, "managed session removed");
+  check("closed managed session disappears from the app", true);
 } catch (err) {
   console.error(err.message);
   process.exitCode = 1;

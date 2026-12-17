@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { LayoutGrid, X } from "lucide-react";
+import { LayoutGrid, Plus, Power, X } from "lucide-react";
 import type { Connection } from "../types";
 import type { useBridge } from "../lib/useBridge";
 import { HostCard } from "./HostCard";
@@ -12,14 +12,18 @@ export function Drawer({
   bridge,
   conn,
   onUnpair,
+  onNewSession,
+  onEndSession,
 }: {
   open: boolean;
   onClose: () => void;
   bridge: ReturnType<typeof useBridge>;
   conn: Connection;
   onUnpair: () => void;
+  onNewSession: () => void;
+  onEndSession: () => void;
 }) {
-  const { state, sessions, selectSession, closeSession } = bridge;
+  const { state, sessions, detail, selectSession, closeSession } = bridge;
 
   useEffect(() => {
     if (!open) return;
@@ -75,6 +79,21 @@ export function Drawer({
         </div>
 
         <div className="drawer-foot">
+          <button
+            type="button"
+            className="ghost-btn accent"
+            onClick={() => {
+              onClose();
+              onNewSession();
+            }}
+          >
+            <Plus size={15} /> Nova sessão
+          </button>
+          {detail?.managed && (
+            <button type="button" className="ghost-btn danger" onClick={onEndSession}>
+              <Power size={14} /> Encerrar sessão
+            </button>
+          )}
           <button
             type="button"
             className="ghost-btn"

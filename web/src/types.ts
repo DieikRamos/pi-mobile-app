@@ -36,7 +36,22 @@ export type AgentMessage = {
 
 export type ModelInfo = { provider?: string; id?: string; name?: string };
 
-export type UiPrompt = { kind: string; title?: string } | null;
+export type UiPrompt = {
+  kind: string;
+  title?: string;
+  requestId?: string;
+  message?: string;
+  options?: string[];
+  placeholder?: string;
+  prefill?: string;
+  timeout?: number;
+} | null;
+
+export type DialogResponse = { cancelled?: boolean; confirmed?: boolean; value?: string };
+
+export type ProjectSuggestion = { path: string; name: string; lastUsed?: number };
+
+export type ToastItem = { id: string; message: string; type: string };
 
 export type SessionStatus = "idle" | "running" | "waiting";
 
@@ -52,6 +67,7 @@ export type SessionSummary = {
   updatedAt: number;
   hostname?: string;
   pid?: number;
+  managed?: boolean;
   messageCount: number;
   preview: string;
   offline?: boolean;

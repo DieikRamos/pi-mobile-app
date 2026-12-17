@@ -225,6 +225,30 @@ export function applyEvent(detail: SessionDetail, event: any): SessionDetail {
         status: detail.status === "waiting" ? "running" : detail.status,
         uiPrompt: null,
       };
+    case "ui_dialog": {
+      const dialog = event.dialog || {};
+      return {
+        ...detail,
+        status: "waiting",
+        uiPrompt: {
+          kind: dialog.kind || "custom",
+          title: dialog.title,
+          requestId: dialog.requestId,
+          message: dialog.message,
+          options: dialog.options,
+          placeholder: dialog.placeholder,
+          prefill: dialog.prefill,
+          timeout: dialog.timeout,
+        },
+      };
+    }
+    case "ui_dialog_closed":
+      if (detail.uiPrompt?.requestId && detail.uiPrompt.requestId !== event.requestId) return detail;
+      return {
+        ...detail,
+        status: detail.status === "waiting" ? "running" : detail.status,
+        uiPrompt: null,
+      };
     case "session_info_changed":
       return { ...detail, name: event.name || undefined };
     case "model_select":

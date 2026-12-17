@@ -1874,8 +1874,27 @@ code,
 
 .drawer-foot {
   flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 10px 14px calc(var(--safe-bottom) + 14px);
   border-top: 1px solid var(--border);
+}
+
+.ghost-btn.accent {
+  color: var(--accent-strong);
+  border-color: rgba(139, 124, 246, 0.35);
+  background: rgba(139, 124, 246, 0.08);
+}
+
+.ghost-btn.danger {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.3);
+}
+
+.ghost-btn.danger:active {
+  background: rgba(248, 113, 113, 0.1);
+  color: #fecaca;
 }
 
 .ghost-btn {
@@ -1897,6 +1916,401 @@ code,
 .ghost-btn:active {
   background: rgba(255, 255, 255, 0.05);
   color: var(--text);
+}
+
+/* ==========================================================================
+   New session button + bottom sheets
+   ========================================================================== */
+
+.new-session-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 19px;
+  border: 1px dashed rgba(139, 124, 246, 0.38);
+  background: linear-gradient(180deg, rgba(139, 124, 246, 0.12), rgba(139, 124, 246, 0.035));
+  text-align: left;
+  color: var(--text);
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.new-session-btn:active {
+  transform: scale(0.99);
+  border-color: var(--accent-border);
+}
+
+.new-session-btn:disabled {
+  opacity: 0.45;
+}
+
+.new-session-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(139, 124, 246, 0.18);
+  color: var(--accent-strong);
+}
+
+.new-session-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.new-session-title {
+  font-size: 14px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+
+.new-session-sub {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+}
+
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-width: 680px;
+  margin: 0 auto;
+  max-height: 88dvh;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #14131f 0%, #0f0f17 120px);
+  border: 1px solid var(--border-strong);
+  border-bottom: 0;
+  border-radius: 26px 26px 0 0;
+  padding: 10px 18px calc(var(--safe-bottom) + 20px);
+  box-shadow: 0 -24px 70px rgba(0, 0, 0, 0.55);
+  animation: sheet-up 0.26s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.16);
+  margin: 2px auto 14px;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.sheet-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 660;
+  letter-spacing: -0.025em;
+}
+
+.sheet-head p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-dim);
+  max-width: 290px;
+}
+
+.sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.project-block {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.project-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 218px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.project-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.project-item.selected {
+  border-color: var(--accent-border);
+  background: rgba(139, 124, 246, 0.1);
+}
+
+.project-icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-dim);
+}
+
+.project-item.selected .project-icon {
+  background: rgba(139, 124, 246, 0.18);
+  color: var(--accent-strong);
+}
+
+.project-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.project-name {
+  font-size: 13.5px;
+  font-weight: 570;
+}
+
+.project-path {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.project-check {
+  flex: none;
+  color: var(--accent-strong);
+}
+
+/* ==========================================================================
+   Dialog prompt (managed pi asking the phone for a decision)
+   ========================================================================== */
+
+.dialog-root {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+}
+
+.dialog-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: fade-in 0.18s ease both;
+}
+
+.dialog-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-width: 680px;
+  margin: 0 auto;
+  max-height: 90dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: linear-gradient(180deg, #181530 0%, #10101a 140px);
+  border: 1px solid rgba(139, 124, 246, 0.32);
+  border-bottom: 0;
+  border-radius: 26px 26px 0 0;
+  padding: 10px 18px calc(var(--safe-bottom) + 20px);
+  box-shadow: 0 -26px 80px rgba(0, 0, 0, 0.65), 0 -1px 0 rgba(180, 164, 255, 0.15) inset;
+  animation: sheet-up 0.24s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.dialog-badge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dialog-badge-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent-strong);
+  background: rgba(139, 124, 246, 0.14);
+  border: 1px solid rgba(139, 124, 246, 0.28);
+  padding: 4px 9px;
+  border-radius: 99px;
+}
+
+.dialog-timer {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--warn);
+  background: rgba(251, 191, 36, 0.1);
+  border-radius: 99px;
+  padding: 3px 8px;
+}
+
+.dialog-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 660;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+
+.dialog-message {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--text-dim);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dialog-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.dialog-option {
+  width: 100%;
+  text-align: left;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 530;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.dialog-option:active {
+  transform: scale(0.99);
+  background: var(--surface-3);
+  border-color: var(--accent-border);
+}
+
+.dialog-input {
+  font-size: 15px;
+}
+
+.dialog-textarea {
+  width: 100%;
+  font-size: 13.5px;
+  line-height: 1.55;
+  resize: vertical;
+  min-height: 120px;
+}
+
+.dialog-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.dialog-buttons .primary-btn,
+.dialog-buttons .ghost-btn {
+  height: 48px;
+  margin-top: 0;
+  border-radius: 16px;
+  font-size: 15px;
+}
+
+.dialog-cancel {
+  margin-top: 2px;
+  height: 44px;
+}
+
+/* ==========================================================================
+   Toasts
+   ========================================================================== */
+
+.toast-stack {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--safe-bottom) + 86px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.toast {
+  max-width: 92%;
+  padding: 8px 14px;
+  border-radius: 99px;
+  background: rgba(23, 23, 33, 0.95);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-size: 12.5px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: fade-up 0.2s ease both;
+}
+
+.toast-warning {
+  border-color: rgba(251, 191, 36, 0.32);
+  color: #fde68a;
+}
+
+.toast-error {
+  border-color: rgba(248, 113, 113, 0.32);
+  color: #fecaca;
 }
 
 /* ==========================================================================

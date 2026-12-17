@@ -1,8 +1,10 @@
-import { Terminal, Smartphone, X, Zap } from "lucide-react";
+import { useState } from "react";
+import { Plus, Smartphone, Terminal, X, Zap } from "lucide-react";
 import type { Connection } from "../types";
 import { LogoMark, Wordmark } from "./Logo";
 import { SessionList } from "./SessionList";
 import { HostCard } from "./HostCard";
+import { NewSessionSheet } from "./NewSessionSheet";
 import type { useBridge } from "../lib/useBridge";
 
 export function EmptySessions() {
@@ -38,7 +40,9 @@ export function EmptySessions() {
           <span className="step-num">3</span>
           <div className="step-body">
             <div className="step-title">O link e o código aparecem no terminal</div>
-            <div className="step-sub">Use este celular na mesma rede Wi-Fi do computador.</div>
+            <div className="step-sub">
+              Ou toque em <strong>Nova sessão</strong> e inicie um pi daqui mesmo, com aprovações no celular.
+            </div>
           </div>
         </div>
       </div>
@@ -55,9 +59,10 @@ export function SessionsScreen({
   conn: Connection;
   onUnpair: () => void;
 }) {
-  const { state, sessions, selectSession, dismissNotice } = bridge;
+  const { state, sessions, selectSession, dismissNotice, createSession, listProjects } = bridge;
   const online = state.phase === "online";
   const hostname = sessions[0]?.hostname;
+  const [newOpen, setNewOpen] = useState(false);
 
   return (
     <div className="sessions-page">
@@ -70,6 +75,21 @@ export function SessionsScreen({
       </header>
 
       <HostCard conn={conn} hostname={hostname} online={online} onUnpair={onUnpair} />
+
+      <button
+        type="button"
+        className="new-session-btn"
+        onClick={() => setNewOpen(true)}
+        disabled={!online}
+      >
+        <span className="new-session-icon">
+          <Plus size={17} />
+        </span>
+        <span className="new-session-text">
+          <span className="new-session-title">Nova sessão</span>
+          <span className="new-session-sub">Escolha um projeto e rode o pi pelo celular</span>
+        </span>
+      </button>
 
       {state.endedNotice && (
         <div className="notice notice-neutral" role="status">
@@ -96,6 +116,17 @@ export function SessionsScreen({
       <footer className="sessions-foot">
         <span className="foot-dot" /> pi mobile · na mesma rede local, sem nuvem
       </footer>
+
+      <NewSessionSheet
+        open={newOpen}
+        onClose={() => setNewOpen(false)}
+        listProjects={listProjects}
+        createSession={createSession}
+        onCreated={(sessionId) => {
+          setNewOpen(false);
+          selectSession(sessionId);
+        }}
+      />
     </div>
   );
 }

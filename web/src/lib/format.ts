@@ -34,9 +34,10 @@ export function baseName(path?: string): string {
   return parts[parts.length - 1] || trimmed;
 }
 
-export function homeShorten(path?: string, home = "/home/demo"): string {
+export function homeShorten(path?: string): string {
   if (!path) return "";
-  if (home && path.startsWith(home)) return "~" + path.slice(home.length);
+  const match = path.match(/^(\/home\/[^/]+|\/Users\/[^/]+)/);
+  if (match) return "~" + path.slice(match[0].length);
   return path;
 }
 

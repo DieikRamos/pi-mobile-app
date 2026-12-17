@@ -1,0 +1,12 @@
+{
+  "appId": "com.pimobile.app",
+  "appName": "Pi Mobile",
+  "webDir": "../web/dist",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
