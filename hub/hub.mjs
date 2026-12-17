@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const WEB_DIST = path.join(ROOT, "web", "dist");
-const VERSION = "0.4.0";
+const VERSION = "0.5.0";
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_FRAME = 32 * 1024 * 1024;
 
@@ -91,6 +91,9 @@ const apps = new Set();
 const pendingCommands = new Map();
 /** @type {Set<ManagedSession>} */
 const managedChildren = new Set();
+const notifications = [];
+let notificationSeq = 0;
+const MAX_NOTIFICATIONS = 200;
 
 /**
  * @typedef {{
@@ -483,6 +486,7 @@ function handleExtMessage(conn, msg) {
         managed: null,
         subscribers: prev?.subscribers || new Set(),
         removeTimer: null,
+        runActive: Boolean(info.busy),
       };
       sessions.set(info.id, rec);
       for (const sub of [...rec.subscribers]) {
@@ -509,7 +513,10 @@ function handleExtMessage(conn, msg) {
       if (typeof state.name === "string" || state.name === null) rec.info.name = state.name || undefined;
       if (state.model) rec.info.model = state.model;
       if (state.thinkingLevel) rec.info.thinkingLevel = state.thinkingLevel;
-      if (typeof state.busy === "boolean") rec.info.busy = state.busy;
+      if (typeof state.busy === "boolean") {
+        rec.info.busy = state.busy;
+        if (state.busy) rec.runActive = true;
+      }
       rec.info.updatedAt = Date.now();
       broadcastSessions();
       sendToSubscribers(rec.info.id, { type: "session_state", sessionId: rec.info.id, state: summaryOf(rec) });
@@ -546,6 +553,7 @@ function applyExtensionEvent(rec, event) {
     }
     case "agent_start":
       info.busy = true;
+      rec.runActive = true;
       break;
     case "session_compact": {
       rec.messages.push({
@@ -559,6 +567,7 @@ function applyExtensionEvent(rec, event) {
     }
     case "agent_settled":
       info.busy = false;
+      rec.runActive = false;
       break;
     case "ui_prompt_start":
       info.uiPrompt = { kind: event.kind || "custom", title: event.title };
@@ -829,9 +838,50 @@ function normalizeRpcEvent(record) {
   }
 }
 
+function notificationPreview(rec) {
+  for (let i = rec.messages.length - 1; i >= 0; i--) {
+    const message = rec.messages[i];
+    if (!message || message.role !== "assistant") continue;
+    let text = "";
+    if (Array.isArray(message.content)) {
+      for (const block of message.content) {
+        if (block?.type === "text" && block.text && block.text.trim()) text = cleanPreview(block.text);
+      }
+    } else if (typeof message.content === "string") {
+      text = cleanPreview(message.content);
+    }
+    if (message.stopReason === "error") {
+      return { error: true, preview: (text || cleanPreview(message.errorMessage || "")).slice(0, 140) };
+    }
+    if (text) return { error: false, preview: text.slice(0, 140) };
+  }
+  return { error: false, preview: "" };
+}
+
+function announceSessionFinished(rec) {
+  const info = rec.info;
+  const name = info.name || (info.cwd ? path.basename(info.cwd) : "") || "pi";
+  const { error, preview } = notificationPreview(rec);
+  const notification = {
+    id: `n_${Date.now()}_${notificationSeq + 1}`,
+    seq: ++notificationSeq,
+    sessionId: info.id,
+    sessionName: name,
+    title: error ? `Sessão "${name}" terminou com erro` : `Sessão "${name}" terminou`,
+    body: preview || (error ? "O pi encontrou um erro." : "Resposta pronta."),
+    kind: error ? "error" : "finished",
+    at: Date.now(),
+  };
+  notifications.push(notification);
+  if (notifications.length > MAX_NOTIFICATIONS) notifications.splice(0, notifications.length - MAX_NOTIFICATIONS);
+  for (const app of apps) sendJson(app, { type: "notification", notification });
+}
+
 function dispatchEvent(rec, event) {
+  const shouldAnnounce = event.type === "agent_settled" && !event.aborted && Boolean(rec.runActive);
   applyExtensionEvent(rec, event);
   sendToSubscribers(rec.info.id, { type: "event", sessionId: rec.info.id, event });
+  if (shouldAnnounce) announceSessionFinished(rec);
 }
 
 function handleManagedRecord(managed, record) {
@@ -1009,6 +1059,7 @@ async function startManagedSession(conn, id, { cwd, name, sessionPath }) {
     managed,
     subscribers: new Set(),
     removeTimer: null,
+    runActive: Boolean(state.isStreaming),
   };
   managed.rec = rec;
   sessions.set(state.sessionId, rec);
@@ -1680,6 +1731,17 @@ function handleAppMessage(conn, msg) {
         sessions: listSavedSessions(typeof msg.cwd === "string" && msg.cwd ? msg.cwd : undefined),
       });
       break;
+    case "notifications_since": {
+      const rawAfter = Number(msg.after);
+      const after = Number.isFinite(rawAfter) && rawAfter > 0 ? Math.floor(rawAfter) : 0;
+      sendJson(conn, {
+        type: "notifications",
+        id: msg.id,
+        cursor: notificationSeq,
+        notifications: notifications.filter((item) => item.seq > after),
+      });
+      break;
+    }
     case "resume_session":
       void handleResumeSession(conn, msg);
       break;
@@ -1856,6 +1918,47 @@ const server = http.createServer((req, res) => {
     res.end(body);
     return;
   }
+  if (pathname === "/notifications") {
+    const cors = {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET, HEAD, OPTIONS",
+      "access-control-allow-headers": "*",
+      "access-control-max-age": "600",
+    };
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, cors);
+      res.end();
+      return;
+    }
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.writeHead(405, { ...cors, "content-type": "text/plain; charset=utf-8" });
+      res.end("Method not allowed");
+      return;
+    }
+    if (!tokenMatches(url.searchParams.get("token") || "")) {
+      res.writeHead(401, { ...cors, "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: false, error: "unauthorized" }));
+      return;
+    }
+    const baseline = url.searchParams.get("baseline") === "1";
+    const rawAfter = Number(url.searchParams.get("after") || "0");
+    const after = Number.isFinite(rawAfter) && rawAfter > 0 ? Math.floor(rawAfter) : 0;
+    const list = baseline ? [] : notifications.filter((item) => item.seq > after);
+    const payload = JSON.stringify({
+      ok: true,
+      cursor: notificationSeq,
+      activeSessions: sessions.size,
+      notifications: list,
+    });
+    res.writeHead(200, {
+      ...cors,
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    });
+    if (req.method === "HEAD") res.end();
+    else res.end(payload);
+    return;
+  }
   // Direct APK download for the phone (no auth: it is a debug build, not a secret).
   if (pathname === "/pi-mobile.apk" || pathname === "/download/pi-mobile.apk") {
     if (req.method !== "GET" && req.method !== "HEAD") {
@@ -1976,6 +2079,7 @@ server.on("upgrade", (req, socket, head) => {
       version: VERSION,
       hostname: os.hostname(),
       sessions: list,
+      notificationCursor: notificationSeq,
     });
   }
 });

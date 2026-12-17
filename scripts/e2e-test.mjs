@@ -287,6 +287,18 @@ try {
   check("image prompt reaches the live pi session as a user image block", Boolean(extUserImageEvent), JSON.stringify(events.filter((e) => e.type === "message_end").map((e) => ({ role: e.message?.role, blocks: Array.isArray(e.message?.content) ? e.message.content.map((b) => b.type) : String(e.message?.content || "").slice(0, 60) }))).slice(0, 700));
   check("assistant answers the image prompt through the extension", assistantText.toLowerCase().includes("imagem-ext"), JSON.stringify(assistantText));
   check("agent settles after the image prompt", settled && settledEvent?.aborted === false);
+  let extNotif = null;
+  for (let i = 0; i < 30 && !extNotif; i++) {
+    await sleep(100);
+    try {
+      const res = await fetch(`${BASE}/notifications?token=${state.token}&after=0`);
+      const data = await res.json();
+      extNotif = (data.notifications || []).find((n) => n.sessionId === sessionId && /imagem-ext/i.test(n.body || ""));
+    } catch {
+      /* retry */
+    }
+  }
+  check("extension session finish also queues a notification", Boolean(extNotif), JSON.stringify(extNotif));
 
   // 8. Hub recovery: if the hub dies, the extension respawns it and re-attaches the session.
   const oldPid = hubPid;
@@ -347,6 +359,7 @@ try {
     removed: false,
     filesById: new Map(),
     sessionsListById: new Map(),
+    notifications: [],
   };
   ws3.onmessage = (ev) => {
     if (typeof ev.data !== "string") return;
@@ -361,6 +374,7 @@ try {
     if (msg.type === "sessions_list") managed.sessionsListById.set(msg.id, msg.sessions || []);
     if (msg.type === "session_state" && msg.sessionId === managed.sessionId) managed.state = msg.state;
     if (msg.type === "session_removed" && msg.sessionId === managed.sessionId) managed.removed = true;
+    if (msg.type === "notification" && msg.notification) managed.notifications.push(msg.notification);
     if (msg.type === "event" && msg.sessionId === managed.sessionId) {
       managed.events.push(msg.event);
       if (msg.event.type === "ui_dialog") managed.dialogs.push(msg.event.dialog);
@@ -443,6 +457,36 @@ try {
     .map((e) => (e.assistantMessageEvent?.type === "text_delta" ? e.assistantMessageEvent.delta : ""))
     .join("");
   check("managed assistant replies to the image prompt", managedImageText.toLowerCase().includes("imagem-ok"), JSON.stringify(managedImageText));
+  await waitFor(() => managed.notifications.some((n) => n.sessionId === managed.sessionId), 5000, "finish notification broadcast");
+  const finishNotification = managed.notifications.find((n) => n.sessionId === managed.sessionId && /imagem-ok/i.test(n.body || "")) || managed.notifications[managed.notifications.length - 1];
+  check(
+    "session finish broadcasts a notification with the reply preview",
+    Boolean(finishNotification) &&
+      finishNotification.sessionId === managed.sessionId &&
+      typeof finishNotification.title === "string" &&
+      finishNotification.title.includes("Sessão") &&
+      /imagem-ok/i.test(finishNotification.body || "") &&
+      Number.isFinite(finishNotification.seq),
+    JSON.stringify(managed.notifications),
+  );
+
+  // 10c. HTTP notifications queue (used by the Android background watcher) + baseline/error handling.
+  const notifRes = await fetch(`${BASE}/notifications?token=${state.token}&after=0`);
+  const notifData = await notifRes.json();
+  check(
+    "HTTP notifications endpoint returns queued session finishes",
+    notifRes.status === 200 && notifData.ok === true && Array.isArray(notifData.notifications) && notifData.cursor >= 1 && notifData.notifications.some((n) => n.sessionId === managed.sessionId),
+    JSON.stringify(notifData).slice(0, 500),
+  );
+  const baselineRes = await fetch(`${BASE}/notifications?token=${state.token}&baseline=1`);
+  const baselineData = await baselineRes.json();
+  check(
+    "notifications baseline returns the cursor without replaying history",
+    baselineRes.status === 200 && Array.isArray(baselineData.notifications) && baselineData.notifications.length === 0 && baselineData.cursor === notifData.cursor,
+    JSON.stringify(baselineData),
+  );
+  const badNotifRes = await fetch(`${BASE}/notifications?token=wrong`);
+  check("notifications endpoint rejects a bad token", badNotifRes.status === 401);
 
   // 11. Dialogs answered from the phone (confirm → select → input) through a real extension.
   sendApp({ type: "cmd", id: "mg-2", sessionId: managed.sessionId, command: { name: "prompt", text: "/asktest" } });
@@ -526,11 +570,74 @@ try {
   sendApp({ type: "subscribe", sessionId: managed.sessionId });
   await waitFor(() => managed.lastSession && managed.lastSession.id === managed.sessionId && managed.lastSession.id !== resumedId, 8000, "resubscribed managed session");
 
-  // 15. Close the managed session from the phone.
-  sendApp({ type: "close_session", id: "close-1", sessionId: managed.sessionId });
-  await waitFor(() => managed.results.has("close-1"), 10000, "close_session ack");
-  check("close_session is acknowledged", managed.results.get("close-1").ok === true);
-  await waitFor(() => managed.removed === true, 10000, "managed session removed");
+  // 15. Session keeps running while the app is disconnected (backgrounded); finish notification is queued.
+  const baselineInfo = await (await fetch(`${BASE}/notifications?token=${state.token}&baseline=1`)).json();
+  sendApp({ type: "cmd", id: "mg-bg-1", sessionId: managed.sessionId, command: { name: "prompt", text: "Responda apenas com a palavra: fundo" } });
+  await waitFor(() => managed.results.has("mg-bg-1"), 30000, "background prompt accepted");
+  check("prompt is accepted before the app disconnects", managed.results.get("mg-bg-1").ok === true, JSON.stringify(managed.results.get("mg-bg-1")));
+  ws3.close();
+  await sleep(400);
+  let bgNotification = null;
+  for (let i = 0; i < 300 && !bgNotification; i++) {
+    await sleep(300);
+    try {
+      const res = await fetch(`${BASE}/notifications?token=${state.token}&after=${baselineInfo.cursor}`);
+      const data = await res.json();
+      if (Array.isArray(data.notifications)) {
+        bgNotification = data.notifications.find((n) => n.sessionId === managed.sessionId && n.seq > baselineInfo.cursor);
+      }
+    } catch {
+      /* hub busy; retry */
+    }
+  }
+  check("session keeps running while no app is connected", Boolean(bgNotification), JSON.stringify({ baseline: baselineInfo.cursor }));
+  check(
+    "finish notification is queued while the app is away",
+    Boolean(bgNotification) && typeof bgNotification.title === "string" && bgNotification.title.includes("Sessão") && Number.isFinite(bgNotification.seq),
+    JSON.stringify(bgNotification),
+  );
+  check("finish notification carries the final reply preview", Boolean(bgNotification) && /fundo/i.test(bgNotification.body || ""), JSON.stringify(bgNotification));
+
+  // Reconnect a fresh app connection: catch up on the missed notification and the transcript.
+  const ws4 = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${recovered.pairCode}`);
+  const bg = { notificationsResult: null, detail: null, results: new Map(), removed: false };
+  ws4.onmessage = (ev) => {
+    if (typeof ev.data !== "string") return;
+    const msg = JSON.parse(ev.data);
+    if (msg.type === "notifications") bg.notificationsResult = msg;
+    if (msg.type === "session" && msg.session.id === managed.sessionId) bg.detail = msg.session;
+    if (msg.type === "session_removed" && msg.sessionId === managed.sessionId) bg.removed = true;
+    if (["cmd_result", "create_result", "dialog_result"].includes(msg.type)) bg.results.set(msg.id, msg);
+  };
+  await new Promise((resolve, reject) => {
+    ws4.onopen = resolve;
+    ws4.onerror = () => reject(new Error("ws4 failed"));
+  });
+  ws = ws4;
+  ws4.send(JSON.stringify({ type: "notifications_since", id: "ns-bg-1", after: baselineInfo.cursor }));
+  await waitFor(() => bg.notificationsResult !== null, 8000, "notifications_since after reconnect");
+  check(
+    "missed finish notification is delivered on reconnect",
+    bg.notificationsResult.notifications.some((n) => n.sessionId === managed.sessionId && n.seq === bgNotification.seq),
+    JSON.stringify(bg.notificationsResult).slice(0, 500),
+  );
+  ws4.send(JSON.stringify({ type: "subscribe", sessionId: managed.sessionId }));
+  await waitFor(() => bg.detail && bg.detail.id === managed.sessionId, 10000, "managed session detail after reconnect");
+  const bgAssistantText = bg.detail.messages
+    .filter((m) => m.role === "assistant")
+    .map((m) => (Array.isArray(m.content) ? m.content.filter((b) => b.type === "text").map((b) => b.text).join(" ") : String(m.content || "")))
+    .join(" | ");
+  check(
+    "session finished in background and the transcript is intact on reconnect",
+    /fundo/i.test(bgAssistantText) && bg.detail.status === "idle",
+    JSON.stringify({ status: bg.detail.status, text: bgAssistantText.slice(-300) }).slice(0, 500),
+  );
+
+  // 16. Close the managed session from the reconnected app.
+  ws4.send(JSON.stringify({ type: "close_session", id: "close-1", sessionId: managed.sessionId }));
+  await waitFor(() => bg.results.has("close-1"), 10000, "close_session ack");
+  check("close_session is acknowledged", bg.results.get("close-1").ok === true);
+  await waitFor(() => bg.removed === true, 10000, "managed session removed");
   check("closed managed session disappears from the app", true);
 } catch (err) {
   console.error(err.message);

@@ -12,6 +12,14 @@ import type {
   ToastItem,
 } from "../types";
 import { applyEvent } from "./events";
+import {
+  configureBackground,
+  requestNotificationPermissionOnce,
+  resolveStartCursor,
+  setNotificationCursor,
+  showSystemNotification,
+  type SessionNotification,
+} from "./background";
 
 export type Phase = "connecting" | "online" | "offline";
 
@@ -205,6 +213,10 @@ export function useBridge(conn: Connection) {
   );
 
   useEffect(() => {
+    void configureBackground(conn);
+  }, [conn]);
+
+  useEffect(() => {
     let closedByUs = false;
     let ws: WebSocket | null = null;
     let retryTimer: number | undefined;
@@ -220,6 +232,30 @@ export function useBridge(conn: Connection) {
         pending.resolve({ ok: false, error });
       }
       pendingRef.current.clear();
+    };
+
+    const pushToast = (message: string, type = "info") => {
+      if (closedByUs) return;
+      const toastId = `t${++toastSeqRef.current}`;
+      dispatch({ type: "toast", toast: { id: toastId, message, type } });
+      const timer = window.setTimeout(() => {
+        timeouts.delete(timer);
+        dispatch({ type: "dismiss_toast", id: toastId });
+      }, 5000);
+      timeouts.add(timer);
+    };
+
+    const deliverNotification = async (notification: SessionNotification) => {
+      if (!notification || typeof notification !== "object" || typeof notification.seq !== "number") return;
+      if (closedByUs) return;
+      const title = notification.title || "Sessão terminou";
+      const body = notification.body || "";
+      if (typeof document !== "undefined" && document.hidden) {
+        await showSystemNotification(notification);
+      } else {
+        pushToast(body ? `${title} — ${body}` : title, notification.kind === "error" ? "error" : "info");
+      }
+      if (!closedByUs) await setNotificationCursor(conn, notification.seq);
     };
 
     const scheduleRetry = () => {
@@ -263,6 +299,34 @@ export function useBridge(conn: Connection) {
             fastFailures = 0;
             dispatch({ type: "hello", sessions: msg.sessions || [] });
             if (activeIdRef.current) subscribe(activeIdRef.current);
+            void requestNotificationPermissionOnce();
+            const helloCursor = typeof msg.notificationCursor === "number" ? msg.notificationCursor : 0;
+            const socket = ws;
+            void resolveStartCursor(conn, helloCursor).then((after) => {
+              if (closedByUs || !socket || socket.readyState !== WebSocket.OPEN || after === null) return;
+              socket.send(JSON.stringify({ type: "notifications_since", id: makeId(), after }));
+            });
+            break;
+          }
+          case "notification":
+            void deliverNotification(msg.notification);
+            break;
+          case "notifications": {
+            const list: SessionNotification[] = Array.isArray(msg.notifications) ? msg.notifications : [];
+            void (async () => {
+              for (const item of list) await deliverNotification(item);
+              if (closedByUs) return;
+              const serverCursor = typeof msg.cursor === "number" ? msg.cursor : null;
+              if (serverCursor !== null) {
+                const maxDelivered = list.reduce(
+                  (max, item) => (typeof item?.seq === "number" && item.seq > max ? item.seq : max),
+                  0,
+                );
+                if (list.length === 0 || serverCursor > maxDelivered) {
+                  await setNotificationCursor(conn, serverCursor);
+                }
+              }
+            })();
             break;
           }
           case "sessions":
@@ -287,16 +351,7 @@ export function useBridge(conn: Connection) {
           case "event": {
             const event = msg.event;
             if (event?.type === "hub_notify" && typeof event.message === "string" && event.message.trim()) {
-              const toastId = `t${++toastSeqRef.current}`;
-              dispatch({
-                type: "toast",
-                toast: { id: toastId, message: event.message, type: event.notifyType || "info" },
-              });
-              const timer = window.setTimeout(() => {
-                timeouts.delete(timer);
-                dispatch({ type: "dismiss_toast", id: toastId });
-              }, 4500);
-              timeouts.add(timer);
+              pushToast(event.message, event.notifyType || "info");
             }
             dispatch({ type: "event", sessionId: msg.sessionId, event });
             break;

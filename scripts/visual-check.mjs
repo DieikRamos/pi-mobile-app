@@ -176,7 +176,7 @@ const baseMessages = [
   {
     role: "assistant",
     content: [
-      { type: "thinking", thinking: "O usuário mandou um print; vou conferir o arquivo e responder com o link." },
+      { type: "thinking", thinking: "O usuário mandou um print; contexto em https://pi.dev/thinking — vou conferir o arquivo e responder com o link." },
       { type: "text", text: "Recebi o print. A documentação oficial está em [pi.dev/docs](https://pi.dev/docs)." },
       { type: "toolCall", id: "call_demo_img", name: "read", arguments: { path: "docs/screens/03-chat.png" } },
     ],
@@ -602,6 +602,17 @@ await sleep(250);
 await shot("27-image-lightbox.png");
 await page.locator(".image-lightbox-close").click();
 await page.waitForSelector(".image-lightbox", { state: "detached" });
+const openedBeforeThinking = await page.evaluate(() => window.__openedLinks.length);
+await page.locator(".thinking-head").last().click();
+await page.waitForSelector('.thinking-body a.text-link[href*="pi.dev/thinking"]');
+await page.locator('.thinking-body a.text-link[href*="pi.dev/thinking"]').click();
+await sleep(200);
+const thinkingLinks = await page.evaluate(() => window.__openedLinks);
+check(
+  "links inside thinking blocks are clickable",
+  thinkingLinks.length > openedBeforeThinking && thinkingLinks.some((item) => item.url.includes("pi.dev/thinking")),
+  JSON.stringify(thinkingLinks),
+);
 
 // 4. Drawer
 await page.locator('button[aria-label="Abrir sessões"]').click();

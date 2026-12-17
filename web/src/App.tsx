@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import type { Connection } from "./types";
 import { useBridge } from "./lib/useBridge";
+import { clearBackground, clearLocalCursor } from "./lib/background";
 import { Pairing } from "./components/Pairing";
 import { SessionsScreen } from "./components/SessionsScreen";
 import { ChatScreen } from "./components/ChatScreen";
@@ -93,13 +94,15 @@ export default function App() {
   }, []);
 
   const handleUnpair = useCallback(() => {
+    if (conn) clearLocalCursor(conn);
+    void clearBackground();
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch {
       /* ignore */
     }
     setConn(null);
-  }, []);
+  }, [conn]);
 
   if (!conn) {
     return <Pairing onConnect={handleConnect} />;

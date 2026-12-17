@@ -1,4 +1,5 @@
 import { Browser } from "@capacitor/browser";
+import { isNativeShell, openNativeUrl } from "./background";
 
 const ALLOWED_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:"]);
 
@@ -16,16 +17,16 @@ export function safeExternalUrl(href: string): string | null {
 }
 
 /**
- * Open a link outside the app: the native shell uses Capacitor Browser
- * (system browser / custom tab) and the PWA opens a new tab. Never navigates
- * the WebView itself away from the chat.
+ * Open a link outside the app: in the Android shell the custom native plugin
+ * launches the system browser via Intent (with Capacitor Browser as backup);
+ * the PWA opens a new tab. Never navigates the WebView itself away from chat.
  */
 export async function openExternalLink(href: string): Promise<boolean> {
   const url = safeExternalUrl(href);
   if (!url) return false;
 
-  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-  if (cap?.isNativePlatform?.()) {
+  if (isNativeShell()) {
+    if (await openNativeUrl(url)) return true;
     try {
       await Browser.open({ url });
       return true;

@@ -119,16 +119,42 @@ page.on("console", (msg) => {
 page.on("pageerror", (err) => errors.push(String(err)));
 
 // Pretend to be the Capacitor Android WebView (origin http://localhost:5196).
-// androidBridge makes @capacitor/core report the android platform, so
-// isNativePlatform() is true; link opens fall back to window.open here because
-// the native Browser plugin header only exists in the real APK.
+// androidBridge makes @capacitor/core report the android platform; the fake
+// PluginHeaders/nativePromise simulate the PiBackground native plugin that is
+// compiled into the APK (configure, cursor, openUrl, notify, permission).
 await page.addInitScript(() => {
   window.androidBridge = {};
-  window.Capacitor = { isNativePlatform: () => true };
+  window.__nativeCalls = [];
   window.__openedLinks = [];
   window.open = (url) => {
     window.__openedLinks.push(String(url || ""));
     return null;
+  };
+  window.Capacitor = {
+    isNativePlatform: () => true,
+    PluginHeaders: [
+      {
+        name: "PiBackground",
+        methods: [
+          { name: "configure", rtype: "promise" },
+          { name: "clear", rtype: "promise" },
+          { name: "getCursor", rtype: "promise" },
+          { name: "setCursor", rtype: "promise" },
+          { name: "openUrl", rtype: "promise" },
+          { name: "notify", rtype: "promise" },
+          { name: "notificationPermission", rtype: "promise" },
+          { name: "requestNotificationPermission", rtype: "promise" },
+        ],
+      },
+    ],
+    nativePromise: (pluginName, method, options) => {
+      window.__nativeCalls.push({ pluginName, method, options: options || {} });
+      if (method === "getCursor") return Promise.resolve({ seq: 0, hasCursor: false });
+      if (method === "notificationPermission" || method === "requestNotificationPermission") {
+        return Promise.resolve({ granted: true });
+      }
+      return Promise.resolve({});
+    },
   };
 });
 
@@ -160,12 +186,54 @@ try {
   await page.waitForSelector('.md a[href*="example.com"]');
   await page.locator('.md a[href*="example.com"]').first().click();
   await sleep(250);
-  const openedLinks = await page.evaluate(() => window.__openedLinks || []);
+  const nativeCalls = await page.evaluate(() => window.__nativeCalls || []);
   check(
-    "native shell opens markdown links externally without leaving the app",
-    openedLinks.some((url) => url.includes("https://example.com/nativo")) && page.url().startsWith(`http://localhost:${SHELL_PORT}`),
-    JSON.stringify({ openedLinks, url: page.url() }),
+    "native shell opens markdown links through the native openUrl without leaving the app",
+    nativeCalls.some((call) => call.method === "openUrl" && String(call.options.url || "").includes("https://example.com/nativo")) &&
+      page.url().startsWith(`http://localhost:${SHELL_PORT}`),
+    JSON.stringify({ nativeCalls, url: page.url() }),
   );
+  check(
+    "native background watcher is configured and notification permission is requested",
+    nativeCalls.some((call) => call.method === "configure" && String(call.options.baseUrl || "").includes(`:${HUB_PORT}`) && call.options.token === state.pairCode) &&
+      nativeCalls.some((call) => call.method === "requestNotificationPermission"),
+    JSON.stringify(nativeCalls),
+  );
+
+  // Simulate the app being hidden in background: a session finishing must post
+  // through the native plugin (system notification) and advance the shared cursor.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+  });
+  ext.send(JSON.stringify({ type: "event", event: { type: "agent_start" } }));
+  ext.send(
+    JSON.stringify({
+      type: "event",
+      event: {
+        type: "message_end",
+        message: {
+          role: "assistant",
+          content: [{ type: "text", text: "Resposta de fundo pronta." }],
+          stopReason: "stop",
+          timestamp: Date.now(),
+        },
+      },
+    }),
+  );
+  ext.send(JSON.stringify({ type: "event", event: { type: "agent_settled", aborted: false } }));
+  let notifyCall = null;
+  for (let i = 0; i < 60 && !notifyCall; i++) {
+    await sleep(150);
+    const calls = await page.evaluate(() => window.__nativeCalls || []);
+    notifyCall = calls.find((call) => call.method === "notify");
+  }
+  check(
+    "session finish posts a system notification through the native plugin while hidden",
+    Boolean(notifyCall) && String(notifyCall.options.title || "").includes("teste-nativo") && String(notifyCall.options.body || "").includes("Resposta de fundo pronta"),
+    JSON.stringify(notifyCall),
+  );
+  const cursorCalls = await page.evaluate(() => (window.__nativeCalls || []).filter((call) => call.method === "setCursor"));
+  check("notification cursor is shared with the background watcher", cursorCalls.some((call) => Number(call.options.seq) >= 1), JSON.stringify(cursorCalls));
   check("no CORS/console errors in the native-origin flow", errors.length === 0, errors.join(" | "));
 } finally {
   await browser.close();

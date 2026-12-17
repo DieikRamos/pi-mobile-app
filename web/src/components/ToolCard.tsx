@@ -20,6 +20,7 @@ import {
 import type { AgentMessage, ContentBlock, ToolCallBlock, ToolRun } from "../types";
 import { formatDuration, prettyArgs, stripAnsi, toolArgs, toolSummary } from "../lib/format";
 import { ImageBlock } from "./ImageBlock";
+import { LinkifiedText } from "./LinkifiedText";
 
 function ToolIcon({ name }: { name: string }) {
   const props = { size: 16, strokeWidth: 2 };
@@ -158,7 +159,9 @@ export function ToolCard({
           {(output || ((status === "running" || status === "error") && resultImages.length === 0)) && (
             <div className="tool-section">
               <div className="tool-label">{status === "running" ? "Saída (ao vivo)" : "Saída"}</div>
-              <pre className="tool-pre tool-output">{output || (status === "running" ? "…" : "(sem saída)")}</pre>
+              <pre className="tool-pre tool-output">
+                {output ? <LinkifiedText text={output} /> : status === "running" ? "…" : "(sem saída)"}
+              </pre>
             </div>
           )}
         </div>

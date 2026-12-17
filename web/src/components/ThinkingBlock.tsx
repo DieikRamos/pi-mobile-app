@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { LinkifiedText } from "./LinkifiedText";
 
 export function ThinkingBlock({ text, active, redacted }: { text: string; active?: boolean; redacted?: boolean }) {
   const [open, setOpen] = useState(Boolean(active));
@@ -22,7 +23,11 @@ export function ThinkingBlock({ text, active, redacted }: { text: string; active
         </span>
         <ChevronDown size={14} className="thinking-chev" />
       </button>
-      {open && <div className="thinking-body">{text || "…"}</div>}
+      {open && (
+        <div className="thinking-body">
+          {text ? <LinkifiedText text={text} /> : "…"}
+        </div>
+      )}
     </div>
   );
 }
