@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertCircle, ArrowRight, Loader2, Smartphone } from "lucide-react";
+import { AlertCircle, ArrowRight, Loader2, Smartphone, Terminal } from "lucide-react";
 import type { Connection } from "../types";
 import { LogoMark } from "./Logo";
 
@@ -73,65 +73,114 @@ export function Pairing({
 
   return (
     <div className="pairing-page">
-      <div className="pairing-card">
-        <div className="pairing-brand">
-          <LogoMark size={76} />
-        </div>
-        <h1 className="pairing-title">Pi Mobile</h1>
-        <p className="pairing-sub">Your local pi, in your pocket.</p>
+      <div className="pairing-shell">
+        <div className="pairing-card">
+          <div className="pairing-brand">
+            <LogoMark size={76} />
+          </div>
+          <h1 className="pairing-title">Pi Mobile</h1>
+          <p className="pairing-sub">Your local pi, in your pocket.</p>
 
-        <form className="pairing-form" onSubmit={submit}>
-          <label className="field">
-            <span className="field-label">Computer address</span>
-            <input
-              className="field-input mono"
-              value={host}
-              onChange={(event) => setHost(event.target.value)}
-              placeholder="http://192.168.0.10:8787"
-              inputMode="url"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-            />
-          </label>
-          <label className="field">
-            <span className="field-label">Pairing code</span>
-            <input
-              className="field-input code-input mono"
-              value={token}
-              onChange={(event) => setToken(event.target.value.trim())}
-              placeholder="ABC123"
-              autoCapitalize="characters"
-              autoCorrect="off"
-              spellCheck={false}
-              maxLength={64}
-            />
-          </label>
+          <form className="pairing-form" onSubmit={submit}>
+            <label className="field">
+              <span className="field-label">Computer address</span>
+              <input
+                className="field-input mono"
+                value={host}
+                onChange={(event) => setHost(event.target.value)}
+                placeholder="http://192.168.0.10:8787"
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+            </label>
+            <label className="field">
+              <span className="field-label">Pairing code</span>
+              <input
+                className="field-input code-input mono"
+                value={token}
+                onChange={(event) => setToken(event.target.value.trim())}
+                placeholder="ABC123"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={64}
+              />
+            </label>
 
-          {err && (
-            <div className="pairing-error" role="alert">
-              <AlertCircle size={15} />
-              <span>{err}</span>
-            </div>
+            {err && (
+              <div className="pairing-error" role="alert">
+                <AlertCircle size={15} />
+                <span>{err}</span>
+              </div>
+            )}
+
+            <button type="submit" className="primary-btn" disabled={busy}>
+              {busy ? <Loader2 size={18} className="spin" /> : null}
+              <span>{busy ? "Connecting…" : "Connect"}</span>
+              {!busy && <ArrowRight size={17} />}
+            </button>
+          </form>
+
+          <p className="pairing-hint">
+            On the computer, run <code>pi</code> and type <code>/mobile</code>. The terminal shows the address and code.
+            Both devices must be on the same Wi-Fi network.
+          </p>
+
+          {!isNativeShell() && (
+            <a className="apk-link" href="/pi-mobile.apk" download>
+              <Smartphone size={14} /> Download Android app (APK)
+            </a>
           )}
+        </div>
 
-          <button type="submit" className="primary-btn" disabled={busy}>
-            {busy ? <Loader2 size={18} className="spin" /> : null}
-            <span>{busy ? "Connecting…" : "Connect"}</span>
-            {!busy && <ArrowRight size={17} />}
-          </button>
-        </form>
+        <aside className="connect-card" aria-label="Connect pi on your computer">
+          <div className="connect-card-head">
+            <div className="connect-window-dots" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </div>
+            <div className="connect-card-title">
+              <Terminal size={13} /> Connect pi
+            </div>
+            <span className="connect-badge">same Wi-Fi · no cloud</span>
+          </div>
 
-        <p className="pairing-hint">
-          On the computer, run <code>pi</code> and type <code>/mobile</code>. The terminal shows the address and code.
-          Both devices must be on the same Wi-Fi network.
-        </p>
+          <div className="connect-steps">
+            <div className="connect-step">
+              <span className="connect-num">1</span>
+              <div className="connect-step-body">
+                <div className="connect-title">Run pi on your computer</div>
+                <code className="connect-code">
+                  <span className="connect-prompt">$</span> pi
+                </code>
+              </div>
+            </div>
+            <div className="connect-step">
+              <span className="connect-num">2</span>
+              <div className="connect-step-body">
+                <div className="connect-title">Inside pi, open the bridge</div>
+                <code className="connect-code">
+                  <span className="connect-prompt">pi ›</span> /mobile
+                </code>
+              </div>
+            </div>
+            <div className="connect-step">
+              <span className="connect-num">3</span>
+              <div className="connect-step-body">
+                <div className="connect-title">Copy the URL and pairing code</div>
+                <pre className="connect-terminal">{`📱 Pi Mobile — open on your phone connected to the same Wi-Fi:
+http://192.168.0.10:8787/#pair=ABC123
 
-        {!isNativeShell() && (
-          <a className="apk-link" href="/pi-mobile.apk" download>
-            <Smartphone size={14} /> Download Android app (APK)
-          </a>
-        )}
+Pairing code: ABC123`}</pre>
+              </div>
+            </div>
+          </div>
+
+          <div className="connect-foot">Both devices on the same Wi-Fi or VPN · sessions stay on your machine</div>
+        </aside>
       </div>
     </div>
   );

@@ -748,20 +748,98 @@ check("picking a model applies it", modelSetTo === "opencode-go/deepseek-v4.1-fl
 
 // 13. Web/desktop version screenshots (the same PWA served by the hub).
 await page.setViewportSize({ width: 1280, height: 900 });
-await page.waitForSelector(".chat-shell");
+await page.waitForSelector(".desktop-sidebar");
 await sleep(500);
 await shot("31-web-chat.png");
-check("desktop web layout renders the centered chat column", await page.locator(".chat-shell").evaluate((el) => {
-  const rect = el.getBoundingClientRect();
-  return rect.width >= 500 && rect.width <= 700 && rect.height >= 700;
-}));
-await page.locator('button[aria-label="Open sessions"]').click();
-await page.waitForSelector(".drawer");
-await page.locator(".drawer .ghost-btn", { hasText: "All sessions" }).click();
+const desktopChat = await page.evaluate(() => {
+  const shell = document.querySelector(".chat-shell")?.getBoundingClientRect();
+  const sidebar = document.querySelector(".desktop-sidebar")?.getBoundingClientRect();
+  const main = document.querySelector(".chat-main")?.getBoundingClientRect();
+  const messages = document.querySelector(".messages-inner")?.getBoundingClientRect();
+  return {
+    shellW: shell?.width || 0,
+    shellH: shell?.height || 0,
+    sidebarW: sidebar?.width || 0,
+    mainW: main?.width || 0,
+    messagesW: messages?.width || 0,
+    scrollW: document.documentElement.scrollWidth,
+    innerW: window.innerWidth,
+  };
+});
+check(
+  "desktop chat fills the viewport with a persistent sessions sidebar",
+  desktopChat.shellW >= 1240 &&
+    desktopChat.shellH >= 700 &&
+    desktopChat.sidebarW >= 300 &&
+    desktopChat.mainW >= 800 &&
+    desktopChat.scrollW <= desktopChat.innerW + 1,
+  JSON.stringify(desktopChat),
+);
+check(
+  "desktop chat conversation uses a wide readable column",
+  desktopChat.messagesW >= 700 && desktopChat.messagesW <= 1100,
+  JSON.stringify(desktopChat),
+);
+await page.locator(".desktop-sidebar .ghost-btn", { hasText: "All sessions" }).click();
 await page.waitForSelector(".sessions-page");
 await sleep(450);
 await shot("32-web-sessions.png");
-check("desktop web layout renders the sessions screen", (await page.locator(".sessions-section").count()) >= 1);
+const desktopSessions = await page.evaluate(() => {
+  const pageRect = document.querySelector(".sessions-page")?.getBoundingClientRect();
+  const aside = document.querySelector(".sessions-aside")?.getBoundingClientRect();
+  const columns = document.querySelector(".sessions-columns");
+  const columnsRect = columns?.getBoundingClientRect();
+  const sections = Array.from(document.querySelectorAll(".sessions-section")).map((el) => el.getBoundingClientRect().width);
+  return {
+    pageW: pageRect?.width || 0,
+    asideW: aside?.width || 0,
+    columnsDisplay: columns ? getComputedStyle(columns).display : "",
+    columnsW: columnsRect?.width || 0,
+    sections,
+    scrollW: document.documentElement.scrollWidth,
+    innerW: window.innerWidth,
+  };
+});
+check(
+  "desktop sessions screen uses a wide multi-column layout",
+  desktopSessions.pageW >= 1100 &&
+    desktopSessions.asideW >= 260 &&
+    desktopSessions.columnsDisplay === "grid" &&
+    desktopSessions.columnsW >= 700 &&
+    desktopSessions.sections.length === 2 &&
+    desktopSessions.sections.every((width) => width >= 300) &&
+    desktopSessions.scrollW <= desktopSessions.innerW + 1,
+  JSON.stringify(desktopSessions),
+);
+
+// 13b. Desktop pairing screen documents the connect-from-pi flow.
+await page.evaluate(() => localStorage.clear());
+await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
+await page.waitForSelector(".pairing-card");
+await page.waitForSelector(".connect-card", { state: "visible" });
+await sleep(450);
+await shot("33-web-pairing.png");
+const desktopPairing = await page.evaluate(() => {
+  const shell = document.querySelector(".pairing-shell");
+  const connect = document.querySelector(".connect-card");
+  const connectRect = connect?.getBoundingClientRect();
+  return {
+    shellDisplay: shell ? getComputedStyle(shell).display : "",
+    connectW: connectRect?.width || 0,
+    connectText: connect?.textContent || "",
+    scrollW: document.documentElement.scrollWidth,
+    innerW: window.innerWidth,
+  };
+});
+check(
+  "desktop pairing shows the pi connection steps",
+  desktopPairing.shellDisplay === "grid" &&
+    desktopPairing.connectW >= 350 &&
+    desktopPairing.connectText.includes("/mobile") &&
+    desktopPairing.connectText.includes("Pairing code") &&
+    desktopPairing.scrollW <= desktopPairing.innerW + 1,
+  JSON.stringify(desktopPairing),
+);
 
 check("no browser console errors", consoleErrors.length === 0);
 if (consoleErrors.length) console.log("console errors:", consoleErrors);

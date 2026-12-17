@@ -151,94 +151,100 @@ export function SessionsScreen({
         <h1 className="tagline">Your pi, in your pocket.</h1>
       </header>
 
-      <HostCard conn={conn} hostname={hostname} online={online} onUnpair={onUnpair} />
+      <div className="sessions-layout">
+        <aside className="sessions-aside">
+          <HostCard conn={conn} hostname={hostname} online={online} onUnpair={onUnpair} />
 
-      <button
-        type="button"
-        className="new-session-btn"
-        onClick={() => setNewOpen(true)}
-        disabled={!online}
-      >
-        <span className="new-session-icon">
-          <Plus size={17} />
-        </span>
-        <span className="new-session-text">
-          <span className="new-session-title">New session</span>
-          <span className="new-session-sub">Pick a project and run pi from your phone</span>
-        </span>
-      </button>
-
-      {state.endedNotice && (
-        <div className="notice notice-neutral" role="status">
-          <Zap size={15} />
-          <span>{state.endedNotice}</span>
-          <button type="button" className="notice-close" aria-label="Dismiss notice" onClick={dismissNotice}>
-            <X size={14} />
+          <button
+            type="button"
+            className="new-session-btn"
+            onClick={() => setNewOpen(true)}
+            disabled={!online}
+          >
+            <span className="new-session-icon">
+              <Plus size={17} />
+            </span>
+            <span className="new-session-text">
+              <span className="new-session-title">New session</span>
+              <span className="new-session-sub">Pick a project and run pi from your phone</span>
+            </span>
           </button>
-        </div>
-      )}
 
-      <section className="sessions-section">
-        <div className="section-head">
-          <h2>Active sessions</h2>
-          <span className="count-chip">{sessions.length}</span>
-        </div>
-        {sessions.length > 0 ? (
-          <SessionList sessions={sessions} activeId={state.activeId} onSelect={selectSession} />
-        ) : (
-          <EmptySessions />
-        )}
-      </section>
-
-      <section className="sessions-section saved-section">
-        <div className="section-head">
-          <h2>Saved sessions</h2>
-          <span className="count-chip">{saved.length}</span>
-        </div>
-
-        {savedError && (
-          <div className="pairing-error" role="alert">
-            <span>{savedError}</span>
-          </div>
-        )}
-
-        {savedLoading ? (
-          <div className="saved-state">
-            <Loader2 size={15} className="spin" /> Loading saved sessions…
-          </div>
-        ) : groups.length === 0 ? (
-          <div className="saved-state">
-            No saved sessions yet. Your pi conversations show up here, grouped by folder.
-          </div>
-        ) : (
-          groups.map((group) => (
-            <div key={group.cwd || "no-folder"} className="folder-group">
-              <div className="folder-head">
-                <span className="folder-icon">
-                  <FolderOpen size={14} />
-                </span>
-                <span className="folder-info">
-                  <span className="folder-name">{baseName(group.cwd) || "No folder"}</span>
-                  <span className="folder-path">{homeShorten(group.cwd) || "—"}</span>
-                </span>
-                <span className="folder-count">{group.items.length}</span>
-              </div>
-              <div className="saved-list">
-                {group.items.map((session) => (
-                  <SavedSessionCard
-                    key={session.path}
-                    session={session}
-                    active={state.activeId === session.liveSessionId || state.activeId === session.id}
-                    busy={resumingPath === session.path}
-                    disabled={Boolean(resumingPath) && resumingPath !== session.path}
-                    onOpen={() => void openSaved(session)}
-                  />
-                ))}
-              </div>
+          {state.endedNotice && (
+            <div className="notice notice-neutral" role="status">
+              <Zap size={15} />
+              <span>{state.endedNotice}</span>
+              <button type="button" className="notice-close" aria-label="Dismiss notice" onClick={dismissNotice}>
+                <X size={14} />
+              </button>
             </div>
-          ))
-        )}
-      </section>
+          )}
+        </aside>
+
+        <div className="sessions-columns">
+          <section className="sessions-section">
+            <div className="section-head">
+              <h2>Active sessions</h2>
+              <span className="count-chip">{sessions.length}</span>
+            </div>
+            {sessions.length > 0 ? (
+              <SessionList sessions={sessions} activeId={state.activeId} onSelect={selectSession} />
+            ) : (
+              <EmptySessions />
+            )}
+          </section>
+
+          <section className="sessions-section saved-section">
+            <div className="section-head">
+              <h2>Saved sessions</h2>
+              <span className="count-chip">{saved.length}</span>
+            </div>
+
+            {savedError && (
+              <div className="pairing-error" role="alert">
+                <span>{savedError}</span>
+              </div>
+            )}
+
+            {savedLoading ? (
+              <div className="saved-state">
+                <Loader2 size={15} className="spin" /> Loading saved sessions…
+              </div>
+            ) : groups.length === 0 ? (
+              <div className="saved-state">
+                No saved sessions yet. Your pi conversations show up here, grouped by folder.
+              </div>
+            ) : (
+              groups.map((group) => (
+                <div key={group.cwd || "no-folder"} className="folder-group">
+                  <div className="folder-head">
+                    <span className="folder-icon">
+                      <FolderOpen size={14} />
+                    </span>
+                    <span className="folder-info">
+                      <span className="folder-name">{baseName(group.cwd) || "No folder"}</span>
+                      <span className="folder-path">{homeShorten(group.cwd) || "—"}</span>
+                    </span>
+                    <span className="folder-count">{group.items.length}</span>
+                  </div>
+                  <div className="saved-list">
+                    {group.items.map((session) => (
+                      <SavedSessionCard
+                        key={session.path}
+                        session={session}
+                        active={state.activeId === session.liveSessionId || state.activeId === session.id}
+                        busy={resumingPath === session.path}
+                        disabled={Boolean(resumingPath) && resumingPath !== session.path}
+                        onOpen={() => void openSaved(session)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))
+            )}
+          </section>
+        </div>
+      </div>
 
       <footer className="sessions-foot">
         <span className="foot-dot" /> pi mobile · on the same local network, no cloud

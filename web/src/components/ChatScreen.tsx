@@ -18,6 +18,21 @@ type ModelOption = { provider: string; id: string; name: string; reasoning?: boo
 // Slash commands handled by the app itself; they never carry image attachments.
 const APP_COMMANDS = new Set(["resume", "new", "model", "thinking", "compact", "name", "abort", "stop"]);
 
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.matchMedia("(min-width: 1000px)").matches;
+  });
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 1000px)");
+    const onChange = () => setIsDesktop(query.matches);
+    onChange();
+    query.addEventListener?.("change", onChange);
+    return () => query.removeEventListener?.("change", onChange);
+  }, []);
+  return isDesktop;
+}
+
 export function ChatScreen({
   bridge,
   conn,
@@ -48,6 +63,7 @@ export function ChatScreen({
     listSavedSessions,
     resumeSession,
   } = bridge;
+  const isDesktop = useIsDesktop();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
@@ -232,10 +248,29 @@ export function ChatScreen({
 
   return (
     <div className="chat-shell">
+      {isDesktop && (
+        <Drawer
+          variant="sidebar"
+          open
+          onClose={() => setDrawerOpen(false)}
+          bridge={bridge}
+          conn={conn}
+          onUnpair={onUnpair}
+          onNewSession={() => setNewOpen(true)}
+          onEndSession={async () => {
+            if (!state.activeId) return;
+            await endSession(state.activeId);
+            setDrawerOpen(false);
+          }}
+        />
+      )}
+      <main className="chat-main">
       <header className="topbar">
-        <button type="button" className="icon-btn" onClick={() => setDrawerOpen(true)} aria-label="Open sessions">
-          <PanelLeft size={19} />
-        </button>
+        {!isDesktop && (
+          <button type="button" className="icon-btn" onClick={() => setDrawerOpen(true)} aria-label="Open sessions">
+            <PanelLeft size={19} />
+          </button>
+        )}
         <div className="topbar-title">
           <div className="topbar-name">{title}</div>
           <div className="topbar-sub">{[model, cwd].filter(Boolean).join(" · ") || "pi"}</div>
@@ -290,19 +325,23 @@ export function ChatScreen({
         />
       )}
 
-      <Drawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        bridge={bridge}
-        conn={conn}
-        onUnpair={onUnpair}
-        onNewSession={() => setNewOpen(true)}
-        onEndSession={async () => {
-          if (!state.activeId) return;
-          await endSession(state.activeId);
-          setDrawerOpen(false);
-        }}
-      />
+      </main>
+
+      {!isDesktop && (
+        <Drawer
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          bridge={bridge}
+          conn={conn}
+          onUnpair={onUnpair}
+          onNewSession={() => setNewOpen(true)}
+          onEndSession={async () => {
+            if (!state.activeId) return;
+            await endSession(state.activeId);
+            setDrawerOpen(false);
+          }}
+        />
+      )}
 
       <NewSessionSheet
         open={newOpen}
