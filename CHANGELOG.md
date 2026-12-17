@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-17
+
+### Added
+- Desktop pairing screen now shows a **Connect pi** guide with the `pi` →
+  `/mobile` steps and sample terminal output (`docs/screens/33-web-pairing.png`).
+
+### Changed
+- Desktop web layout uses the full viewport: persistent sessions sidebar and a
+  wide conversation column in chat, plus a multi-column sessions screen with the
+  host/new-session rail and active/saved sessions side by side. Mobile layout is
+  unchanged.
+- `visual` test suite now has 39 checks (desktop sidebar, wide chat column,
+  multi-column sessions and desktop pairing connect steps).
+- Android app version bumped to `versionCode 7` / `versionName 0.5.2`.
+
 ## [0.5.1] - 2026-12-17
 
 ### Changed
@@ -125,7 +140,8 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.3.0...v0.4.0

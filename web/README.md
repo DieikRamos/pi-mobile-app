@@ -8,8 +8,11 @@ The web version of Pi Mobile is an **installable PWA** built with **React 19 + V
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="../docs/screens/32-web-sessions.png" width="520" alt="Web version sessions screen on desktop" /><br/><sub><strong>Sessions</strong> — active and saved by folder</sub></td>
-    <td align="center" width="50%"><img src="../docs/screens/31-web-chat.png" width="520" alt="Web version chat on desktop" /><br/><sub><strong>Chat</strong> — streaming, tools, images and links</sub></td>
+    <td align="center" width="50%"><img src="../docs/screens/31-web-chat.png" width="520" alt="Web version chat with persistent sessions sidebar on desktop" /><br/><sub><strong>Chat</strong> — wide conversation + persistent sessions sidebar</sub></td>
+    <td align="center" width="50%"><img src="../docs/screens/32-web-sessions.png" width="520" alt="Web version sessions screen on desktop" /><br/><sub><strong>Sessions</strong> — host rail, active and saved side by side</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="../docs/screens/33-web-pairing.png" width="820" alt="Web version pairing screen with Connect pi steps on desktop" /><br/><sub><strong>Connect pi</strong> — run <code>pi</code>, type <code>/mobile</code>, copy the URL and pairing code</sub></td>
   </tr>
   <tr>
     <td align="center" width="50%"><img src="../docs/screens/16-slash-commands.png" width="200" alt="Slash command palette" /><br/><sub><strong><code>/</code> commands</strong></sub></td>
@@ -21,13 +24,14 @@ Screenshots in `../docs/screens/` are generated automatically by `npm run test:v
 
 ## What the web version offers
 
-- Pairing via the `#pair=CODE` link or by entering an address and code.
+- Pairing via the `#pair=CODE` link or by entering an address and code; on desktop the pairing screen shows the **Connect pi** steps (`pi` → `/mobile` → copy URL and code).
 - **Active sessions** and **saved sessions** from `pi` grouped by folder, with resume for any saved session.
 - Live chat with streaming, collapsible reasoning, markdown, copyable code blocks, tables, images and clickable links.
 - Expandable tool cards with live output and result images.
 - Composer with `/` palettes (pi commands + app shortcuts) and `@` (project files), image attachments (gallery/camera, paste, drag-and-drop), up to 4 images per message.
 - Extension dialogs (`confirm`, `select`, `input`, `editor`) in hub sessions and toasts for `notify` and session completion.
 - Notifications: in-app toast while open; browser `Notification` when the tab is hidden with permission; catch-up of missed notifications on reconnect.
+- **Desktop-first layout on large screens**: persistent sessions sidebar and wide conversation column in chat; host/new-session rail, active sessions and saved sessions side by side on the sessions screen.
 - Installable PWA with a service worker (offline shell) and manifest (`public/manifest.webmanifest`).
 
 ## Run locally
@@ -107,7 +111,7 @@ npm --prefix web run preview
 ## Tests covering the web version
 
 ```bash
-npm run test:visual    # 37 checks — mobile UI + desktop web screenshots (docs/screens/31-web-*.png, 32-web-*.png)
+npm run test:visual    # 39 checks — mobile UI + desktop web layout checks and screenshots (docs/screens/31-web-*.png, 32-web-*.png, 33-web-pairing.png)
 npm run test:browser   # 23 checks — real mobile Chrome against hub + real pi
 npm run test:native    # 7 checks  — Capacitor native origin + PiBackground plugin
 ```
