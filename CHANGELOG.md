@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-17
+
+### Added
+- **QR code for the PWA URL**: the desktop pairing screen shows an inline SVG
+  QR code (updates with the address/code fields; includes `#pair=CODE` when a
+  code is typed), and `/mobile` prints a compact terminal QR (Unicode half
+  blocks) that opens the auto-paired PWA URL when scanned.
+- `qrcode-generator` dependency (bundled into the web build and installed by Pi
+  for the extension); visual suite now 44 checks including QR rendering.
+
+### Changed
+- Android app version bumped to `versionCode 10` / `versionName 0.5.5`; GitHub
+  Release `v0.5.5` carries the stable `Pi-Mobile-debug.apk` plus the versioned
+  `Pi-Mobile-0.5.5-debug.apk`.
+
 ## [0.5.4] - 2026-12-17
 
 ### Added
@@ -177,7 +192,8 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.4...HEAD
+[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.5...HEAD
+[0.5.5]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.1...v0.5.2

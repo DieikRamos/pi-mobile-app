@@ -12,7 +12,7 @@ The web version of Pi Mobile is an **installable PWA** built with **React 19 + V
     <td align="center" width="50%"><img src="../docs/screens/32-web-sessions.png" width="520" alt="Web version sessions screen on desktop" /><br/><sub><strong>Sessions</strong> — host rail, active and saved side by side</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="../docs/screens/33-web-pairing.png" width="820" alt="Web version pairing screen with Connect pi steps on desktop" /><br/><sub><strong>Connect pi</strong> — run <code>pi</code>, type <code>/mobile</code>, copy the URL and pairing code</sub></td>
+    <td align="center" colspan="2"><img src="../docs/screens/33-web-pairing.png" width="820" alt="Web version pairing screen with Connect pi steps and PWA QR code on desktop" /><br/><sub><strong>Connect pi</strong> — run <code>pi</code>, type <code>/mobile</code>, copy the URL and pairing code</sub></td>
   </tr>
   <tr>
     <td align="center" colspan="2"><img src="../docs/screens/34-android-install-prompt.png" width="260" alt="Android browser install popup with Download APK from GitHub" /><br/><sub><strong>Android browser</strong> — install popup links to the GitHub Releases APK</sub></td>
@@ -27,7 +27,7 @@ Screenshots in `../docs/screens/` are generated automatically by `npm run test:v
 
 ## What the web version offers
 
-- Pairing via the `#pair=CODE` link or by entering an address and code; on desktop the pairing screen shows the **Connect pi** steps (`pi` → `/mobile` → copy URL and code).
+- Pairing via the `#pair=CODE` link or by entering an address and code; on desktop the pairing screen shows the **Connect pi** steps (`pi` → `/mobile` → copy URL and code) and a **scannable QR code** (inline SVG, updates as the address/code fields change).
 - **Active sessions** and **saved sessions** from `pi` grouped by folder, with resume for any saved session.
 - Live chat with streaming, collapsible reasoning, markdown, copyable code blocks, tables, images and clickable links.
 - Expandable tool cards with live output and result images.
@@ -115,7 +115,7 @@ npm --prefix web run preview
 ## Tests covering the web version
 
 ```bash
-npm run test:visual    # 43 checks — mobile UI, desktop layout, GitHub APK redirect/link and Android install popup (docs/screens/31-web-*.png, 32-web-*.png, 33-web-pairing.png, 34-android-install-prompt.png)
+npm run test:visual    # 44 checks — mobile UI, desktop layout, QR code, GitHub APK redirect/link and Android install popup (docs/screens/31-web-*.png, 32-web-*.png, 33-web-pairing.png, 34-android-install-prompt.png)
 npm run test:browser   # 23 checks — real mobile Chrome against hub + real pi
 npm run test:native    # 7 checks  — Capacitor native origin + PiBackground plugin
 ```
