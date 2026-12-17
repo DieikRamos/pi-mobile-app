@@ -1,9 +1,48 @@
 {
   "name": "pi-mobile-app",
-  "version": "0.5.2",
-  "private": true,
-  "description": "Pi Mobile — a polished mobile web app + pi extension to control your local pi sessions from your phone on the same LAN.",
+  "version": "0.5.3",
+  "description": "Pi Mobile — control your local pi coding agent from your phone over LAN (Pi extension + zero-dependency hub + PWA + Android APK).",
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-extension",
+    "pi-coding-agent",
+    "mobile",
+    "android",
+    "pwa",
+    "capacitor",
+    "self-hosted",
+    "local-first",
+    "websocket"
+  ],
+  "homepage": "https://github.com/DieikRamos/pi-mobile-app#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DieikRamos/pi-mobile-app.git"
+  },
+  "bugs": {
+    "url": "https://github.com/DieikRamos/pi-mobile-app/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "type": "module",
+  "pi": {
+    "extensions": [
+      "./extension/index.ts"
+    ],
+    "changelogPath": "./CHANGELOG.md"
+  },
+  "files": [
+    "extension",
+    "hub",
+    "web/dist",
+    "dist/pi-mobile-debug.apk",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "npm --prefix web run build",
     "dev:web": "npm --prefix web run dev",

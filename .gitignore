@@ -1,12 +1,13 @@
 node_modules/
-web/dist/
 *.log
 .DS_Store
 .tmp/
 *.tsbuildinfo
 
+# Prebuilt runtime assets are tracked so `pi install git:...` works without cloning/building.
+# Build outputs below remain source-generated: web/dist and dist/pi-mobile-debug.apk are refreshed on release.
+
 # native build outputs
-dist/
 native/node_modules/
 native/android/local.properties
 native/android/.idea/
