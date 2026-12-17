@@ -35,7 +35,7 @@ try {
 }
 const HUB_PATH = process.env.PI_MOBILE_HUB_PATH || path.resolve(extensionDir, "..", "hub", "hub.mjs");
 
-type HubState = { port: number; token: string; pairCode?: string; lanUrls?: string[] };
+type HubState = { port: number; token: string; pairCode?: string; lanUrls?: string[]; pid?: number; version?: string };
 
 type SessionInfo = {
   id: string;
@@ -106,14 +106,79 @@ function readState(): HubState | null {
   return null;
 }
 
-async function healthy(port: number): Promise<boolean> {
+async function fetchHealth(port: number): Promise<any | null> {
   try {
     const res = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(800) });
     const data: any = await res.json();
-    return data?.service === SERVICE;
+    return data?.service === SERVICE ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+async function healthy(port: number): Promise<boolean> {
+  return Boolean(await fetchHealth(port));
+}
+
+async function findHub(): Promise<{ port: number; info: any; state: HubState | null } | null> {
+  const state = readState();
+  const ports: number[] = [];
+  if (state?.port) ports.push(state.port);
+  if (!ports.includes(DEFAULT_PORT)) ports.push(DEFAULT_PORT);
+  for (const port of ports) {
+    const info = await fetchHealth(port);
+    if (info) return { port, info, state: state?.port === port ? state : null };
+  }
+  return null;
+}
+
+function pidAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
   } catch {
     return false;
   }
+}
+
+function markServerStopped() {
+  try {
+    fs.mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(STOP_FILE, `${new Date().toISOString()}\n`);
+  } catch {
+    /* ignore */
+  }
+}
+
+async function stopHub(): Promise<{ ok: boolean; pid?: number; alreadyStopped?: boolean; error?: string }> {
+  markServerStopped();
+  const hub = await findHub();
+  const state = hub?.state || readState();
+  const rawPid = hub?.info?.pid ?? state?.pid;
+  const pid = Number.isInteger(Number(rawPid)) ? Number(rawPid) : 0;
+  if (!hub || !pid || !pidAlive(pid)) return { ok: true, alreadyStopped: true };
+  warnedHub = true;
+  try {
+    process.kill(pid, "SIGTERM");
+  } catch (err) {
+    if (!pidAlive(pid)) return { ok: true, alreadyStopped: true };
+    return { ok: false, pid, error: (err as Error).message || String(err) };
+  }
+  const port = hub.port;
+  for (let i = 0; i < 50; i++) {
+    await sleep(100);
+    if (!pidAlive(pid) && !(await fetchHealth(port))) break;
+  }
+  if (pidAlive(pid)) {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      /* ignore */
+    }
+    await sleep(150);
+  }
+  return { ok: true, pid };
 }
 
 function serverStopped(): boolean {
@@ -135,7 +200,7 @@ function clearStoppedMarker() {
 async function ensureHub(forceStart = false): Promise<HubState> {
   if (forceStart) clearStoppedMarker();
   else if (serverStopped()) {
-    throw new Error("Pi Mobile server is stopped. Run `pi-mobile start` to start it.");
+    throw new Error("Pi Mobile server is stopped. Run `/mobile-server start` (or `pi-mobile start`) to start it.");
   }
   const existing = readState();
   if (existing && (await healthy(existing.port))) return existing;
@@ -344,6 +409,7 @@ async function connectBridge() {
 
     socket.onopen = () => {
       connecting = false;
+      warnedHub = false;
       sendAttach();
     };
     socket.onmessage = (ev: any) => {
@@ -556,6 +622,44 @@ async function handleCommand(msg: any) {
   }
 }
 
+function pairingLines(state: HubState): string[] {
+  const code = state.pairCode || state.token.slice(0, 6).toUpperCase();
+  const urls = state.lanUrls && state.lanUrls.length ? state.lanUrls : localLanUrls(state.port);
+  const pairUrls = urls.length
+    ? urls.slice(0, 3).map((u) => `${u}/#pair=${code}`)
+    : [`http://127.0.0.1:${state.port}/#pair=${code}`];
+  const qr = renderTerminalQr(pairUrls[0]);
+  return [
+    ...(qr ? [qr, ""] : []),
+    ...pairUrls,
+    "",
+    `Pairing code: ${code}`,
+    `Android app (optional): ${ANDROID_APP_URL}`,
+  ];
+}
+
+async function startServerForCommand(ctx: ExtensionContext, heading: string): Promise<void> {
+  activeCtx = ctx;
+  if (!activeInfo) activeInfo = buildInfo(ctx);
+  const state = await ensureHub(true);
+  hubPort = state.port;
+  hubToken = state.token;
+  if (!ws || ws.readyState !== 1) {
+    disconnect();
+    await connectBridge();
+  }
+  const pid = state.pid || (await fetchHealth(state.port))?.pid;
+  ctx.ui.notify(
+    [
+      heading,
+      `Detached hub on port ${state.port}${pid ? ` (pid ${pid})` : ""} — you can close pi and it keeps running.`,
+      "",
+      ...pairingLines(state),
+    ].join("\n"),
+    "info",
+  );
+}
+
 export default function (pi: ExtensionAPI) {
   // The hub spawns its own pi processes in RPC mode and speaks the RPC protocol
   // directly; don't double-attach those managed sessions.
@@ -570,27 +674,65 @@ export default function (pi: ExtensionAPI) {
     description: "Show the link and code to open the session on your phone (Pi Mobile)",
     handler: async (_args, ctx) => {
       try {
-        activeCtx = ctx;
-        if (!activeInfo) activeInfo = buildInfo(ctx);
-        const state = await ensureHub(true);
-        hubPort = state.port;
-        hubToken = state.token;
-        if (!ws || ws.readyState !== 1) await connectBridge();
-        const code = state.pairCode || state.token.slice(0, 6).toUpperCase();
-        const urls = state.lanUrls && state.lanUrls.length ? state.lanUrls : localLanUrls(state.port);
-        const pairUrls = urls.length
-          ? urls.slice(0, 3).map((u) => `${u}/#pair=${code}`)
-          : [`http://127.0.0.1:${state.port}/#pair=${code}`];
-        const qr = renderTerminalQr(pairUrls[0]);
-        const lines = [
-          "📱 Pi Mobile — scan the QR or open the URL on your phone (same Wi-Fi):",
-          ...(qr ? [qr, ""] : []),
-          ...pairUrls,
-          "",
-          `Pairing code: ${code}`,
-          `Android app (optional): ${ANDROID_APP_URL}`,
-        ];
-        ctx.ui.notify(lines.join("\n"), "info");
+        await startServerForCommand(ctx, "📱 Pi Mobile — scan the QR or open the URL on your phone (same Wi-Fi):");
+      } catch (err) {
+        ctx.ui.notify(`Pi Mobile: ${(err as Error).message}`, "error");
+      }
+    },
+  });
+
+  pi.registerCommand("mobile-server", {
+    description: "Start, stop or check the detached Pi Mobile server: /mobile-server start|stop|status",
+    handler: async (args, ctx) => {
+      const action = String(args || "").trim().toLowerCase();
+      try {
+        if (action === "start") {
+          await startServerForCommand(ctx, "🚀 Pi Mobile server started detached.");
+          return;
+        }
+        if (action === "stop") {
+          const result = await stopHub();
+          if (!result.ok) {
+            ctx.ui.notify(`Pi Mobile: could not stop the server: ${result.error || "unknown error"}`, "error");
+            return;
+          }
+          if (result.alreadyStopped) {
+            ctx.ui.notify("Pi Mobile server is already stopped.", "info");
+            return;
+          }
+          ctx.ui.notify(
+            `🛑 Pi Mobile server stopped (pid ${result.pid}).\nIt stays stopped — use /mobile-server start or /mobile to start it again, or pi-mobile start in a terminal.`,
+            "info",
+          );
+          return;
+        }
+        if (action === "status") {
+          const hub = await findHub();
+          if (!hub) {
+            ctx.ui.notify("Pi Mobile server is stopped. Use /mobile-server start or /mobile to start it.", "info");
+            return;
+          }
+          const state = hub.state || readState();
+          const code = state?.pairCode || state?.token?.slice(0, 6).toUpperCase() || "";
+          const version = hub.info?.version || state?.version || "?";
+          const pid = hub.info?.pid || state?.pid || "?";
+          const lines = [
+            `Pi Mobile server v${version} running on port ${hub.port} (pid ${pid}).`,
+            `Sessions attached: ${hub.info?.sessions ?? 0}`,
+            ...(code ? [`Pairing code: ${code}`] : []),
+          ];
+          ctx.ui.notify(lines.join("\n"), "info");
+          return;
+        }
+        ctx.ui.notify(
+          [
+            "Usage: /mobile-server start | stop | status",
+            "  start   Start the hub detached (prints URL, pairing code and QR)",
+            "  stop    Stop the hub and keep it stopped (no respawn)",
+            "  status  Show port, PID, sessions and pairing code",
+          ].join("\n"),
+          "info",
+        );
       } catch (err) {
         ctx.ui.notify(`Pi Mobile: ${(err as Error).message}`, "error");
       }

@@ -205,7 +205,26 @@ try {
     env,
     stdio: ["pipe", "pipe", "pipe"],
   });
-  pi.stdout.on("data", () => {});
+  const notifies = [];
+  let piOutBuf = "";
+  pi.stdout.on("data", (chunk) => {
+    piOutBuf += chunk.toString();
+    let idx;
+    while ((idx = piOutBuf.indexOf("\n")) >= 0) {
+      const line = piOutBuf.slice(0, idx);
+      piOutBuf = piOutBuf.slice(idx + 1);
+      if (!line.trim()) continue;
+      let record;
+      try {
+        record = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (record.type === "extension_ui_request" && record.method === "notify") {
+        notifies.push(String(record.message || ""));
+      }
+    }
+  });
   pi.stderr.on("data", () => {});
   let attached = false;
   for (let i = 0; i < 300; i++) {
@@ -217,6 +236,20 @@ try {
   }
   check("running pi extension attaches to the CLI-started hub", attached, JSON.stringify(watched.sessions));
   watch.close();
+  const slash = (action) => pi.stdin.write(JSON.stringify({ type: "prompt", message: `/mobile-server ${action}` }) + "\n");
+  const waitNotify = async (predicate, timeoutMs, label) => {
+    const started = Date.now();
+    while (Date.now() - started < timeoutMs) {
+      const found = notifies.find(predicate);
+      if (found) return found;
+      await sleep(100);
+    }
+    throw new Error(`timeout waiting for ${label}`);
+  };
+  notifies.length = 0;
+  slash("status");
+  const slashStatus = await waitNotify((msg) => msg.includes("running on port") && msg.includes(`port ${PORT}`), 10000, "slash status");
+  check("slash /mobile-server status reports the running detached hub", slashStatus.includes("Sessions attached:"), slashStatus);
   const stopWithPi = cli(["stop", "--port", String(PORT)]);
   check("stop with a pi extension running exits successfully", stopWithPi.status === 0, `${stopWithPi.status} ${stopWithPi.stdout} ${stopWithPi.stderr}`);
   await sleep(3000);
@@ -252,6 +285,33 @@ try {
   }
   ws2.close();
   check("pi extension reconnects and re-attaches after pi-mobile start", reattached, JSON.stringify(app2.sessions));
+
+  // 6. Slash commands inside pi control the detached server.
+  notifies.length = 0;
+  slash("stop");
+  const slashStop = await waitNotify((msg) => msg.includes("Pi Mobile server stopped"), 15000, "slash stop");
+  await sleep(300);
+  let slashDown = false;
+  try {
+    await fetch(`${BASE}/health`, { signal: AbortSignal.timeout(500) });
+  } catch {
+    slashDown = true;
+  }
+  check(
+    "slash /mobile-server stop stops the hub and keeps it stopped",
+    slashDown && fs.existsSync(path.join(STATE_DIR, "stopped")),
+    `${slashStop} down=${slashDown}`,
+  );
+  notifies.length = 0;
+  slash("start");
+  const slashStart = await waitNotify((msg) => msg.includes("Pi Mobile server started detached"), 15000, "slash start");
+  const startHealth = await fetch(`${BASE}/health`).then((res) => res.json()).catch(() => null);
+  if (startHealth?.pid) hubPid = startHealth.pid;
+  check(
+    "slash /mobile-server start starts the hub detached and prints pairing info",
+    Boolean(startHealth?.ok) && slashStart.includes(`Detached hub on port ${PORT}`) && slashStart.includes("#pair=") && slashStart.includes("Pairing code:"),
+    slashStart.slice(0, 400),
+  );
   const finalStop = cli(["stop", "--port", String(PORT)]);
   check("final stop succeeds", finalStop.status === 0);
 } catch (err) {
