@@ -80,7 +80,7 @@ pi    # inside pi: /mobile
 | `npm run test:e2e` | Real `pi` + real model over RPC (61 checks) | authenticated `pi` |
 | `npm run test:browser` | Real mobile Chrome + hub + real `pi` (23 checks) | Chrome + authenticated `pi` |
 | `npm run test:native` | Simulated Capacitor origin + native plugin (7 checks) | Chrome/Chromium |
-| `npm run test:cli` | Standalone `pi-mobile` CLI start/status/stop + extension stop marker (20 checks) | authenticated `pi` |
+| `npm run test:cli` | Standalone `pi-mobile` CLI start/status/stop + `/mobile-server` slash commands + extension stop marker (23 checks) | authenticated `pi` |
 | `npm run test:idle` | Hub-managed pi idle sleep + auto-resume lifecycle (12 checks) | authenticated `pi` |
 
 - Run `npm run test:visual` whenever you change UI/CSS and refresh the screenshots

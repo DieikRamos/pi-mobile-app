@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versioning follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.1] - 2026-12-17
+
+### Added
+- **Slash commands inside pi**: `/mobile-server start`, `/mobile-server stop`
+  and `/mobile-server status` (registered by the extension) control the
+  detached hub without leaving the pi prompt. `start` launches the hub
+  detached and prints port, PID, pairing URL, code and QR; `stop` stops the
+  hub and writes the `stopped` marker so the extension does not respawn it;
+  `status` shows version, port, PID, attached sessions and pairing code.
+  Usage is also printed when `/mobile-server` is called without arguments.
+- `/mobile` now shares the pairing output helper and starts the hub in the
+  same detached way; `/mobile-server start` clears any pending reconnect timer
+  and reconnects cleanly after a stop.
+- CLI test extended to invoke `/mobile-server status|stop|start` through a real
+  pi RPC session (now 23 checks).
+
+### Changed
+- Version **0.6.1** (`versionCode 13` / `versionName "0.6.1"`); README quick
+  install and standalone-server sections document the slash commands clearly.
+
 ## [Unreleased]
 
 ## [0.6.0] - 2026-12-17
@@ -250,7 +270,8 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.6...v0.6.0
 [0.5.6]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.5...v0.5.6
 [0.5.5]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.4...v0.5.5

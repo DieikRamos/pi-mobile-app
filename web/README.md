@@ -124,7 +124,7 @@ npm --prefix web run preview
 npm run test:visual    # 49 checks — mobile UI, desktop layout, QR scanner/code, foreground notification routing, GitHub APK redirect/link, Android install popup and Android APK CTA (docs/screens/31-web-*.png … 36-inapp-notification.png)
 npm run test:browser   # 23 checks — real mobile Chrome against hub + real pi
 npm run test:native    # 7 checks  — Capacitor native origin + PiBackground plugin
-npm run test:cli       # 20 checks — standalone pi-mobile server CLI
+npm run test:cli       # 23 checks — standalone pi-mobile server CLI + /mobile-server slash commands
 npm run test:idle      # 14 checks — idle hub-managed session shutdown/resume
 ```
 

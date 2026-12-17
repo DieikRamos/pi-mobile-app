@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/DieikRamos/pi-mobile-app"><img src="https://img.shields.io/badge/repo-DieikRamos%2Fpi--mobile--app-8b7cf6?logo=github" alt="Repository" /></a>
-  <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.6.0-8b7cf6" alt="Version 0.6.0" /></a>
+  <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.6.1-8b7cf6" alt="Version 0.6.1" /></a>
   <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/release-APK%20download-8b7cf6?logo=android&logoColor=white" alt="Download APK" /></a>
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" />
   <img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2022-339933?logo=node.js&logoColor=white" alt="Node.js 22+" />
@@ -34,7 +34,7 @@ Requires Node.js 22+ and [`pi`](https://pi.dev) installed. No repository clone, 
 pi install git:github.com/DieikRamos/pi-mobile-app
 ```
 
-This tracks `main`, so `pi update --extensions` picks up new commits. To pin this exact release instead, use `pi install git:github.com/DieikRamos/pi-mobile-app@v0.6.0` (pinned tags stay fixed and must be reinstalled with a newer tag).
+This tracks `main`, so `pi update --extensions` picks up new commits. To pin this exact release instead, use `pi install git:github.com/DieikRamos/pi-mobile-app@v0.6.1` (pinned tags stay fixed and must be reinstalled with a newer tag).
 
 Start `pi` in any project and run:
 
@@ -44,14 +44,39 @@ Start `pi` in any project and run:
 
 The extension starts the hub automatically and prints a **scannable terminal QR code**, the phone URL and the 6-character pairing code. Scan the QR or open the URL on your phone on the same Wi‑Fi and pair — the app also has **Scan QR code to pair** (live camera scanner with an image-picker fallback). On Android, the PWA shows an install popup with a **Download APK from GitHub** button (direct asset from [GitHub Releases](https://github.com/DieikRamos/pi-mobile-app/releases/latest)); the APK is not bundled or served by the hub.
 
-- **Update:** run `pi update --extensions` (unpinned installs follow `main`). After an update, run `/reload` inside pi or restart pi to load the new extension code. If you installed a pinned tag such as `@v0.6.0`, run `pi install git:github.com/DieikRamos/pi-mobile-app` once to switch to the unpinned source; future `pi update --extensions` calls will then update it automatically.
+Inside pi you can also control the server without leaving the prompt:
+
+```text
+/mobile                  show pairing URL, code and QR (starts the hub if needed)
+/mobile-server start     start the hub detached (prints port, PID, URL, code and QR)
+/mobile-server stop      stop the hub and keep it stopped (no respawn)
+/mobile-server status    show port, PID, attached sessions and pairing code
+```
+
+After an extension update, run `/reload` inside pi (or restart pi) so the new `/mobile-server` commands are loaded.
+
+- **Update:** run `pi update --extensions` (unpinned installs follow `main`). After an update, run `/reload` inside pi or restart pi to load the new extension code. If you installed a pinned tag such as `@v0.6.1`, run `pi install git:github.com/DieikRamos/pi-mobile-app` once to switch to the unpinned source; future `pi update --extensions` calls will then update it automatically.
 - **Remove:** `pi remove git:github.com/DieikRamos/pi-mobile-app`.
 - **Private repository note:** if the repository is not public, authenticate `git` on the computer first (`gh auth setup-git`) so Pi can clone it.
 - **Pi package gallery ready:** the root package declares `"keywords": ["pi-package"]`, `pi.extensions`, `pi.changelogPath` and ships the prebuilt PWA (`web/dist`); publish it to npm to make `pi install npm:pi-mobile-app` available in the [Pi package gallery](https://pi.dev/packages).
 
 ## Standalone server (without opening pi)
 
-The hub no longer depends on an open `pi` TUI session. Control it from any terminal with the `pi-mobile` command:
+The hub no longer depends on an open `pi` TUI session. You can control it from inside `pi` (extension slash commands) or from any terminal (`pi-mobile` CLI).
+
+### Inside pi (extension commands)
+
+| Command | What it does |
+| --- | --- |
+| `/mobile` | Shows the pairing URL, 6-character code and terminal QR; starts the hub if it is stopped and attaches the current pi session. |
+| `/mobile-server start` | Starts the hub **detached** (prints port, PID, pairing URL, code and QR). The hub keeps running if you close pi; the current session attaches when connected. |
+| `/mobile-server stop` | Stops the hub and its managed `pi` processes and writes the `stopped` marker, so the extension will not respawn it. Use `/mobile-server start` or `/mobile` to bring it back. |
+| `/mobile-server status` | Shows whether the hub is running, its port, PID, version, attached session count and pairing code. |
+| `/mobile-server` (no args) | Prints the usage above. |
+
+The hub is spawned as a detached process, so closing the pi terminal does **not** stop it. Stop it explicitly with `/mobile-server stop` (or `pi-mobile stop` in a terminal). After updating the extension, run `/reload` inside pi (or restart pi) to load new slash commands.
+
+### From a terminal (standalone CLI)
 
 ```bash
 pi-mobile start            # start the hub in the background on :8787 (prints URLs, code and QR)
@@ -429,7 +454,7 @@ npm run icons:android  # generate Android icons from the SVG
 | `npm run test:e2e` | **61** | Real `pi` in RPC mode + real model: hub auto-start, attach, prompt, images through the extension and managed RPC, recovery after killing the hub, managed sessions, real dialogs, commands/models/thinking/files, saved sessions, `/notifications` endpoint, a session continuing with no app connected and finish notification. |
 | `npm run test:browser` | **23** | Real mobile Chrome against hub + real `pi`: creates a session, `@`, `/name`, `/model`, attaches a real image via the composer, sends a prompt to the real model and gets a reply, checks `/resume`, `/imgtest` with image + link, active-session finish stays silent, real dialogs, closes the session. Generates extra screenshots. |
 | `npm run test:native` | **7** | Simulated Capacitor native origin (`http://localhost`) against a cross-origin hub: CORS, pairing, `PiBackground` plugin (configure, permission, `openUrl`, `notify` while hidden, shared cursor). |
-| `npm run test:cli` | **20** | `pi-mobile start/status/stop/restart`: standalone hub with no `pi` session, pairing, `create_session` from the app, idempotent start, stopped marker blocks extension respawn, extension reconnects after CLI start. |
+| `npm run test:cli` | **23** | `pi-mobile start/status/stop/restart` and `/mobile-server start/status/stop` inside pi: standalone hub with no `pi` session, pairing, `create_session` from the app, idempotent start, stopped marker blocks extension respawn, extension reconnects after CLI start, slash commands start/stop the detached hub. |
 | `npm run test:idle` | **14** | Real hub + `pi`: managed session sleeps after idle timeout (process terminated, sleeping summary, saved list), auto-resumes on command or subscribe with the same session id and transcript, empty never-persisted session dropped with its process, close terminates the process. |
 
 The e2e and browser tests use the model configured in your `pi` and a single short call per step; run them with `pi` authenticated. Tests aim to be deterministic and quick (a few minutes total).
@@ -518,7 +543,7 @@ Contributions are very welcome! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
 ## Changelog
 
-Full version history is in [`CHANGELOG.md`](CHANGELOG.md). Latest version: **0.6.0** (standalone `pi-mobile` start/stop/status/pair CLI without opening pi; idle shutdown of hub-managed pi processes with automatic resume; foreground notification routing — silent for the active session, in-app toast for another session, system notifications in background; in-app QR scanner with auto-pairing; highlighted Android APK CTA; one-command `pi install` package with prebuilt PWA; desktop web layout; English UI and docs).
+Full version history is in [`CHANGELOG.md`](CHANGELOG.md). Latest version: **0.6.1** (`/mobile-server start|stop|status` slash commands inside pi for the detached server; standalone `pi-mobile` start/stop/status/pair CLI without opening pi; idle shutdown of hub-managed pi processes with automatic resume; foreground notification routing — silent for the active session, in-app toast for another session, system notifications in background; in-app QR scanner with auto-pairing; highlighted Android APK CTA; one-command `pi install` package with prebuilt PWA; desktop web layout; English UI and docs).
 
 ## License
 
