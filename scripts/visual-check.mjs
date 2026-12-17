@@ -836,10 +836,17 @@ const desktopPairing = await page.evaluate(() => {
   const shell = document.querySelector(".pairing-shell");
   const connect = document.querySelector(".connect-card");
   const connectRect = connect?.getBoundingClientRect();
+  const qr = document.querySelector(".pairing-qr-card .qr-code");
+  const qrRect = qr?.getBoundingClientRect();
+  const qrPath = qr?.querySelector("path");
   return {
     shellDisplay: shell ? getComputedStyle(shell).display : "",
     connectW: connectRect?.width || 0,
     connectText: connect?.textContent || "",
+    qrW: qrRect?.width || 0,
+    qrH: qrRect?.height || 0,
+    qrPathLen: qrPath?.getAttribute("d")?.length || 0,
+    qrLabel: qr?.getAttribute("aria-label") || "",
     scrollW: document.documentElement.scrollWidth,
     innerW: window.innerWidth,
   };
@@ -851,6 +858,14 @@ check(
     desktopPairing.connectText.includes("/mobile") &&
     desktopPairing.connectText.includes("Pairing code") &&
     desktopPairing.scrollW <= desktopPairing.innerW + 1,
+  JSON.stringify(desktopPairing),
+);
+check(
+  "desktop pairing shows a scannable QR code for the PWA URL",
+  desktopPairing.qrW >= 100 &&
+    desktopPairing.qrH >= 100 &&
+    desktopPairing.qrPathLen > 200 &&
+    desktopPairing.qrLabel.includes("http"),
   JSON.stringify(desktopPairing),
 );
 

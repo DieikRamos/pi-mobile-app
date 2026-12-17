@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AlertCircle, ArrowRight, Loader2, Smartphone, Terminal } from "lucide-react";
 import type { Connection } from "../types";
 import { LogoMark } from "./Logo";
+import { QrCode } from "./QrCode";
 import { RELEASES_URL } from "../lib/release";
 
 function isNativeShell(): boolean {
@@ -45,6 +46,11 @@ export function Pairing({
   const [token, setToken] = useState(initialToken || "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(error || null);
+
+  const fallbackUrl = typeof window !== "undefined" ? window.location.origin : "http://192.168.0.10:8787";
+  const pwaUrl = normalizeHost(host) || fallbackUrl;
+  const pairToken = token.trim();
+  const qrValue = pairToken ? `${pwaUrl}/#pair=${encodeURIComponent(pairToken)}` : pwaUrl;
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -149,8 +155,9 @@ export function Pairing({
             <span className="connect-badge">same Wi-Fi · no cloud</span>
           </div>
 
-          <div className="connect-steps">
-            <div className="connect-step">
+          <div className="connect-body">
+            <div className="connect-steps">
+              <div className="connect-step">
               <span className="connect-num">1</span>
               <div className="connect-step-body">
                 <div className="connect-title">Run pi on your computer</div>
@@ -171,11 +178,23 @@ export function Pairing({
             <div className="connect-step">
               <span className="connect-num">3</span>
               <div className="connect-step-body">
-                <div className="connect-title">Copy the URL and pairing code</div>
+                <div className="connect-title">Copy the URL and pairing code — or scan the QR</div>
                 <pre className="connect-terminal">{`📱 Pi Mobile — open on your phone connected to the same Wi-Fi:
 http://192.168.0.10:8787/#pair=ABC123
 
 Pairing code: ABC123`}</pre>
+              </div>
+            </div>
+            </div>
+
+            <div className="pairing-qr-card">
+              <div className="pairing-qr-frame">
+                <QrCode value={qrValue} size={136} label={`QR code to open Pi Mobile at ${pwaUrl}`} />
+              </div>
+              <div className="pairing-qr-copy">
+                <div className="pairing-qr-title">Scan with your phone</div>
+                <div className="pairing-qr-url">{pwaUrl.replace(/^https?:\/\//, "")}</div>
+                <div className="pairing-qr-note">Opens the PWA · Android browsers offer the APK download</div>
               </div>
             </div>
           </div>

@@ -401,7 +401,7 @@ code,
   }
 
   .pairing-shell {
-    max-width: 1080px;
+    max-width: 1140px;
     display: grid;
     grid-template-columns: 420px minmax(0, 1fr);
     gap: 48px;
@@ -481,10 +481,72 @@ code,
     white-space: nowrap;
   }
 
+  .connect-body {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+  }
+
   .connect-steps {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 14px;
+  }
+
+  .pairing-qr-card {
+    flex: none;
+    width: 170px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 18px;
+    background: rgba(8, 8, 12, 0.55);
+    border: 1px solid var(--border);
+  }
+
+  .pairing-qr-frame {
+    width: 100%;
+    padding: 7px;
+    border-radius: 13px;
+    background: #ffffff;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  }
+
+  .pairing-qr-frame .qr-code {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .pairing-qr-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    text-align: center;
+  }
+
+  .pairing-qr-title {
+    font-size: 12px;
+    font-weight: 610;
+    color: var(--text);
+  }
+
+  .pairing-qr-url {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    color: var(--accent-strong);
+    overflow-wrap: anywhere;
+  }
+
+  .pairing-qr-note {
+    font-size: 10px;
+    line-height: 1.4;
+    color: var(--text-faint);
   }
 
   .connect-step {
@@ -559,6 +621,32 @@ code,
     font-family: var(--mono);
     font-size: 10.5px;
     color: var(--text-faint);
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1179px) {
+  .connect-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pairing-qr-card {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    padding: 10px 12px;
+  }
+
+  .pairing-qr-frame {
+    width: 106px;
+    flex: none;
+  }
+
+  .pairing-qr-copy {
+    align-items: flex-start;
+    text-align: left;
+    flex: 1;
+    min-width: 0;
   }
 }
 

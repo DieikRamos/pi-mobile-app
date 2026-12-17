@@ -17,6 +17,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import qrcode from "qrcode-generator";
 
 const STATE_DIR = process.env.PI_MOBILE_STATE_DIR || path.join(os.homedir(), ".pi", "agent", "mobile-bridge");
 const STATE_FILE = path.join(STATE_DIR, "state.json");
@@ -64,6 +65,35 @@ let sendUserMessageFn: ((content: any, options?: any) => void) | null = null;
 let piApi: ExtensionAPI | null = null;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Compact terminal QR (Unicode half blocks, one char per module, two modules per row). */
+function renderTerminalQr(text: string): string {
+  try {
+    const qr = qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    const count = qr.getModuleCount();
+    const margin = 2;
+    const total = count + margin * 2;
+    const isLight = (row: number, col: number): boolean => {
+      if (row < margin || col < margin || row >= total - margin || col >= total - margin) return true;
+      return !qr.isDark(row - margin, col - margin);
+    };
+    const lines: string[] = [];
+    for (let row = 0; row < total; row += 2) {
+      let line = "";
+      for (let col = 0; col < total; col++) {
+        const top = isLight(row, col);
+        const bottom = row + 1 < total && isLight(row + 1, col);
+        line += top && bottom ? "█" : top ? "▀" : bottom ? "▄" : " ";
+      }
+      lines.push(line);
+    }
+    return lines.join("\n");
+  } catch {
+    return "";
+  }
+}
 
 function readState(): HubState | null {
   try {
@@ -527,11 +557,14 @@ export default function (pi: ExtensionAPI) {
         if (!ws || ws.readyState !== 1) await connectBridge();
         const code = state.pairCode || state.token.slice(0, 6).toUpperCase();
         const urls = state.lanUrls && state.lanUrls.length ? state.lanUrls : localLanUrls(state.port);
+        const pairUrls = urls.length
+          ? urls.slice(0, 3).map((u) => `${u}/#pair=${code}`)
+          : [`http://127.0.0.1:${state.port}/#pair=${code}`];
+        const qr = renderTerminalQr(pairUrls[0]);
         const lines = [
-          "📱 Pi Mobile — open on your phone connected to the same Wi-Fi network:",
-          ...(urls.length
-            ? urls.slice(0, 3).map((u) => `${u}/#pair=${code}`)
-            : [`http://127.0.0.1:${state.port}/#pair=${code}`]),
+          "📱 Pi Mobile — scan the QR or open the URL on your phone (same Wi-Fi):",
+          ...(qr ? [qr, ""] : []),
+          ...pairUrls,
           "",
           `Pairing code: ${code}`,
           `Android app (optional): ${ANDROID_APP_URL}`,
