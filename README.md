@@ -82,6 +82,8 @@ No celular (mesma rede Wi‑Fi):
 
 O shell nativo em `native/` (Capacitor 7) empacota o mesmo app React. APK debug pronto em `dist/pi-mobile-debug.apk` (assinado com a chave debug — para sideload, não para a Play Store).
 
+**Baixar no celular:** com o hub rodando, abra `http://<ip-do-computador>:8787/pi-mobile.apk` no navegador do celular (ou toque em *Baixar app Android (APK)* na tela de pareamento do app web). O hub serve o APK direto da pasta `dist/`. Cópia também em `Home/Downloads` do app Arquivos do Umbrel.
+
 ```bash
 npm run apk        # gera ícones, compila web, cap sync, gradlew assembleDebug → dist/pi-mobile-debug.apk
 adb install -r dist/pi-mobile-debug.apk   # ou copie o APK para o celular

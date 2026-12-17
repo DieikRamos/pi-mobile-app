@@ -398,6 +398,7 @@ const check = (name, ok) => {
 // 1. Pairing screen (fresh, no credentials)
 await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
 await page.waitForSelector(".pairing-card");
+await sleep(550);
 await shot("01-pairing.png");
 check("pairing screen shown without credentials", await page.locator(".pairing-title").innerText() === "Pi Mobile");
 

@@ -7,6 +7,11 @@ import { HostCard } from "./HostCard";
 import { NewSessionSheet } from "./NewSessionSheet";
 import type { useBridge } from "../lib/useBridge";
 
+function isNativeShell(): boolean {
+  if (typeof window === "undefined") return false;
+  return Boolean((window as any).Capacitor?.isNativePlatform?.());
+}
+
 export function EmptySessions() {
   return (
     <div className="empty-state">
@@ -115,6 +120,11 @@ export function SessionsScreen({
 
       <footer className="sessions-foot">
         <span className="foot-dot" /> pi mobile · na mesma rede local, sem nuvem
+        {!isNativeShell() && (
+          <a className="apk-link small" href="/pi-mobile.apk" download>
+            Baixar APK Android
+          </a>
+        )}
       </footer>
 
       <NewSessionSheet

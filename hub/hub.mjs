@@ -1376,6 +1376,33 @@ const server = http.createServer((req, res) => {
     res.end(body);
     return;
   }
+  // Direct APK download for the phone (no auth: it is a debug build, not a secret).
+  if (pathname === "/pi-mobile.apk" || pathname === "/download/pi-mobile.apk") {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.writeHead(405, { "content-type": "text/plain" });
+      res.end("Method not allowed");
+      return;
+    }
+    const apk = path.join(ROOT, "dist", "pi-mobile-debug.apk");
+    if (!fs.existsSync(apk)) {
+      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+      res.end("APK ainda não foi compilado. Rode: npm run apk");
+      return;
+    }
+    const stat = fs.statSync(apk);
+    res.writeHead(200, {
+      "content-type": "application/vnd.android.package-archive",
+      "content-length": stat.size,
+      "content-disposition": 'attachment; filename="Pi-Mobile-debug.apk"',
+      "cache-control": "no-cache",
+    });
+    if (req.method === "HEAD") {
+      res.end();
+      return;
+    }
+    fs.createReadStream(apk).pipe(res);
+    return;
+  }
   if (req.method !== "GET" && req.method !== "HEAD") {
     res.writeHead(405, { "content-type": "text/plain" });
     res.end("Method not allowed");

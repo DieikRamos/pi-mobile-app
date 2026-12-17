@@ -1,13 +1,17 @@
 import { useState } from "react";
-import { AlertCircle, ArrowRight, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowRight, Loader2, Smartphone } from "lucide-react";
 import type { Connection } from "../types";
 import { LogoMark } from "./Logo";
+
+function isNativeShell(): boolean {
+  if (typeof window === "undefined") return false;
+  return Boolean((window as any).Capacitor?.isNativePlatform?.());
+}
 
 function defaultHost(): string {
   if (typeof window === "undefined") return "";
   const capacitor = (window as any).Capacitor;
-  const isNativeShell = Boolean(capacitor?.isNativePlatform?.());
-  if (isNativeShell) return "";
+  if (isNativeShell() || capacitor) return "";
   if (window.location.protocol === "http:" || window.location.protocol === "https:") return window.location.origin;
   return "";
 }
@@ -122,6 +126,12 @@ export function Pairing({
           No computador, rode <code>pi</code> e digite <code>/mobile</code>. O terminal mostra o endereço e o código.
           Os dois precisam estar na mesma rede Wi-Fi.
         </p>
+
+        {!isNativeShell() && (
+          <a className="apk-link" href="/pi-mobile.apk" download>
+            <Smartphone size={14} /> Baixar app Android (APK)
+          </a>
+        )}
       </div>
     </div>
   );
