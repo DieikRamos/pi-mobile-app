@@ -1,122 +1,132 @@
 # Changelog
 
-Todas as mudanças relevantes deste projeto são documentadas aqui. O formato segue
-[Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue
-[Semantic Versioning](https://semver.org/lang/pt-BR/).
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versioning follows
+[Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.5.1] - 2026-12-17
+
+### Changed
+- Full English localization of the app UI, web manifest (`lang="en"`), hub and
+  extension errors, Android notification channels and messages, test fixtures
+  and regenerated screenshots.
+- Documentation consolidated in English: `README.md` (removed `README.en.md`),
+  `web/README.md`, `CONTRIBUTING.md` and `CHANGELOG.md`.
+- Android app version bumped to `versionCode 6` / `versionName 0.5.1`.
 
 ## [0.5.0] - 2026-12-17
 
 ### Added
-- **Links nativos no Android**: plugin `PiBackgroundPlugin.openUrl` abre links
-  (`http`, `https`, `mailto`, `tel`) via `Intent.ACTION_VIEW` no navegador do
-  sistema; Capacitor Browser permanece como fallback. Links em markdown, blocos
-  de raciocínio, saídas de ferramentas e mensagens do usuário são clicáveis.
-- **Sessões em segundo plano**: sessões do hub continuam rodando quando o app é
-  desconectado/minimizado; ao reconectar o app re-sincroniza o transcript.
-- **Notificações de conclusão**: o hub detecta `agent_settled` (não abortado),
-  enfileira uma notificação com título e prévia da resposta/erro (últimas 200) e
-  transmite aos apps conectados.
-- **Notificações no Android em segundo plano**: `BackgroundWatchService`
-  (serviço em primeiro plano `dataSync`) consulta `GET /notifications` a cada 3 s,
-  publica notificação do sistema no canal “Sessões do pi” e compartilha o cursor
-  com o app; permissão `POST_NOTIFICATIONS` solicitada (Android 13+); serviço
-  iniciado ao ir para segundo plano e parado ao voltar.
-- **Endpoint HTTP** `GET /notifications?token=...&after=<seq>&baseline=1`.
-- **Protocolo WS**: `hello.notificationCursor`, evento `notification`,
+- **Native links on Android**: `PiBackgroundPlugin.openUrl` opens links
+  (`http`, `https`, `mailto`, `tel`) via `Intent.ACTION_VIEW` in the system
+  browser; Capacitor Browser remains as fallback. Links in markdown, reasoning
+  blocks, tool output and user messages are clickable.
+- **Background sessions**: hub sessions keep running when the app is
+  disconnected/minimized; on reconnect the app re-syncs the transcript.
+- **Finish notifications**: the hub detects `agent_settled` (non-aborted),
+  queues a notification with title and reply/error preview (latest 200) and
+  broadcasts it to connected apps.
+- **Android background notifications**: `BackgroundWatchService`
+  (foreground service `dataSync`) polls `GET /notifications` every 3 s,
+  posts a system notification on the “Pi sessions” channel and shares the
+  cursor with the app; `POST_NOTIFICATIONS` permission requested (Android 13+);
+  service starts when going to background and stops when returning.
+- **HTTP endpoint** `GET /notifications?token=...&after=<seq>&baseline=1`.
+- **WS protocol**: `hello.notificationCursor`, `notification` event,
   `notifications_since` → `notifications`.
-- **PWA**: toasts de conclusão, `Notification` do navegador com aba oculta e
-  recuperação de notificações perdidas ao reconectar.
-- **Links em texto puro**: componente `LinkifiedText` para blocos de raciocínio
-  e saídas de ferramentas.
-- Documentação madura em pt-BR e inglês (`README.md`, `README.en.md`,
-  `web/README.md`), licença MIT, guia de contribuição, changelog e política de
-  segurança; capturas da versão web desktop (`31-web-chat.png`,
+- **PWA**: finish toasts, browser `Notification` with hidden tab and
+  catch-up of missed notifications on reconnect.
+- **Links in plain text**: `LinkifiedText` component for reasoning blocks
+  and tool output.
+- Mature docs (`README.md`, `web/README.md`), MIT license, contributing guide,
+  changelog and security policy; desktop web screenshots (`31-web-chat.png`,
   `32-web-sessions.png`).
 
 ### Changed
-- Testes: `visual` 37 checks, `e2e` 61 checks, `browser` 23 checks, `native`
-  7 checks; e2e cobre sessão rodando sem app conectado, fila HTTP e notificação;
-  testes nativos simulam o plugin `PiBackground`.
-- Versão do app Android atualizada para `versionCode 5` / `versionName 0.5.0`.
+- Tests: `visual` 37 checks, `e2e` 61 checks, `browser` 23 checks, `native`
+  7 checks; e2e covers a session running with no app connected, HTTP queue and
+  notification; native tests simulate the `PiBackground` plugin.
+- Android app version updated to `versionCode 5` / `versionName 0.5.0`.
 
 ## [0.4.0] - 2026-12-17
 
 ### Added
-- **Links externos**: links em markdown abrem no navegador do sistema no APK
-  (Capacitor Browser) ou em nova aba na PWA, sem navegar o WebView.
-- **Imagens como no pi**: renderização inline de anexos do usuário, imagens em
-  resultados de ferramentas (`read`) e mensagens customizadas de extensões, com
-  lightbox em tela cheia; imagens em markdown suportadas.
-- **Anexos nos prompts**: botão de imagem no composer (galeria/câmera), colar,
-  arrastar/soltar; até 4 imagens (PNG/JPEG/WebP/GIF), prévias com remover,
-  redimensionamento até 1600 px e compressão no aparelho; validação e repasse
-  de `images` pelo hub e pela extensão; suporte a *steer* com imagem.
-- Mensagens do usuário renderizam markdown.
-- `MAX_FRAME` do WebSocket do hub aumentado para 32 MB.
+- **External links**: markdown links open in the system browser in the APK
+  (Capacitor Browser) or a new tab in the PWA, without navigating the WebView.
+- **Images like in pi**: inline rendering of user attachments, images in tool
+  results (`read`) and extension custom messages, with full-screen lightbox;
+  images in markdown supported.
+- **Prompt attachments**: image button in the composer (gallery/camera), paste,
+  drag-and-drop; up to 4 images (PNG/JPEG/WebP/GIF), previews with remove,
+  resizing up to 1600 px and compression on the device; validation and forwarding
+  of `images` through the hub and extension; *steer* with images supported.
+- User messages render markdown.
+- Hub WebSocket `MAX_FRAME` increased to 32 MB.
 
 ### Changed
-- Versões 0.4.0 nos pacotes e no hub.
-- Testes: `visual` 34 checks, `e2e` 50 checks, `browser` 22 checks, `native`
+- Version 0.4.0 in packages and hub.
+- Tests: `visual` 34 checks, `e2e` 50 checks, `browser` 22 checks, `native`
   4 checks.
 
 ## [0.3.0] - 2026-12-16
 
 ### Added
-- **Comandos `/`**: paleta com comandos do `pi` (`get_commands`) + atalhos do
-  app (`/new`, `/resume`, `/model`, `/thinking`, `/compact`, `/name`, `/abort`).
-- **`@arquivos`**: autocomplete fuzzy dos arquivos da pasta da sessão (respeita
-  `.gitignore` via `git ls-files` com fallback de varredura), inserindo
-  `@caminho/relativo`.
-- **Sessões salvas**: lista agrupada por pasta, leitura do armazenamento do
-  `pi` (layout por pasta e flat), retomada via `pi --mode rpc --session <arquivo>`.
-- Ações remotas: `list_commands`, `list_models`, `set_model`, `set_name`,
+- **`/` commands**: palette with `pi` commands (`get_commands`) + app shortcuts
+  (`/new`, `/resume`, `/model`, `/thinking`, `/compact`, `/name`, `/abort`).
+- **`@files`**: fuzzy autocomplete for files in the session folder (respects
+  `.gitignore` via `git ls-files` with walk fallback), inserting
+  `@relative/path`.
+- **Saved sessions**: list grouped by folder, reading `pi` storage (grouped
+  folder layout and flat layout), resume via `pi --mode rpc --session <file>`.
+- Remote actions: `list_commands`, `list_models`, `set_model`, `set_name`,
   `set_thinking_level`, `compact`, `list_files`, `list_sessions`, `resume_session`.
-- UI: `ChoiceSheet`, `SavedSessions`, pickers de modelo/thinking na
-  `ChatScreen`, seções de ativas/salvas na `SessionsScreen`.
+- UI: `ChoiceSheet`, `SavedSessions`, model/thinking pickers in `ChatScreen`,
+  active/saved sections in `SessionsScreen`.
 
 ### Changed
-- Testes: `visual` 30 checks, `e2e` 43 checks, `browser` 16 checks.
-- Versão 0.3.0 nos pacotes e no hub.
+- Tests: `visual` 30 checks, `e2e` 43 checks, `browser` 16 checks.
+- Version 0.3.0 in packages and hub.
 
 ## [0.2.0] - 2026-12-16
 
 ### Added
-- **Sessões gerenciadas pelo hub** (`pi --mode rpc` filho do hub; flag
-  `PI_MOBILE_MANAGED=1` evita dupla conexão da extensão).
-- **Diálogos de extensões no celular** (`confirm`, `select`, `input`, `editor`)
-  para sessões do hub; `notify` vira toast.
-- **Nova sessão pelo celular** com projetos recentes extraídos dos transcripts
-  e caminho livre.
-- **Encerrar sessão** do hub pelo menu lateral.
-- **Shell Android** em Capacitor 7 (`native/`) e script `npm run apk`,
-  ícones/splash próprios, APK debug.
-- Correção de CORS no `/health` para o shell nativo (`http://localhost`).
+- **Hub-managed sessions** (`pi --mode rpc` child of the hub;
+  `PI_MOBILE_MANAGED=1` flag avoids duplicate extension connection).
+- **Extension dialogs on the phone** (`confirm`, `select`, `input`, `editor`)
+  for hub sessions; `notify` becomes a toast.
+- **New session from the phone** with recent projects extracted from transcripts
+  and free-form path.
+- **End session** of a hub session from the side drawer.
+- **Android shell** with Capacitor 7 (`native/`) and `npm run apk` script,
+  custom icons/splash, debug APK.
+- CORS fix on `/health` for the native shell (`http://localhost`).
 
 ### Changed
-- Testes: `visual` 21 checks, `e2e` 32 checks, `browser` 9 checks, `native`
+- Tests: `visual` 21 checks, `e2e` 32 checks, `browser` 9 checks, `native`
   3 checks.
-- Versão 0.2.0.
+- Version 0.2.0.
 
 ## [0.1.0] - 2026-12-16
 
 ### Added
-- Extensão do `pi` (`extension/index.ts`) com auto-start do hub, attach de
-  sessões do terminal via WebSocket loopback, streaming de mensagens,
-  raciocínio, ferramentas e status.
-- Hub Node.js sem dependências (`hub/hub.mjs`): HTTP estático + WebSocket
-  RFC 6455, pareamento por token/código de 6 caracteres, relay de eventos,
-  comando `prompt` (com *steer*), `abort`, `compact`, `ping`.
-- PWA mobile em React 19 + Vite (tema escuro, acento violeta) com pareamento,
-  lista de sessões, chat, blocos de raciocínio, cartões de ferramenta,
-  markdown, reconexão automática e service worker.
-- Script `install-extension.mjs` para registrar a extensão em
+- `pi` extension (`extension/index.ts`) with hub auto-start, terminal session
+  attach over loopback WebSocket, streaming of messages, thinking, tools and
+  status.
+- Zero-dependency Node.js hub (`hub/hub.mjs`): static HTTP + RFC 6455 WebSocket,
+  token/6-character code pairing, event relay, `prompt` command (with *steer*),
+  `abort`, `compact`, `ping`.
+- Mobile PWA in React 19 + Vite (dark theme, violet accent) with pairing,
+  session list, chat, reasoning blocks, tool cards, markdown, auto-reconnect
+  and service worker.
+- `install-extension.mjs` script to register the extension in
   `~/.pi/agent/settings.json`.
-- Comando `/mobile` no `pi` mostrando URLs da LAN e código de pareamento.
-- Testes `visual-check` (21 checks com screenshots em `docs/screens/`).
+- `/mobile` command in `pi` showing LAN URLs and pairing code.
+- `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.2.0...v0.3.0
