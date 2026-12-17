@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-17
+
+### Added
+- **Android browser install popup**: opening the PWA on Android offers
+  **Download APK from GitHub** (direct GitHub Releases asset) or **Continue in
+  browser**; shown once per 30 days.
+- `/mobile` prints the optional Android app GitHub Releases URL alongside the
+  PWA URL and pairing code.
+- Screenshot `docs/screens/34-android-install-prompt.png`; visual suite is now
+  43 checks (includes GitHub APK redirect and Android popup checks).
+
+### Changed
+- The Pi package and hub no longer bundle or serve the APK binary.
+  `GET /pi-mobile.apk` (and `/download/pi-mobile.apk`) now 302-redirects to the
+  latest GitHub Release asset `Pi-Mobile-debug.apk`; pairing and session
+  download links open GitHub Releases (`RELEASES_URL`).
+- `files` no longer includes the APK and `dist/` is untracked again; tracked
+  `web/dist/` keeps `pi install git:...` self-contained.
+- Android app version bumped to `versionCode 9` / `versionName 0.5.4`;
+  GitHub Release `v0.5.4` carries `Pi-Mobile-debug.apk`.
+
 ## [0.5.3] - 2026-12-17
 
 ### Added
@@ -156,7 +177,8 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.3...HEAD
+[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.4...HEAD
+[0.5.4]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.0...v0.5.1

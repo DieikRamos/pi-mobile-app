@@ -76,7 +76,7 @@ pi    # inside pi: /mobile
 
 | Script | Coverage | Requirements |
 | --- | --- | --- |
-| `npm run test:visual` | Deterministic UI + screenshots in `docs/screens/` (39 checks) | Chrome/Chromium |
+| `npm run test:visual` | Deterministic UI + screenshots in `docs/screens/` (43 checks) | Chrome/Chromium |
 | `npm run test:e2e` | Real `pi` + real model over RPC (61 checks) | authenticated `pi` |
 | `npm run test:browser` | Real mobile Chrome + hub + real `pi` (23 checks) | Chrome + authenticated `pi` |
 | `npm run test:native` | Simulated Capacitor origin + native plugin (7 checks) | Chrome/Chromium |
@@ -85,14 +85,16 @@ pi    # inside pi: /mobile
   in `docs/screens/` if needed (they are versioned and used in the README).
 - Run `npm run apk` when changing Android native code (`native/android/app/src/main/java`,
   manifest, plugins or Capacitor dependencies) or before any release, since the
-  APK and `web/dist` are part of the Pi package.
+  prebuilt `web/dist` is part of the Pi package and the APK is attached to the release.
 - The root `package.json` is the Pi package manifest (`pi.extensions` +
   `pi-package` keyword). Test a release install without touching your main
   settings by using a temporary `PI_CODING_AGENT_DIR` and
   `pi install git:github.com/DieikRamos/pi-mobile-app@vX.Y.Z`.
-- `web/dist/` and `dist/pi-mobile-debug.apk` are tracked intentionally as
-  prebuilt runtime assets so `pi install git:github.com/DieikRamos/pi-mobile-app`
-  is self-contained. Refresh them with `npm run apk` before a release.
+- `web/dist/` is tracked intentionally as a prebuilt runtime asset so
+  `pi install git:github.com/DieikRamos/pi-mobile-app` is self-contained.
+  Refresh it with `npm run build` / `npm run apk` before a release.
+- `dist/` (the Android APK) is **not** tracked or served by the hub. Build it
+  with `npm run apk` and attach `Pi-Mobile-debug.apk` to the GitHub Release.
 - Do not commit other generated files: `.tmp/`, `node_modules/`,
   `native/android/build/`.
 

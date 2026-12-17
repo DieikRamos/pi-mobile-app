@@ -15,6 +15,9 @@ The web version of Pi Mobile is an **installable PWA** built with **React 19 + V
     <td align="center" colspan="2"><img src="../docs/screens/33-web-pairing.png" width="820" alt="Web version pairing screen with Connect pi steps on desktop" /><br/><sub><strong>Connect pi</strong> — run <code>pi</code>, type <code>/mobile</code>, copy the URL and pairing code</sub></td>
   </tr>
   <tr>
+    <td align="center" colspan="2"><img src="../docs/screens/34-android-install-prompt.png" width="260" alt="Android browser install popup with Download APK from GitHub" /><br/><sub><strong>Android browser</strong> — install popup links to the GitHub Releases APK</sub></td>
+  </tr>
+  <tr>
     <td align="center" width="50%"><img src="../docs/screens/16-slash-commands.png" width="200" alt="Slash command palette" /><br/><sub><strong><code>/</code> commands</strong></sub></td>
     <td align="center" width="50%"><img src="../docs/screens/30-real-custom-image-link.png" width="200" alt="Custom message with image and link" /><br/><sub><strong>Images and links</strong></sub></td>
   </tr>
@@ -31,6 +34,7 @@ Screenshots in `../docs/screens/` are generated automatically by `npm run test:v
 - Composer with `/` palettes (pi commands + app shortcuts) and `@` (project files), image attachments (gallery/camera, paste, drag-and-drop), up to 4 images per message.
 - Extension dialogs (`confirm`, `select`, `input`, `editor`) in hub sessions and toasts for `notify` and session completion.
 - Notifications: in-app toast while open; browser `Notification` when the tab is hidden with permission; catch-up of missed notifications on reconnect.
+- **Android browser install popup**: opening the PWA on Android shows a popup offering **Download APK from GitHub** (direct release asset) or **Continue in browser**.
 - **Desktop-first layout on large screens**: persistent sessions sidebar and wide conversation column in chat; host/new-session rail, active sessions and saved sessions side by side on the sessions screen.
 - Installable PWA with a service worker (offline shell) and manifest (`public/manifest.webmanifest`).
 
@@ -111,7 +115,7 @@ npm --prefix web run preview
 ## Tests covering the web version
 
 ```bash
-npm run test:visual    # 39 checks — mobile UI + desktop web layout checks and screenshots (docs/screens/31-web-*.png, 32-web-*.png, 33-web-pairing.png)
+npm run test:visual    # 43 checks — mobile UI, desktop layout, GitHub APK redirect/link and Android install popup (docs/screens/31-web-*.png, 32-web-*.png, 33-web-pairing.png, 34-android-install-prompt.png)
 npm run test:browser   # 23 checks — real mobile Chrome against hub + real pi
 npm run test:native    # 7 checks  — Capacitor native origin + PiBackground plugin
 ```
@@ -120,7 +124,7 @@ See the full test matrix and each test's details in the [main README](../README.
 
 ## Notes
 
-- The PWA talks to the hub over WebSocket (`/ws?token=...`) and HTTP (`/health`, `/notifications`, `/pi-mobile.apk`). `/health` and `/notifications` have CORS enabled for the native shell; WebSocket authenticates by token or pairing code.
+- The PWA talks to the hub over WebSocket (`/ws?token=...`) and HTTP (`/health`, `/notifications`). `/health` and `/notifications` have CORS enabled for the native shell; WebSocket authenticates by token or pairing code. `/pi-mobile.apk` is a 302 redirect to the GitHub Releases APK, not a local download.
 - No built-in HTTPS in the hub; to install the PWA on another device outside `localhost`, use an HTTPS proxy (e.g. Caddy/Nginx) or the local network over `http://`.
 - The web version has no access to the Android background service; notifications with a hidden tab use the browser `Notification` API.
 

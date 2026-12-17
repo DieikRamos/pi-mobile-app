@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/DieikRamos/pi-mobile-app"><img src="https://img.shields.io/badge/repo-DieikRamos%2Fpi--mobile--app-8b7cf6?logo=github" alt="Repository" /></a>
-  <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.5.3-8b7cf6" alt="Version 0.5.3" /></a>
+  <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.5.4-8b7cf6" alt="Version 0.5.4" /></a>
   <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/release-APK%20download-8b7cf6?logo=android&logoColor=white" alt="Download APK" /></a>
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" />
   <img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2022-339933?logo=node.js&logoColor=white" alt="Node.js 22+" />
@@ -28,10 +28,10 @@ Watch replies stream, inspect thinking and tool calls live, answer `pi` dialogs 
 
 ## Quick install with pi (no clone)
 
-Requires Node.js 22+ and [`pi`](https://pi.dev) installed. No repository clone, build or npm install needed — Pi downloads the complete package: extension, hub, prebuilt PWA and Android APK.
+Requires Node.js 22+ and [`pi`](https://pi.dev) installed. No repository clone, build or npm install needed — Pi downloads the complete package: extension, hub and prebuilt PWA.
 
 ```bash
-pi install git:github.com/DieikRamos/pi-mobile-app@v0.5.3
+pi install git:github.com/DieikRamos/pi-mobile-app@v0.5.4
 ```
 
 Start `pi` in any project and run:
@@ -40,12 +40,12 @@ Start `pi` in any project and run:
 /mobile
 ```
 
-The extension starts the hub automatically and prints the phone URL and 6-character pairing code. Open the URL on your phone on the same Wi‑Fi, pair, and use the **Download Android app (APK)** button on the pairing screen (or grab the APK from [GitHub Releases](https://github.com/DieikRamos/pi-mobile-app/releases/latest)).
+The extension starts the hub automatically and prints the phone URL and 6-character pairing code. Open the URL on your phone on the same Wi‑Fi and pair. On Android, the PWA shows an install popup with a **Download APK from GitHub** button (direct asset from [GitHub Releases](https://github.com/DieikRamos/pi-mobile-app/releases/latest)); the APK is not bundled or served by the hub.
 
-- **Update:** re-run `pi install` with a newer release tag, or omit `@v0.5.3` to track `main` and run `pi update --extensions`.
+- **Update:** re-run `pi install` with a newer release tag, or omit `@v0.5.4` to track `main` and run `pi update --extensions`.
 - **Remove:** `pi remove git:github.com/DieikRamos/pi-mobile-app`.
 - **Private repository note:** if the repository is not public, authenticate `git` on the computer first (`gh auth setup-git`) so Pi can clone it.
-- **Pi package gallery ready:** the root package declares `"keywords": ["pi-package"]`, `pi.extensions`, `pi.changelogPath` and ships the prebuilt runtime assets; publish it to npm to make `pi install npm:pi-mobile-app` available in the [Pi package gallery](https://pi.dev/packages).
+- **Pi package gallery ready:** the root package declares `"keywords": ["pi-package"]`, `pi.extensions`, `pi.changelogPath` and ships the prebuilt PWA (`web/dist`); publish it to npm to make `pi install npm:pi-mobile-app` available in the [Pi package gallery](https://pi.dev/packages).
 
 ## Table of contents
 
@@ -128,6 +128,9 @@ The same React application is served by the hub at `http://<computer-ip>:8787` a
   <tr>
     <td align="center" colspan="2"><img src="docs/screens/33-web-pairing.png" width="820" alt="Web version — pairing screen with Connect pi steps on desktop" /><br/><sub><strong>Web/PWA — connect pi</strong> · run <code>pi</code>, type <code>/mobile</code>, copy the URL and pairing code</sub></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/screens/34-android-install-prompt.png" width="260" alt="Android browser install popup with Download APK from GitHub" /><br/><sub><strong>Android browser</strong> — install popup with direct GitHub APK download</sub></td>
+  </tr>
 </table>
 
 ## Highlights
@@ -183,7 +186,8 @@ flowchart LR
   Ext --> Terminal["pi in terminal<br/>(TUI)"]
   Hub <-->|"JSONL RPC<br/>stdio"| RPC["pi --mode rpc<br/>(hub sessions)"]
   Hub -->|"HTTP"| Web["web/dist<br/>PWA"]
-  Hub -->|"GET /pi-mobile.apk"| APK["Android APK"]
+  Phone -->|"Download APK from GitHub"| GH["GitHub Releases<br/>Pi-Mobile-debug.apk"]
+  Hub -->|"GET /pi-mobile.apk → 302"| GH
   Svc["BackgroundWatchService<br/>(APK in background)"] -->|"GET /notifications<br/>every 3 s"| Hub
 ```
 
@@ -247,6 +251,7 @@ The terminal prints the URLs and pair code, for example:
 http://192.168.0.10:8787/#pair=ABC123
 
 Pairing code: ABC123
+Android app (optional): https://github.com/DieikRamos/pi-mobile-app/releases/latest
 ```
 
 The hub starts automatically the first time (and the extension respawns it if it dies). To run the hub manually: `npm run hub`.
@@ -302,9 +307,10 @@ Rebuild requirements:
 - Gradle wrapper included in `native/android/gradlew`.
 
 Install on the phone:
-- Download the latest APK directly from [GitHub Releases](https://github.com/DieikRamos/pi-mobile-app/releases/latest) (`Pi-Mobile-0.5.3-debug.apk`);
-- With the hub running, open `http://<computer-ip>:8787/pi-mobile.apk` in the phone browser (or tap *Download Android app (APK)* on the pairing screen);
-- or install directly: `adb install -r dist/pi-mobile-debug.apk` (allow “install from unknown sources” on the device).
+- Open the PWA URL on Android — the install popup offers **Download APK from GitHub**, which downloads `Pi-Mobile-debug.apk` directly from [GitHub Releases](https://github.com/DieikRamos/pi-mobile-app/releases/latest);
+- or download the latest APK directly: [GitHub Releases](https://github.com/DieikRamos/pi-mobile-app/releases/latest/download/Pi-Mobile-debug.apk);
+- the old hub URL `http://<computer-ip>:8787/pi-mobile.apk` redirects (302) to the same GitHub release asset; the hub no longer serves the binary itself;
+- for local builds: `adb install -r dist/pi-mobile-debug.apk` (allow “install from unknown sources” on the device).
 
 In the native app, the pairing screen asks for the computer address (`http://<lan-ip>:8787`) and the code shown by `/mobile` in `pi`. The APK is a **debug** build signed with the debug key, meant for sideloading; a store release would need a release keystore and an `assembleRelease`/AAB build.
 
@@ -367,7 +373,7 @@ In the native app, the pairing screen asks for the computer address (`http://<la
 - Hub → app: `hello` (with `notificationCursor`), `sessions`, `session` (snapshot), `session_state`, `event`, `notification`, `notifications`, `session_removed`, `cmd_result`, `create_result`, `projects`, `dialog_result`.
 - App → hub: `subscribe`, `cmd` (`prompt {text, images?}`, `abort`, `compact`, ...), `create_session {cwd, name?}`, `close_session`, `list_projects`, `list_files`, `list_sessions`, `resume_session`, `dialog_response`, `notifications_since`, `ping`.
 - Protocol images use `{type:"image", data: base64, mimeType}` (PNG/JPEG/WebP/GIF), with a hub limit of 8 images per command (the app sends up to 4) and WebSocket frames up to 32 MB.
-- HTTP: `GET /health`, `GET /pi-mobile.apk`, `GET /notifications?token=...&after=<seq>&baseline=1`.
+- HTTP: `GET /health`, `GET /pi-mobile.apk` (302 redirect to GitHub Releases), `GET /notifications?token=...&after=<seq>&baseline=1`.
 
 ## Development and tests
 
@@ -384,7 +390,7 @@ npm run icons:android  # generate Android icons from the SVG
 
 | Script | Checks | Coverage |
 | --- | --- | --- |
-| `npm run test:visual` | **39** | Isolated hub + deterministic simulated extension: pairing, active and saved sessions, chat, streaming, abort, dialogs, new session, `/` commands, `@` files, `/resume`, `/model`, images, links, lightbox, notification toast and desktop web layout checks (persistent sidebar, wide chat, multi-column sessions, connect-pi guide). Generates `docs/screens/`. |
+| `npm run test:visual` | **43** | Isolated hub + deterministic simulated extension: pairing, active and saved sessions, chat, streaming, abort, dialogs, new session, `/` commands, `@` files, `/resume`, `/model`, images, links, lightbox, notification toast, desktop web layout checks (persistent sidebar, wide chat, multi-column sessions, connect-pi guide), GitHub APK redirect and Android install popup checks. Generates `docs/screens/`. |
 | `npm run test:e2e` | **61** | Real `pi` in RPC mode + real model: hub auto-start, attach, prompt, images through the extension and managed RPC, recovery after killing the hub, managed sessions, real dialogs, commands/models/thinking/files, saved sessions, `/notifications` endpoint, a session continuing with no app connected and finish notification. |
 | `npm run test:browser` | **23** | Real mobile Chrome against hub + real `pi`: creates a session, `@`, `/name`, `/model`, attaches a real image via the composer, sends a prompt to the real model and gets a reply, checks `/resume`, `/imgtest` with image + link, finish toast, real dialogs, closes the session. Generates extra screenshots. |
 | `npm run test:native` | **7** | Simulated Capacitor native origin (`http://localhost`) against a cross-origin hub: CORS, pairing, `PiBackground` plugin (configure, permission, `openUrl`, `notify` while hidden, shared cursor). |
@@ -415,7 +421,7 @@ pi-mobile-app/
 │       ├── res/             # icons, splash, notification drawable
 │       └── AndroidManifest.xml
 ├── scripts/                 # tests, APK build, icons, extension installer
-├── dist/pi-mobile-debug.apk # prebuilt Android APK served by the hub/release (tracked for pi installs)
+├── dist/                 # local APK build output (attached to GitHub Releases, not tracked)
 ├── docs/screens/            # screenshots generated by the tests (used in this README)
 ├── README.md                # this file
 ├── CHANGELOG.md             # version history
@@ -473,7 +479,7 @@ Contributions are very welcome! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
 ## Changelog
 
-Full version history is in [`CHANGELOG.md`](CHANGELOG.md). Latest version: **0.5.3** (one-command `pi install` package with bundled web/APK assets; full desktop web layout and connect-pi guide, English UI and docs, native links, background sessions, finish notifications, images and attachments, `/` commands, `@files`, saved sessions).
+Full version history is in [`CHANGELOG.md`](CHANGELOG.md). Latest version: **0.5.4** (one-command `pi install` package with prebuilt PWA; Android browser install popup and GitHub Releases APK download; desktop web layout and connect-pi guide; English UI and docs; native links, background sessions, finish notifications, images and attachments, `/` commands, `@files`, saved sessions).
 
 ## License
 
