@@ -41,9 +41,30 @@ try {
   /* none */
 }
 
+const SESSIONS_DIR = path.join(ROOT, ".tmp", "e2e-sessions");
 fs.rmSync(STATE_DIR, { recursive: true, force: true });
+fs.rmSync(SESSIONS_DIR, { recursive: true, force: true });
 fs.rmSync(WORKSPACE, { recursive: true, force: true });
 fs.mkdirSync(WORKSPACE, { recursive: true });
+fs.mkdirSync(SESSIONS_DIR, { recursive: true });
+fs.mkdirSync(path.join(WORKSPACE, "src"), { recursive: true });
+fs.writeFileSync(path.join(WORKSPACE, "hello.txt"), "olá mundo\n");
+fs.writeFileSync(path.join(WORKSPACE, "src", "app.ts"), "export const app = true;\n");
+
+// A saved (not live) session for this folder, so list_sessions + resume_session are exercised.
+const encodedWorkspace = "--" + WORKSPACE.replace(/^[\\/]/, "").replace(/[\\/:]/g, "-") + "--";
+const savedDir = path.join(SESSIONS_DIR, encodedWorkspace);
+fs.mkdirSync(savedDir, { recursive: true });
+const savedSessionPath = path.join(savedDir, "2026-12-17T01-00-00-000Z_saved-old-1.jsonl");
+fs.writeFileSync(
+  savedSessionPath,
+  [
+    JSON.stringify({ type: "session", version: 3, id: "saved-old-1", timestamp: "2026-12-17T01:00:00.000Z", cwd: WORKSPACE }),
+    JSON.stringify({ type: "message", id: "old1", parentId: null, timestamp: "2026-12-17T01:00:02.000Z", message: { role: "user", content: "Pergunta antiga sobre deploy", timestamp: Date.now() - 900000 } }),
+    JSON.stringify({ type: "message", id: "old2", parentId: "old1", timestamp: "2026-12-17T01:00:05.000Z", message: { role: "assistant", content: [{ type: "text", text: "Resposta antiga do agente" }], api: "anthropic-messages", provider: "anthropic", model: "claude-sonnet-4-5", usage: { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 15, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, stopReason: "stop", timestamp: Date.now() - 800000 } }),
+    JSON.stringify({ type: "session_info", id: "old3", parentId: "old2", timestamp: "2026-12-17T01:00:06.000Z", name: "sessão antiga" }),
+  ].join("\n") + "\n",
+);
 
 // ---------------------------------------------------------------------------
 // Start the real pi with the extension in RPC mode
@@ -75,6 +96,7 @@ const pi = spawn("pi", ["--mode", "rpc", "--no-session", "-e", extensionPath], {
     PI_MOBILE_STATE_DIR: STATE_DIR,
     PI_MOBILE_PORT: String(PORT),
     PI_MOBILE_EXTRA_EXTENSION: askExtensionPath,
+    PI_CODING_AGENT_SESSION_DIR: SESSIONS_DIR,
   },
   stdio: ["pipe", "pipe", "pipe"],
 });
@@ -287,15 +309,23 @@ try {
     toasts: [],
     results: new Map(),
     detail: null,
+    lastSession: null,
     state: null,
     removed: false,
+    filesById: new Map(),
+    sessionsListById: new Map(),
   };
   ws3.onmessage = (ev) => {
     if (typeof ev.data !== "string") return;
     const msg = JSON.parse(ev.data);
     if (msg.type === "hello" || msg.type === "sessions") managed.sessions = msg.sessions || [];
     if (["create_result", "cmd_result", "dialog_result"].includes(msg.type)) managed.results.set(msg.id, msg);
-    if (msg.type === "session" && msg.session.id === managed.sessionId) managed.detail = msg.session;
+    if (msg.type === "session") {
+      managed.lastSession = msg.session;
+      if (msg.session.id === managed.sessionId) managed.detail = msg.session;
+    }
+    if (msg.type === "files") managed.filesById.set(msg.id, msg.files || []);
+    if (msg.type === "sessions_list") managed.sessionsListById.set(msg.id, msg.sessions || []);
     if (msg.type === "session_state" && msg.sessionId === managed.sessionId) managed.state = msg.state;
     if (msg.type === "session_removed" && msg.sessionId === managed.sessionId) managed.removed = true;
     if (msg.type === "event" && msg.sessionId === managed.sessionId) {
@@ -375,7 +405,65 @@ try {
   await waitFor(() => managed.state && managed.state.uiPrompt == null, 5000, "dialog cleared");
   check("dialog clears from session state after answering", true);
 
-  // 12. Close the managed session from the phone.
+  // 12. Slash-command support: catalog, model list, rename, thinking level.
+  const cmd = async (id, name, extra = {}) => {
+    sendApp({ type: "cmd", id, sessionId: managed.sessionId, command: { name, ...extra } });
+    await waitFor(() => managed.results.has(id), 30000, `cmd ${name}`);
+    return managed.results.get(id);
+  };
+  const commandsResult = await cmd("mg-cmd-1", "list_commands");
+  const commandNames = (commandsResult.data?.commands || []).map((c) => c.name);
+  check("list_commands returns pi commands + app built-ins", commandsResult.ok === true && commandNames.includes("asktest") && commandNames.includes("model") && commandNames.includes("resume"), JSON.stringify(commandNames));
+
+  const modelsResult = await cmd("mg-cmd-2", "list_models");
+  check("list_models returns configured models", modelsResult.ok === true && Array.isArray(modelsResult.data?.models) && modelsResult.data.models.length >= 1 && Boolean(modelsResult.data.models[0].provider), JSON.stringify(modelsResult.data).slice(0, 300));
+
+  const nameResult = await cmd("mg-cmd-3", "set_name", { sessionName: "renamed-by-phone" });
+  await waitFor(() => managed.sessions.some((s) => s.id === managed.sessionId && s.name === "renamed-by-phone"), 5000, "renamed session in list");
+  check("set_name renames the managed session", nameResult.ok === true);
+
+  const thinkingResult = await cmd("mg-cmd-4", "set_thinking_level", { level: "high" });
+  const appliedLevel = thinkingResult.data?.level;
+  await waitFor(() => appliedLevel && managed.state?.thinkingLevel === appliedLevel, 5000, "thinking level state");
+  check("set_thinking_level updates the managed session", thinkingResult.ok === true && typeof appliedLevel === "string" && managed.state?.thinkingLevel === appliedLevel, JSON.stringify({ thinkingResult, stateLevel: managed.state?.thinkingLevel }));
+
+  // 13. @ file search runs against the session working directory.
+  sendApp({ type: "list_files", id: "files-1", sessionId: managed.sessionId, query: "app" });
+  await waitFor(() => managed.filesById.has("files-1"), 8000, "files result");
+  const foundFiles = managed.filesById.get("files-1");
+  check("@ file search finds project files", foundFiles.some((f) => f.path === "src/app.ts"), JSON.stringify(foundFiles));
+  sendApp({ type: "list_files", id: "files-2", sessionId: managed.sessionId, query: "" });
+  await waitFor(() => managed.filesById.has("files-2"), 8000, "files result empty query");
+  check("empty @ query lists project files", managed.filesById.get("files-2").some((f) => f.path === "hello.txt"), JSON.stringify(managed.filesById.get("files-2")));
+
+  // 14. Saved sessions of the folder + resume.
+  sendApp({ type: "list_sessions", id: "ls-1", cwd: WORKSPACE });
+  await waitFor(() => managed.sessionsListById.has("ls-1"), 8000, "sessions list");
+  const savedList = managed.sessionsListById.get("ls-1");
+  const savedOld = savedList.find((s) => s.id === "saved-old-1");
+  const liveSaved = savedList.find((s) => s.id === managed.sessionId);
+  check("list_sessions returns the folder's full history", Boolean(savedOld) && savedOld.name === "sessão antiga" && savedOld.messageCount === 2 && savedOld.live === false, JSON.stringify(savedList).slice(0, 500));
+  check("live managed session appears as live in the saved list", Boolean(liveSaved && liveSaved.live === true), JSON.stringify(liveSaved));
+
+  sendApp({ type: "resume_session", id: "resume-1", sessionPath: savedSessionPath });
+  await waitFor(() => managed.results.has("resume-1"), 40000, "resume result");
+  const resumeResult = managed.results.get("resume-1");
+  check("resume_session opens a saved session", resumeResult.ok === true && typeof resumeResult.sessionId === "string", JSON.stringify(resumeResult));
+  const resumedId = resumeResult.sessionId;
+  sendApp({ type: "subscribe", sessionId: resumedId });
+  await waitFor(() => managed.lastSession && managed.lastSession.id === resumedId, 10000, "resumed detail");
+  const resumedTexts = managed.lastSession.messages
+    .map((m) => (typeof m.content === "string" ? m.content : (m.content || []).filter((b) => b.type === "text").map((b) => b.text).join(" ")))
+    .join(" | ");
+  check("resumed session loads its transcript and name", resumedTexts.includes("Pergunta antiga sobre deploy") && resumedTexts.includes("Resposta antiga do agente") && managed.lastSession.name === "sessão antiga" && managed.lastSession.cwd === WORKSPACE, JSON.stringify({ name: managed.lastSession.name, cwd: managed.lastSession.cwd, resumedTexts }).slice(0, 400));
+  sendApp({ type: "close_session", id: "resume-close-1", sessionId: resumedId });
+  await waitFor(() => managed.results.has("resume-close-1"), 10000, "resumed close ack");
+  check("resumed session can be closed again", managed.results.get("resume-close-1").ok === true);
+  // Go back to the managed session's subscription so its removal reaches the app.
+  sendApp({ type: "subscribe", sessionId: managed.sessionId });
+  await waitFor(() => managed.lastSession && managed.lastSession.id === managed.sessionId && managed.lastSession.id !== resumedId, 8000, "resubscribed managed session");
+
+  // 15. Close the managed session from the phone.
   sendApp({ type: "close_session", id: "close-1", sessionId: managed.sessionId });
   await waitFor(() => managed.results.has("close-1"), 10000, "close_session ack");
   check("close_session is acknowledged", managed.results.get("close-1").ok === true);
@@ -389,4 +477,5 @@ try {
   await sleep(300);
 }
 
-console.log(`\n${results.filter((r) => r.ok).length}/${results.length} checks passed.`);
+const failed = process.exitCode ? " — COM FALHAS" : "";
+console.log(`\n${results.filter((r) => r.ok).length}/${results.length} checks passed.${failed}`);

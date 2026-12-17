@@ -59,6 +59,7 @@ let hubToken = "";
 let statusSet = false;
 let warnedHub = false;
 let sendUserMessageFn: ((content: any, options?: any) => void) | null = null;
+let piApi: ExtensionAPI | null = null;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -332,8 +333,8 @@ async function connectBridge() {
   }
 }
 
-function cmdResult(id: string, ok: boolean, error?: string) {
-  rawSend({ type: "cmd_result", id, ok, error });
+function cmdResult(id: string, ok: boolean, error?: string, data?: unknown) {
+  rawSend({ type: "cmd_result", id, ok, error, ...(data !== undefined ? { data } : {}) });
 }
 
 function compactToolText(result: any): string {
@@ -395,8 +396,77 @@ async function handleCommand(msg: any) {
         break;
       }
       case "compact": {
-        ctx.compact();
+        const options: any = {};
+        if (typeof command.instructions === "string" && command.instructions.trim()) {
+          options.customInstructions = command.instructions.trim();
+        }
+        ctx.compact(options);
         cmdResult(id, true);
+        break;
+      }
+      case "list_commands": {
+        const commands = (piApi?.getCommands?.() || []).map((c: any) => ({
+          name: c.name,
+          description: c.description,
+          source: c.source,
+        }));
+        cmdResult(id, true, undefined, { commands });
+        break;
+      }
+      case "list_models": {
+        const available = ctx.modelRegistry?.getAvailable?.() || [];
+        const models = available.map((m: any) => ({
+          provider: m.provider,
+          id: m.id,
+          name: m.name || m.id,
+          reasoning: Boolean(m.reasoning),
+        }));
+        cmdResult(id, true, undefined, { models });
+        break;
+      }
+      case "set_model": {
+        const provider = typeof command.provider === "string" ? command.provider : "";
+        const modelId = typeof command.id === "string" ? command.id : "";
+        const available = ctx.modelRegistry?.getAvailable?.() || [];
+        const model = available.find((m: any) => m.provider === provider && m.id === modelId);
+        if (!model) {
+          cmdResult(id, false, "Modelo não disponível nesta sessão");
+          break;
+        }
+        const ok = await piApi?.setModel(model);
+        if (!ok) {
+          cmdResult(id, false, "Sem autenticação para esse modelo");
+          break;
+        }
+        const patch = { model: { provider, id: modelId, name: model.name || modelId } };
+        sendState(patch);
+        sendEvent({ type: "model_select", ...patch });
+        cmdResult(id, true);
+        break;
+      }
+      case "set_name": {
+        const name = typeof command.sessionName === "string" ? command.sessionName.trim() : "";
+        if (!name) {
+          cmdResult(id, false, "Informe um nome para a sessão");
+          break;
+        }
+        piApi?.setSessionName(name);
+        sendState({ name });
+        sendEvent({ type: "session_info_changed", name });
+        cmdResult(id, true);
+        break;
+      }
+      case "set_thinking_level": {
+        const level = typeof command.level === "string" ? command.level.toLowerCase() : "";
+        if (!level) {
+          cmdResult(id, false, "Informe o nível de raciocínio");
+          break;
+        }
+        piApi?.setThinkingLevel(level as any);
+        const current = piApi?.getThinkingLevel?.() || level;
+        sendState({ thinkingLevel: current });
+        sendEvent({ type: "thinking_level_select", level: current });
+        cmdResult(id, true, undefined, { level: current });
         break;
       }
       default:
@@ -413,7 +483,8 @@ export default function (pi: ExtensionAPI) {
   if (process.env.PI_MOBILE_MANAGED === "1") return;
 
   // pi.sendUserMessage is invoked from the WS callback (outside a pi event handler),
-  // so keep a reference to it here.
+  // so keep references to the API here.
+  piApi = pi;
   sendUserMessageFn = (content, options) => pi.sendUserMessage(content, options);
 
   pi.registerCommand("mobile", {

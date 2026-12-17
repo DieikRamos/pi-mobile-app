@@ -30,8 +30,51 @@ fs.mkdirSync(SHOTS, { recursive: true });
 // Hub
 // ---------------------------------------------------------------------------
 
+// Deterministic "saved sessions" store for the hub (project folder fixtures).
+const VISUAL_SESSIONS = path.join(ROOT, ".tmp", "visual-sessions");
+const DEMO_CWD = "/home/demo/code-projects/pi-mobile-app";
+fs.rmSync(VISUAL_SESSIONS, { recursive: true, force: true });
+const savedDir = path.join(VISUAL_SESSIONS, "--home-demo-code-projects-pi-mobile-app--");
+fs.mkdirSync(savedDir, { recursive: true });
+const savedFile = path.join(savedDir, "2026-12-17T01-00-00-000Z_saved-demo-1.jsonl");
+fs.writeFileSync(
+  savedFile,
+  [
+    JSON.stringify({ type: "session", version: 3, id: "saved-demo-1", timestamp: "2026-12-17T01:00:00.000Z", cwd: DEMO_CWD }),
+    JSON.stringify({
+      type: "message",
+      id: "saved_m1",
+      parentId: null,
+      timestamp: "2026-12-17T01:00:02.000Z",
+      message: { role: "user", content: "Adiciona um botão de exportar JSON na tela de sessões.", timestamp: Date.now() - 7200000 },
+    }),
+    JSON.stringify({
+      type: "message",
+      id: "saved_m2",
+      parentId: "saved_m1",
+      timestamp: "2026-12-17T01:00:05.000Z",
+      message: {
+        role: "assistant",
+        content: [{ type: "text", text: "Vou criar o botão e conectar ao endpoint `/api/export`." }],
+        api: "anthropic-messages",
+        provider: "anthropic",
+        model: "claude-sonnet-4-5",
+        usage: { input: 900, output: 40, cacheRead: 0, cacheWrite: 0, totalTokens: 940, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+        stopReason: "stop",
+        timestamp: Date.now() - 7000000,
+      },
+    }),
+    JSON.stringify({ type: "session_info", id: "saved_m3", parentId: "saved_m2", timestamp: "2026-12-17T01:00:06.000Z", name: "exportar json" }),
+  ].join("\n") + "\n",
+);
+
 const hub = spawn(process.execPath, [path.join(ROOT, "hub", "hub.mjs")], {
-  env: { ...process.env, PI_MOBILE_PORT: String(PORT), PI_MOBILE_STATE_DIR: STATE_DIR },
+  env: {
+    ...process.env,
+    PI_MOBILE_PORT: String(PORT),
+    PI_MOBILE_STATE_DIR: STATE_DIR,
+    PI_CODING_AGENT_SESSION_DIR: VISUAL_SESSIONS,
+  },
   stdio: ["ignore", "pipe", "pipe"],
 });
 hub.stderr.on("data", (d) => process.stderr.write(`[hub] ${d}`));
@@ -126,7 +169,7 @@ const baseMessages = [
 const demoSummary = {
   id: "sess-demo-1",
   name: "refactor auth",
-  cwd: "/home/demo/code-projects/my-app",
+  cwd: DEMO_CWD,
   model: { provider: "anthropic", id: "claude-sonnet-4-5", name: "Claude Sonnet 4.5" },
   thinkingLevel: "high",
   busy: false,
@@ -173,6 +216,10 @@ let receivedPrompt = null;
 let abortReceived = false;
 let activeAbortable = null;
 let dialogResponse = null;
+let nameSetTo = null;
+let modelSetTo = null;
+let compactReceived = false;
+const receivedCmds = [];
 
 const dialogSummary = {
   id: "sess-demo-3",
@@ -232,6 +279,7 @@ extMain.onmessage = async (event) => {
   }
   if (msg.type !== "cmd") return;
   const cmd = msg.command || {};
+  receivedCmds.push(cmd.name);
   if (cmd.name === "prompt") {
     receivedPrompt = cmd.text;
     sent(extMain, { type: "cmd_result", id: msg.id, ok: true });
@@ -241,6 +289,48 @@ extMain.onmessage = async (event) => {
     abortReceived = true;
     sent(extMain, { type: "cmd_result", id: msg.id, ok: true });
     if (activeAbortable) activeAbortable.aborted = true;
+  } else if (cmd.name === "list_commands") {
+    sent(extMain, {
+      type: "cmd_result",
+      id: msg.id,
+      ok: true,
+      data: {
+        commands: [
+          { name: "review", description: "Revisar as mudanças", source: "extension" },
+          { name: "handoff", description: "Passar o contexto para outra sessão", source: "extension" },
+        ],
+      },
+    });
+  } else if (cmd.name === "list_models") {
+    sent(extMain, {
+      type: "cmd_result",
+      id: msg.id,
+      ok: true,
+      data: {
+        models: [
+          { provider: "anthropic", id: "claude-sonnet-4-5", name: "Claude Sonnet 4.5", reasoning: true },
+          { provider: "opencode-go", id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", reasoning: false },
+        ],
+      },
+    });
+  } else if (cmd.name === "set_model") {
+    modelSetTo = `${cmd.provider}/${cmd.id}`;
+    const patch = { model: { provider: cmd.provider, id: cmd.id, name: cmd.modelName || cmd.id } };
+    sent(extMain, { type: "state", state: patch });
+    sent(extMain, { type: "event", event: { type: "model_select", ...patch } });
+    sent(extMain, { type: "cmd_result", id: msg.id, ok: true });
+  } else if (cmd.name === "set_name") {
+    nameSetTo = cmd.sessionName;
+    sent(extMain, { type: "state", state: { name: cmd.sessionName } });
+    sent(extMain, { type: "event", event: { type: "session_info_changed", name: cmd.sessionName } });
+    sent(extMain, { type: "cmd_result", id: msg.id, ok: true });
+  } else if (cmd.name === "set_thinking_level") {
+    sent(extMain, { type: "state", state: { thinkingLevel: cmd.level } });
+    sent(extMain, { type: "event", event: { type: "thinking_level_select", level: cmd.level } });
+    sent(extMain, { type: "cmd_result", id: msg.id, ok: true });
+  } else if (cmd.name === "compact") {
+    compactReceived = true;
+    sent(extMain, { type: "cmd_result", id: msg.id, ok: true });
   }
 };
 
@@ -406,10 +496,17 @@ check("pairing screen shown without credentials", await page.locator(".pairing-t
 await page.goto(`${BASE}/#pair=${PAIR}`, { waitUntil: "networkidle" });
 await page.reload({ waitUntil: "networkidle" });
 await page.waitForSelector(".sessions-page");
-await page.waitForSelector(".session-card");
+await page.waitForSelector(".sessions-section:not(.saved-section) .session-card");
+await page.waitForSelector(".saved-card", { timeout: 5000 });
 await sleep(350);
 await shot("02-sessions.png");
-check("pair link connects and lists 3 sessions", (await page.locator(".session-card").count()) === 3);
+check("pair link connects and lists 3 sessions", (await page.locator(".sessions-section:not(.saved-section) .session-card").count()) === 3);
+check("saved sessions list shows the folder history", (await page.locator(".saved-card", { hasText: "exportar json" }).count()) === 1 && (await page.locator(".folder-head", { hasText: "pi-mobile-app" }).count()) === 1);
+check("saved sessions list loads without errors", (await page.locator(".saved-section .pairing-error").count()) === 0);
+await page.locator(".saved-section").scrollIntoViewIfNeeded();
+await sleep(250);
+await shot("20-saved-sessions.png");
+await page.evaluate(() => window.scrollTo(0, 0));
 check("waiting badge visible for dialog session", (await page.locator(".meta-badge.waiting").count()) >= 1);
 check("running badge visible in session list", (await page.locator(".meta-badge.running").count()) >= 1);
 
@@ -499,6 +596,61 @@ const cwdValue = await page.locator(".sheet input.mono").inputValue();
 check("selecting a project fills the folder field", cwdValue.length > 0);
 await page.locator('.sheet button[aria-label="Fechar"]').click();
 await page.waitForSelector(".sheet", { state: "detached" });
+
+// 12. Slash commands, @ files, /resume sheet and model picker
+await page.locator('button[aria-label="Abrir sessões"]').click();
+await page.waitForSelector(".drawer");
+await page.locator(".drawer .session-card", { hasText: "refactor auth" }).click();
+await page.waitForSelector(".chat-shell");
+await page.waitForFunction(() => document.querySelector(".topbar-name")?.textContent === "refactor auth", null, { timeout: 8000 });
+await sleep(350);
+
+await page.locator(".composer-input").fill("/");
+await page.waitForSelector(".cmd-palette .palette-item", { timeout: 5000 });
+await sleep(250);
+await shot("16-slash-commands.png");
+const paletteTexts = await page.locator(".cmd-palette .palette-item").allInnerTexts();
+check("slash palette lists pi commands and built-ins", paletteTexts.some((t) => t.includes("/review")) && paletteTexts.some((t) => t.includes("/model")), paletteTexts.join(" | "));
+
+await page.locator(".composer-input").fill("/name refactor auth v2");
+await page.locator(".send-btn.ready").click();
+for (let i = 0; i < 40 && nameSetTo !== "refactor auth v2"; i++) await sleep(100);
+await page.waitForFunction(() => document.querySelector(".topbar-name")?.textContent === "refactor auth v2", null, { timeout: 5000 });
+check("/name command renames the session from the app", nameSetTo === "refactor auth v2");
+
+await page.locator(".composer-input").fill("olha @");
+await page.waitForSelector(".file-palette .palette-item", { timeout: 5000 });
+await sleep(250);
+await shot("17-at-files.png");
+check("@ palette lists project files", (await page.locator(".file-palette .palette-item").count()) >= 1);
+await page.locator(".file-palette .palette-item").first().click();
+await sleep(180);
+const afterAt = await page.locator(".composer-input").inputValue();
+check("picking a file inserts @path", /^olha @\S+/.test(afterAt), afterAt);
+await page.locator(".composer-input").fill("");
+
+await page.locator(".composer-input").fill("/resume");
+await page.locator(".send-btn.ready").click();
+await page.waitForSelector(".saved-sheet", { timeout: 5000 });
+await page.waitForSelector(".saved-sheet .saved-card", { timeout: 5000 });
+await sleep(300);
+await shot("18-resume-sheet.png");
+const savedTexts = await page.locator(".saved-sheet .saved-card").allInnerTexts();
+check("/resume sheet lists saved sessions of this folder", savedTexts.some((t) => t.includes("exportar json")), savedTexts.join(" | "));
+await page.locator('.saved-sheet button[aria-label="Fechar"]').click();
+await page.waitForSelector(".saved-sheet", { state: "detached" });
+
+await page.locator(".composer-input").fill("/model");
+await page.locator(".send-btn.ready").click();
+await page.waitForSelector(".picker-sheet .picker-item", { timeout: 5000 });
+await sleep(300);
+await shot("19-model-picker.png");
+const modelTexts = await page.locator(".picker-sheet .picker-item").allInnerTexts();
+check("/model opens the model picker", modelTexts.some((t) => t.includes("Claude Sonnet 4.5")) && modelTexts.some((t) => t.includes("DeepSeek V4.1 Flash")));
+await page.locator(".picker-sheet .picker-item", { hasText: "DeepSeek V4.1 Flash" }).click();
+for (let i = 0; i < 40 && !modelSetTo; i++) await sleep(100);
+await page.waitForSelector(".picker-sheet", { state: "detached", timeout: 5000 });
+check("picking a model applies it", modelSetTo === "opencode-go/deepseek-v4.1-flash");
 
 check("no browser console errors", consoleErrors.length === 0);
 if (consoleErrors.length) console.log("console errors:", consoleErrors);

@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
-import type { Connection, DialogResponse, ProjectSuggestion, SessionDetail, SessionSummary, ToastItem } from "../types";
+import type {
+  CommandInfo,
+  Connection,
+  DialogResponse,
+  FileSuggestion,
+  ProjectSuggestion,
+  SavedSession,
+  SessionDetail,
+  SessionSummary,
+  ToastItem,
+} from "../types";
 import { applyEvent } from "./events";
 
 export type Phase = "connecting" | "online" | "offline";
@@ -293,7 +303,9 @@ export function useBridge(conn: Connection) {
           case "cmd_result":
           case "create_result":
           case "dialog_result":
-          case "projects": {
+          case "projects":
+          case "sessions_list":
+          case "files": {
             const key = msg.id ?? msg.requestId;
             const pending = key ? pendingRef.current.get(key) : undefined;
             if (pending) {
@@ -392,7 +404,7 @@ export function useBridge(conn: Connection) {
         }),
         timeout,
       );
-      return { ok: Boolean(msg.ok), error: msg.error as string | undefined };
+      return { ok: Boolean(msg.ok), error: msg.error as string | undefined, data: msg.data };
     },
     [request],
   );
@@ -470,6 +482,75 @@ export function useBridge(conn: Connection) {
     [request],
   );
 
+  const listCommands = useCallback(async (): Promise<{ ok: boolean; commands: CommandInfo[]; error?: string }> => {
+    const msg = await command("list_commands");
+    const commands = Array.isArray(msg.data?.commands) ? (msg.data.commands as CommandInfo[]) : [];
+    return { ok: Boolean(msg.ok), commands, error: msg.error };
+  }, [command]);
+
+  const listModels = useCallback(
+    async (): Promise<{
+      ok: boolean;
+      models: Array<{ provider: string; id: string; name: string; reasoning?: boolean }>;
+      error?: string;
+    }> => {
+      const msg = await command("list_models");
+      const models = Array.isArray(msg.data?.models) ? msg.data.models : [];
+      return { ok: Boolean(msg.ok), models, error: msg.error };
+    },
+    [command],
+  );
+
+  const setModel = useCallback(
+    async (model: { provider: string; id: string; name?: string }): Promise<{ ok: boolean; error?: string }> =>
+      command("set_model", { provider: model.provider, id: model.id, modelName: model.name }),
+    [command],
+  );
+
+  const setThinkingLevel = useCallback(
+    async (level: string): Promise<{ ok: boolean; error?: string }> => command("set_thinking_level", { level }),
+    [command],
+  );
+
+  const setSessionName = useCallback(
+    async (name: string): Promise<{ ok: boolean; error?: string }> => command("set_name", { sessionName: name }),
+    [command],
+  );
+
+  const compact = useCallback(
+    async (instructions?: string): Promise<{ ok: boolean; error?: string }> =>
+      command("compact", instructions ? { instructions } : {}),
+    [command],
+  );
+
+  const listFiles = useCallback(
+    async (query: string): Promise<FileSuggestion[]> => {
+      const msg = await request(
+        (id) => ({ type: "list_files", id, sessionId: activeIdRef.current, query }),
+        5000,
+      );
+      return Array.isArray(msg.files) ? (msg.files as FileSuggestion[]) : [];
+    },
+    [request],
+  );
+
+  const listSavedSessions = useCallback(
+    async (cwd?: string): Promise<{ ok: boolean; sessions: SavedSession[]; error?: string }> => {
+      const msg = await request((id) => ({ type: "list_sessions", id, cwd: cwd || undefined }), 10000);
+      if (Array.isArray(msg.sessions)) return { ok: true, sessions: msg.sessions as SavedSession[] };
+      return { ok: false, sessions: [], error: msg.error };
+    },
+    [request],
+  );
+
+  const resumeSession = useCallback(
+    async (sessionPath: string): Promise<{ ok: boolean; sessionId?: string; error?: string }> => {
+      const msg = await request((id) => ({ type: "resume_session", id, sessionPath }), 45000);
+      return { ok: Boolean(msg.ok), sessionId: msg.sessionId, error: msg.error };
+    },
+    [request],
+  );
+
   const dismissNotice = useCallback(() => dispatch({ type: "dismiss_notice" }), []);
 
   return useMemo(
@@ -486,6 +567,15 @@ export function useBridge(conn: Connection) {
       listProjects,
       respondDialog,
       endSession,
+      listCommands,
+      listModels,
+      setModel,
+      setThinkingLevel,
+      setSessionName,
+      compact,
+      listFiles,
+      listSavedSessions,
+      resumeSession,
     }),
     [
       state,
@@ -498,6 +588,15 @@ export function useBridge(conn: Connection) {
       listProjects,
       respondDialog,
       endSession,
+      listCommands,
+      listModels,
+      setModel,
+      setThinkingLevel,
+      setSessionName,
+      compact,
+      listFiles,
+      listSavedSessions,
+      resumeSession,
     ],
   );
 }

@@ -31,10 +31,14 @@ try {
 } catch {
   /* none */
 }
+const SESSIONS_DIR = path.join(ROOT, ".tmp", "browser-e2e-sessions");
 fs.rmSync(STATE_DIR, { recursive: true, force: true });
+fs.rmSync(SESSIONS_DIR, { recursive: true, force: true });
 fs.rmSync(WORKSPACE, { recursive: true, force: true });
 fs.mkdirSync(WORKSPACE, { recursive: true });
+fs.mkdirSync(SESSIONS_DIR, { recursive: true });
 fs.mkdirSync(SHOTS, { recursive: true });
+fs.writeFileSync(path.join(WORKSPACE, "notes.txt"), "lembretes do projeto\n");
 
 const askExtensionPath = path.join(ROOT, ".tmp", "browser-e2e-ask-extension.ts");
 fs.writeFileSync(
@@ -62,6 +66,7 @@ const pi = spawn("pi", ["--mode", "rpc", "--no-session", "-e", path.join(ROOT, "
     PI_MOBILE_STATE_DIR: STATE_DIR,
     PI_MOBILE_PORT: String(PORT),
     PI_MOBILE_EXTRA_EXTENSION: askExtensionPath,
+    PI_CODING_AGENT_SESSION_DIR: SESSIONS_DIR,
   },
   stdio: ["pipe", "pipe", "pipe"],
 });
@@ -155,6 +160,44 @@ try {
   await shot("12-managed-session.png");
   check("new session starts from the phone and opens", (await page.locator(".topbar-name").innerText()) === "browser-e2e");
 
+  // 2b. @ file autocomplete from the project folder.
+  await page.locator(".composer-input").fill("leia @not");
+  await page.waitForSelector(".file-palette .palette-item", { timeout: 8000 });
+  await page.waitForFunction(() => document.querySelector(".file-palette")?.textContent?.includes("notes.txt"), null, { timeout: 8000 });
+  await sleep(250);
+  await shot("21-real-at-files.png");
+  check("@ palette lists real project files", true);
+  await page.locator(".file-palette .palette-item", { hasText: "notes.txt" }).click();
+  await sleep(180);
+  const afterAt = await page.locator(".composer-input").inputValue();
+  check("picking a file inserts @notes.txt", afterAt.includes("@notes.txt"), afterAt);
+  await page.locator(".composer-input").fill("");
+
+  // 2c. / palette + real /name command (RPC set_session_name).
+  await page.locator(".composer-input").fill("/");
+  await page.waitForSelector(".cmd-palette .palette-item", { timeout: 8000 });
+  await sleep(250);
+  await shot("22-real-slash.png");
+  const paletteTexts = await page.locator(".cmd-palette .palette-item").allInnerTexts();
+  check("slash palette shows built-ins and pi commands", paletteTexts.some((t) => t.includes("/model")) && paletteTexts.some((t) => t.includes("/resume")), paletteTexts.join(" | "));
+  await page.locator(".cmd-palette .palette-item", { hasText: "/name" }).click();
+  const inserted = await page.locator(".composer-input").inputValue();
+  check("picking a slash command fills the composer", inserted.startsWith("/name "), inserted);
+  await page.locator(".composer-input").fill("/name pelo-navegador");
+  await page.locator(".send-btn.ready").click();
+  await page.waitForFunction(() => document.querySelector(".topbar-name")?.textContent === "pelo-navegador", null, { timeout: 10000 });
+  check("/name renames the managed session from the app", true);
+
+  // 2d. /model opens the model picker with the real model catalog.
+  await page.locator(".composer-input").fill("/model");
+  await page.locator(".send-btn.ready").click();
+  await page.waitForSelector(".picker-sheet .picker-item", { timeout: 10000 });
+  await sleep(300);
+  await shot("23-real-model-picker.png");
+  check("/model picker lists real models", (await page.locator(".picker-sheet .picker-item").count()) >= 1);
+  await page.locator('.picker-sheet button[aria-label="Fechar"]').click();
+  await page.waitForSelector(".picker-sheet", { state: "detached" });
+
   // 3. Real prompt roundtrip.
   await page.locator(".composer-input").fill("Responda apenas com a palavra: oi");
   await page.locator(".send-btn.ready").click();
@@ -165,6 +208,18 @@ try {
   await shot("13-managed-reply.png");
   const replyText = (await page.locator(".msg-assistant .md").last().innerText()).toLowerCase();
   check("managed session replies with the real model", replyText.includes("oi"), JSON.stringify(replyText));
+
+  // 3b. /resume lists the saved sessions of this folder (the live one included).
+  await page.locator(".composer-input").fill("/resume");
+  await page.locator(".send-btn.ready").click();
+  await page.waitForSelector(".saved-sheet", { timeout: 8000 });
+  await page.waitForSelector(".saved-sheet .saved-card", { timeout: 8000 });
+  await sleep(300);
+  await shot("24-real-resume-sheet.png");
+  const savedTexts = await page.locator(".saved-sheet .saved-card").allInnerTexts();
+  check("/resume sheet lists saved sessions of the folder", savedTexts.length >= 1 && savedTexts.some((t) => t.toLowerCase().includes("ao vivo")), savedTexts.join(" | "));
+  await page.locator('.saved-sheet button[aria-label="Fechar"]').click();
+  await page.waitForSelector(".saved-sheet", { state: "detached" });
 
   // 4. Real extension dialogs answered from the phone UI.
   await page.locator(".composer-input").fill("/asktest");

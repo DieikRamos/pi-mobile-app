@@ -17,13 +17,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const WEB_DIST = path.join(ROOT, "web", "dist");
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_FRAME = 16 * 1024 * 1024;
 
@@ -31,6 +31,8 @@ const STATE_DIR = process.env.PI_MOBILE_STATE_DIR || path.join(os.homedir(), ".p
 const TOKEN_FILE = path.join(STATE_DIR, "token");
 const STATE_FILE = path.join(STATE_DIR, "state.json");
 const LOG_FILE = path.join(STATE_DIR, "hub.log");
+const SESSIONS_ROOT =
+  process.env.PI_CODING_AGENT_SESSION_DIR || path.join(os.homedir(), ".pi", "agent", "sessions");
 const PORT = Number(process.env.PI_MOBILE_PORT || 8787);
 const HOST = process.env.PI_MOBILE_HOST || "0.0.0.0";
 
@@ -518,7 +520,11 @@ function handleExtMessage(conn, msg) {
       if (!pending) return;
       pendingCommands.delete(msg.id);
       clearTimeout(pending.timer);
-      sendJson(pending.app, { type: "cmd_result", id: msg.id, ok: Boolean(msg.ok), error: msg.error });
+      let data = msg.data;
+      if (pending.command?.name === "list_commands" && msg.ok) {
+        data = { ...(data || {}), commands: mergeBuiltinCommands(data?.commands) };
+      }
+      sendJson(pending.app, { type: "cmd_result", id: msg.id, ok: Boolean(msg.ok), error: msg.error, data });
       break;
     }
     case "ping":
@@ -663,9 +669,10 @@ function truncateText(text, max = 60000) {
   return text.slice(0, max) + `\n… [${text.length - max} caracteres omitidos]`;
 }
 
-function spawnManagedPi(cwd, name) {
+function spawnManagedPi(cwd, name, sessionPath) {
   const args = ["--mode", "rpc"];
-  if (name) args.push("--name", name);
+  if (sessionPath) args.push("--session", sessionPath);
+  else if (name) args.push("--name", name);
   const extra = process.env.PI_MOBILE_EXTRA_EXTENSION;
   if (extra) {
     for (const ext of extra.split(path.delimiter).filter(Boolean)) args.push("-e", ext);
@@ -945,6 +952,70 @@ function handleManagedExit(managed, code, signal) {
   if (managed.rec) removeManagedSession(managed.rec);
 }
 
+async function startManagedSession(conn, id, { cwd, name, sessionPath }) {
+  const managed = spawnManagedPi(cwd, name, sessionPath);
+  let state;
+  try {
+    state = await managedRpc(managed, { type: "get_state" }, 30000);
+    if (!state || typeof state.sessionId !== "string") throw new Error("o pi não retornou o estado da sessão");
+  } catch (err) {
+    try {
+      managed.child.kill("SIGTERM");
+    } catch {
+      /* ignore */
+    }
+    throw err;
+  }
+  // A session with this id may already be live (TUI tab, duplicate resume).
+  // Reuse it instead of shadowing it with a duplicate process.
+  if (sessions.has(state.sessionId)) {
+    try {
+      managed.child.kill("SIGTERM");
+    } catch {
+      /* ignore */
+    }
+    sendJson(conn, { type: "create_result", id, ok: true, sessionId: state.sessionId });
+    return;
+  }
+  let messages = [];
+  try {
+    const messagesData = await managedRpc(managed, { type: "get_messages" }, 30000);
+    messages = Array.isArray(messagesData.messages)
+      ? messagesData.messages.filter((m) => m && m.role !== "system")
+      : [];
+  } catch {
+    messages = [];
+  }
+  const model = state.model
+    ? { provider: state.model.provider, id: state.model.id, name: state.model.name || state.model.id }
+    : null;
+  const rec = {
+    info: {
+      id: state.sessionId,
+      name: state.sessionName || undefined,
+      cwd,
+      model,
+      thinkingLevel: state.thinkingLevel,
+      busy: Boolean(state.isStreaming),
+      uiPrompt: null,
+      startedAt: Date.now(),
+      updatedAt: Date.now(),
+      hostname: os.hostname(),
+      pid: managed.child.pid,
+      sessionFile: state.sessionFile,
+    },
+    messages,
+    ext: null,
+    managed,
+    subscribers: new Set(),
+    removeTimer: null,
+  };
+  managed.rec = rec;
+  sessions.set(state.sessionId, rec);
+  broadcastSessions();
+  sendJson(conn, { type: "create_result", id, ok: true, sessionId: state.sessionId });
+}
+
 async function handleCreateSession(conn, msg) {
   const id = msg.id;
   if (!id) return;
@@ -960,56 +1031,38 @@ async function handleCreateSession(conn, msg) {
       throw new Error(`Pasta não encontrada: ${cwd}`);
     }
     if (!stat.isDirectory()) throw new Error(`Isso não é uma pasta: ${cwd}`);
-    const managed = spawnManagedPi(cwd, typeof msg.name === "string" ? msg.name.trim() || undefined : undefined);
-    let state;
-    try {
-      state = await managedRpc(managed, { type: "get_state" }, 30000);
-      if (!state || typeof state.sessionId !== "string") throw new Error("o pi não retornou o estado da sessão");
-    } catch (err) {
-      try {
-        managed.child.kill("SIGTERM");
-      } catch {
-        /* ignore */
-      }
-      throw err;
+    await startManagedSession(conn, id, {
+      cwd,
+      name: typeof msg.name === "string" ? msg.name.trim() || undefined : undefined,
+    });
+  } catch (err) {
+    sendJson(conn, { type: "create_result", id, ok: false, error: (err && err.message) || String(err) });
+  }
+}
+
+async function handleResumeSession(conn, msg) {
+  const id = msg.id;
+  if (!id) return;
+  try {
+    const sessionPath = path.resolve(String(msg.sessionPath || ""));
+    if (!isAllowedSessionFile(sessionPath)) throw new Error("Arquivo de sessão inválido");
+    const live = [...sessions.values()].find(
+      (rec) => rec.info.sessionFile && path.resolve(rec.info.sessionFile) === sessionPath,
+    );
+    if (live) {
+      sendJson(conn, { type: "create_result", id, ok: true, sessionId: live.info.id });
+      return;
     }
-    let messages = [];
+    const summary = parseSavedSession(sessionPath);
+    if (!summary || !summary.cwd) throw new Error("Sessão sem pasta de trabalho");
+    let stat;
     try {
-      const messagesData = await managedRpc(managed, { type: "get_messages" }, 30000);
-      messages = Array.isArray(messagesData.messages)
-        ? messagesData.messages.filter((m) => m && m.role !== "system")
-        : [];
+      stat = fs.statSync(summary.cwd);
     } catch {
-      messages = [];
+      throw new Error(`A pasta da sessão não existe mais: ${summary.cwd}`);
     }
-    const model = state.model
-      ? { provider: state.model.provider, id: state.model.id, name: state.model.name || state.model.id }
-      : null;
-    const rec = {
-      info: {
-        id: state.sessionId,
-        name: state.sessionName || undefined,
-        cwd,
-        model,
-        thinkingLevel: state.thinkingLevel,
-        busy: Boolean(state.isStreaming),
-        uiPrompt: null,
-        startedAt: Date.now(),
-        updatedAt: Date.now(),
-        hostname: os.hostname(),
-        pid: managed.child.pid,
-        sessionFile: state.sessionFile,
-      },
-      messages,
-      ext: null,
-      managed,
-      subscribers: new Set(),
-      removeTimer: null,
-    };
-    managed.rec = rec;
-    sessions.set(state.sessionId, rec);
-    broadcastSessions();
-    sendJson(conn, { type: "create_result", id, ok: true, sessionId: state.sessionId });
+    if (!stat.isDirectory()) throw new Error(`A pasta da sessão não é um diretório: ${summary.cwd}`);
+    await startManagedSession(conn, id, { cwd: summary.cwd, sessionPath });
   } catch (err) {
     sendJson(conn, { type: "create_result", id, ok: false, error: (err && err.message) || String(err) });
   }
@@ -1018,9 +1071,74 @@ async function handleCreateSession(conn, msg) {
 async function handleManagedCommand(conn, rec, id, command) {
   const managed = rec.managed;
   try {
+    let data;
     switch (command?.name) {
       case "ping":
         break;
+      case "list_commands": {
+        const result = await managedRpc(managed, { type: "get_commands" }, 30000);
+        data = { commands: mergeBuiltinCommands(result?.commands) };
+        break;
+      }
+      case "list_models": {
+        const result = await managedRpc(managed, { type: "get_available_models" }, 30000);
+        data = {
+          models: (result?.models || []).map((m) => ({
+            provider: m.provider,
+            id: m.id,
+            name: m.name || m.id,
+            reasoning: Boolean(m.reasoning),
+          })),
+        };
+        break;
+      }
+      case "set_model": {
+        const provider = typeof command.provider === "string" ? command.provider : "";
+        const modelId = typeof command.id === "string" ? command.id : "";
+        if (!provider || !modelId) throw new Error("Modelo inválido");
+        await managedRpc(managed, { type: "set_model", provider, modelId }, 30000);
+        const model = {
+          provider,
+          id: modelId,
+          name: typeof command.modelName === "string" && command.modelName ? command.modelName : modelId,
+        };
+        rec.info.model = model;
+        rec.info.updatedAt = Date.now();
+        dispatchEvent(rec, { type: "model_select", model });
+        broadcastSessions();
+        sendToSubscribers(rec.info.id, { type: "session_state", sessionId: rec.info.id, state: summaryOf(rec) });
+        data = { model };
+        break;
+      }
+      case "set_name": {
+        const name = typeof command.sessionName === "string" ? command.sessionName.trim() : "";
+        if (!name) throw new Error("Informe um nome para a sessão");
+        await managedRpc(managed, { type: "set_session_name", name }, 30000);
+        rec.info.updatedAt = Date.now();
+        dispatchEvent(rec, { type: "session_info_changed", name });
+        broadcastSessions();
+        sendToSubscribers(rec.info.id, { type: "session_state", sessionId: rec.info.id, state: summaryOf(rec) });
+        break;
+      }
+      case "set_thinking_level": {
+        const level = typeof command.level === "string" ? command.level.toLowerCase() : "";
+        if (!level) throw new Error("Informe o nível de raciocínio");
+        await managedRpc(managed, { type: "set_thinking_level", level }, 30000);
+        let actual = level;
+        try {
+          const st = await managedRpc(managed, { type: "get_state" }, 10000);
+          if (st && typeof st.thinkingLevel === "string") actual = st.thinkingLevel;
+        } catch {
+          /* keep the requested level */
+        }
+        rec.info.thinkingLevel = actual;
+        rec.info.updatedAt = Date.now();
+        dispatchEvent(rec, { type: "thinking_level_select", level: actual });
+        broadcastSessions();
+        sendToSubscribers(rec.info.id, { type: "session_state", sessionId: rec.info.id, state: summaryOf(rec) });
+        data = { level: actual };
+        break;
+      }
       case "prompt": {
         const text = typeof command.text === "string" ? command.text : "";
         if (!text.trim()) throw new Error("Mensagem vazia");
@@ -1041,13 +1159,18 @@ async function handleManagedCommand(conn, rec, id, command) {
       case "abort":
         await managedRpc(managed, { type: "abort" }, 60000);
         break;
-      case "compact":
-        await managedRpc(managed, { type: "compact" }, 180000);
+      case "compact": {
+        const cmd = { type: "compact" };
+        if (typeof command.instructions === "string" && command.instructions.trim()) {
+          cmd.customInstructions = command.instructions.trim();
+        }
+        data = await managedRpc(managed, cmd, 180000);
         break;
+      }
       default:
         throw new Error(`Comando desconhecido: ${command?.name}`);
     }
-    sendJson(conn, { type: "cmd_result", id, ok: true });
+    sendJson(conn, { type: "cmd_result", id, ok: true, data });
   } catch (err) {
     sendJson(conn, { type: "cmd_result", id, ok: false, error: (err && err.message) || String(err) });
   }
@@ -1098,10 +1221,309 @@ function handleDialogResponse(conn, msg) {
   sendJson(conn, { type: "dialog_result", id: requestId, requestId, ok: false, error: "Sessão sem suporte a diálogos" });
 }
 
+// ---------------------------------------------------------------------------
+// Commands, @file search and saved sessions
+// ---------------------------------------------------------------------------
+
+function builtinCommands() {
+  return [
+    { name: "new", description: "Iniciar uma nova sessão nesta pasta", source: "builtin" },
+    { name: "resume", description: "Abrir uma sessão salva desta pasta", source: "builtin" },
+    { name: "model", description: "Trocar o modelo da sessão", source: "builtin" },
+    { name: "thinking", description: "Ajustar o nível de raciocínio", source: "builtin" },
+    { name: "compact", description: "Compactar o contexto (opcional: instruções)", source: "builtin" },
+    { name: "name", description: "Renomear a sessão: /name <nome>", source: "builtin" },
+    { name: "abort", description: "Interromper a execução atual", source: "builtin" },
+  ];
+}
+
+function mergeBuiltinCommands(commands) {
+  const builtins = builtinCommands();
+  const list = builtins.slice();
+  const names = new Set(list.map((b) => b.name));
+  for (const command of Array.isArray(commands) ? commands : []) {
+    if (!command?.name || names.has(command.name)) continue;
+    names.add(command.name);
+    list.push(command);
+  }
+  return list;
+}
+
+function sessionDirName(cwd) {
+  return "--" + String(cwd).replace(/^[\\/]/, "").replace(/[\\/:]/g, "-") + "--";
+}
+
+/** @type {Map<string, {mtimeMs: number, size: number, summary: any}>} */
+const sessionFileCache = new Map();
+
+function parseSavedSession(file) {
+  let stat;
+  try {
+    stat = fs.statSync(file);
+  } catch {
+    return null;
+  }
+  const cached = sessionFileCache.get(file);
+  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.summary;
+  let content = "";
+  try {
+    if (stat.size > 8 * 1024 * 1024) {
+      const fd = fs.openSync(file, "r");
+      const head = Buffer.alloc(64 * 1024);
+      const hn = fs.readSync(fd, head, 0, head.length, 0);
+      const tail = Buffer.alloc(4 * 1024 * 1024);
+      const tn = fs.readSync(fd, tail, 0, tail.length, Math.max(0, stat.size - tail.length));
+      fs.closeSync(fd);
+      content = head.subarray(0, hn).toString("utf8") + "\n" + tail.subarray(0, tn).toString("utf8");
+    } else {
+      content = fs.readFileSync(file, "utf8");
+    }
+  } catch {
+    return null;
+  }
+  let id = "";
+  let cwd = "";
+  let name;
+  let preview = "";
+  let firstUser = "";
+  let messageCount = 0;
+  let model = null;
+  for (const line of content.split("\n")) {
+    if (!line.trim()) continue;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (entry.type === "session") {
+      id = entry.id || id;
+      cwd = entry.cwd || cwd;
+    } else if (entry.type === "session_info") {
+      if (typeof entry.name === "string") name = entry.name;
+      else if (entry.name == null) name = undefined;
+    } else if (entry.type === "model_change" && entry.modelId) {
+      model = { provider: entry.provider, id: entry.modelId, name: entry.modelId };
+    } else if (entry.type === "message") {
+      const message = entry.message;
+      if (!message || message.role === "system") continue;
+      if (message.role === "user" || message.role === "assistant") messageCount++;
+      if (message.role === "assistant") {
+        if (message.model) {
+          model = { provider: message.provider, id: message.model, name: message.model };
+        }
+        if (Array.isArray(message.content)) {
+          for (let i = message.content.length - 1; i >= 0; i--) {
+            const block = message.content[i];
+            if (block?.type === "text" && block.text && block.text.trim()) {
+              const text = cleanPreview(block.text);
+              if (text) {
+                preview = text.slice(0, 140);
+                break;
+              }
+            }
+          }
+        }
+      } else if (message.role === "user") {
+        const text = cleanPreview(textOfContent(message.content));
+        if (text) {
+          if (!firstUser) firstUser = text.slice(0, 140);
+          preview = text.slice(0, 140);
+        }
+      }
+    }
+  }
+  const summary = {
+    path: file,
+    id: id || path.basename(file, ".jsonl"),
+    cwd,
+    name: name || undefined,
+    preview: preview || firstUser,
+    messageCount,
+    model,
+    updatedAt: stat.mtimeMs,
+    createdAt: stat.birthtimeMs || stat.mtimeMs,
+  };
+  sessionFileCache.set(file, { mtimeMs: stat.mtimeMs, size: stat.size, summary });
+  return summary;
+}
+
+function isAllowedSessionFile(file) {
+  const resolved = path.resolve(file);
+  const root = path.resolve(SESSIONS_ROOT);
+  if (!resolved.startsWith(root + path.sep)) return false;
+  if (!resolved.endsWith(".jsonl")) return false;
+  try {
+    return fs.statSync(resolved).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function collectSessionFiles(cwdFilter) {
+  const files = new Set();
+  const addDir = (dir) => {
+    try {
+      for (const name of fs.readdirSync(dir)) {
+        if (name.endsWith(".jsonl")) files.add(path.join(dir, name));
+      }
+    } catch {
+      /* missing dir */
+    }
+  };
+  if (cwdFilter) {
+    // Default layout groups sessions by cwd under the root; an explicit
+    // session dir override (PI_CODING_AGENT_SESSION_DIR / --session-dir) stores
+    // files flat at the root. Support both.
+    addDir(path.join(SESSIONS_ROOT, sessionDirName(cwdFilter)));
+    addDir(SESSIONS_ROOT);
+  } else {
+    addDir(SESSIONS_ROOT);
+    try {
+      for (const entry of fs.readdirSync(SESSIONS_ROOT, { withFileTypes: true })) {
+        if (entry.isDirectory()) addDir(path.join(SESSIONS_ROOT, entry.name));
+      }
+    } catch {
+      /* no sessions root */
+    }
+  }
+  return [...files];
+}
+
+function listSavedSessions(cwdFilter) {
+  const files = collectSessionFiles(cwdFilter);
+  const liveRecords = [...sessions.values()];
+  const list = [];
+  for (const file of files) {
+    const summary = parseSavedSession(file);
+    if (!summary) continue;
+    if (cwdFilter && summary.cwd && path.resolve(summary.cwd) !== path.resolve(cwdFilter)) continue;
+    const live = liveRecords.find(
+      (rec) =>
+        (rec.info.sessionFile && path.resolve(rec.info.sessionFile) === path.resolve(file)) ||
+        rec.info.id === summary.id,
+    );
+    if (summary.messageCount === 0 && !live) continue;
+    list.push({ ...summary, live: Boolean(live), liveSessionId: live?.info.id });
+  }
+  list.sort((a, b) => b.updatedAt - a.updatedAt);
+  return list.slice(0, 60);
+}
+
+const FILE_IGNORED_DIRS = new Set([
+  ".git",
+  "node_modules",
+  "dist",
+  "build",
+  ".next",
+  "coverage",
+  ".turbo",
+  ".cache",
+  ".venv",
+  "venv",
+  "target",
+  "vendor",
+  ".idea",
+  ".pi",
+]);
+/** @type {Map<string, {at: number, files: string[]}>} */
+const fileIndexCache = new Map();
+
+function walkProjectFiles(cwd) {
+  const out = [];
+  const stack = [{ dir: cwd, depth: 0 }];
+  while (stack.length && out.length < 4000) {
+    const { dir, depth } = stack.pop();
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (out.length >= 4000) break;
+      if (entry.isDirectory()) {
+        if (entry.name.startsWith(".") || FILE_IGNORED_DIRS.has(entry.name)) continue;
+        if (depth < 7) stack.push({ dir: path.join(dir, entry.name), depth: depth + 1 });
+      } else if (entry.isFile()) {
+        out.push(path.relative(cwd, path.join(dir, entry.name)).split(path.sep).join("/"));
+      }
+    }
+  }
+  return out;
+}
+
+function getFileIndex(cwd) {
+  const cached = fileIndexCache.get(cwd);
+  if (cached && Date.now() - cached.at < 20000) return cached.files;
+  let files = null;
+  try {
+    const out = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
+      cwd,
+      encoding: "utf8",
+      timeout: 1500,
+      maxBuffer: 4 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    files = out
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+  } catch {
+    files = null;
+  }
+  if (!files || files.length === 0) files = walkProjectFiles(cwd);
+  files = [...new Set(files)].slice(0, 5000);
+  fileIndexCache.set(cwd, { at: Date.now(), files });
+  return files;
+}
+
+function fuzzyFiles(cwd, query, limit = 12) {
+  let files;
+  try {
+    if (!fs.statSync(cwd).isDirectory()) return [];
+    files = getFileIndex(cwd);
+  } catch {
+    return [];
+  }
+  const q = String(query || "").trim().toLowerCase();
+  const toResult = (file) => ({ path: file, name: path.basename(file) });
+  if (!q) return files.slice(0, limit).map(toResult);
+  const scored = [];
+  for (const file of files) {
+    const lower = file.toLowerCase();
+    const base = path.basename(lower);
+    const idx = lower.indexOf(q);
+    if (idx >= 0) {
+      let score = 30;
+      if (base.startsWith(q)) score = 100;
+      else if (base.includes(q)) score = 75;
+      else if (idx === lower.length - base.length) score = 85;
+      score -= Math.min(20, idx / 5);
+      scored.push({ file, score });
+      continue;
+    }
+    // subsequence match (fuzzy): "srva" matches "src/verifyAuth.ts"
+    let qi = 0;
+    let gaps = 0;
+    let last = -1;
+    for (let i = 0; i < lower.length && qi < q.length; i++) {
+      if (lower[i] === q[qi]) {
+        if (last >= 0) gaps += i - last - 1;
+        last = i;
+        qi++;
+      }
+    }
+    if (qi === q.length) scored.push({ file, score: 12 - Math.min(11, gaps / 8) });
+  }
+  scored.sort((a, b) => b.score - a.score || a.file.length - b.file.length);
+  return scored.slice(0, limit).map((x) => toResult(x.file));
+}
+
 function listProjects() {
   const projects = [];
   const seen = new Set();
-  const sessionsRoot = path.join(os.homedir(), ".pi", "agent", "sessions");
+  const sessionsRoot = SESSIONS_ROOT;
   try {
     const files = [];
     for (const dirEntry of fs.readdirSync(sessionsRoot, { withFileTypes: true })) {
@@ -1223,8 +1645,28 @@ function handleAppMessage(conn, msg) {
         msg.command?.name === "compact" ? 180000 : 15000,
       );
       timer.unref?.();
-      pendingCommands.set(id, { app: conn, timer });
+      pendingCommands.set(id, { app: conn, timer, command: msg.command });
       rec.ext.ws.sendJson({ type: "cmd", id, sessionId: rec.info.id, command: msg.command });
+      break;
+    }
+    case "list_sessions":
+      sendJson(conn, {
+        type: "sessions_list",
+        id: msg.id,
+        sessions: listSavedSessions(typeof msg.cwd === "string" && msg.cwd ? msg.cwd : undefined),
+      });
+      break;
+    case "resume_session":
+      void handleResumeSession(conn, msg);
+      break;
+    case "list_files": {
+      const rec = msg.sessionId ? sessions.get(msg.sessionId) : null;
+      const cwd = rec?.info.cwd || (typeof msg.cwd === "string" ? msg.cwd : "");
+      sendJson(conn, {
+        type: "files",
+        id: msg.id,
+        files: cwd ? fuzzyFiles(cwd, typeof msg.query === "string" ? msg.query : "") : [],
+      });
       break;
     }
     case "create_session":

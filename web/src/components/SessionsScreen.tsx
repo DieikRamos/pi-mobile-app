@@ -1,11 +1,13 @@
-import { useState } from "react";
-import { Plus, Smartphone, Terminal, X, Zap } from "lucide-react";
-import type { Connection } from "../types";
+import { useEffect, useMemo, useState } from "react";
+import { FolderOpen, Loader2, Plus, Smartphone, Terminal, X, Zap } from "lucide-react";
+import type { Connection, SavedSession } from "../types";
 import { LogoMark, Wordmark } from "./Logo";
 import { SessionList } from "./SessionList";
 import { HostCard } from "./HostCard";
 import { NewSessionSheet } from "./NewSessionSheet";
+import { SavedSessionCard } from "./SavedSessions";
 import type { useBridge } from "../lib/useBridge";
+import { baseName, homeShorten } from "../lib/format";
 
 function isNativeShell(): boolean {
   if (typeof window === "undefined") return false;
@@ -64,10 +66,80 @@ export function SessionsScreen({
   conn: Connection;
   onUnpair: () => void;
 }) {
-  const { state, sessions, selectSession, dismissNotice, createSession, listProjects } = bridge;
+  const {
+    state,
+    sessions,
+    selectSession,
+    dismissNotice,
+    createSession,
+    listProjects,
+    listSavedSessions,
+    resumeSession,
+  } = bridge;
   const online = state.phase === "online";
   const hostname = sessions[0]?.hostname;
   const [newOpen, setNewOpen] = useState(false);
+  const [saved, setSaved] = useState<SavedSession[]>([]);
+  const [savedLoading, setSavedLoading] = useState(true);
+  const [savedError, setSavedError] = useState<string | null>(null);
+  const [resumingPath, setResumingPath] = useState<string | null>(null);
+
+  const liveKey = sessions
+    .map((session) => session.id)
+    .sort()
+    .join(",");
+
+  useEffect(() => {
+    if (state.phase !== "online") return;
+    let cancelled = false;
+    void listSavedSessions().then((result) => {
+      if (cancelled) return;
+      setSavedLoading(false);
+      if (result.ok) {
+        setSaved(result.sessions);
+        setSavedError(null);
+      } else {
+        setSavedError(result.error || "Não foi possível listar as sessões salvas.");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [listSavedSessions, liveKey, state.phase]);
+
+  const groups = useMemo(() => {
+    const map = new Map<string, SavedSession[]>();
+    for (const session of saved) {
+      const key = session.cwd || "";
+      const list = map.get(key) || [];
+      list.push(session);
+      map.set(key, list);
+    }
+    return [...map.entries()]
+      .map(([cwd, items]) => ({
+        cwd,
+        items: items.slice().sort((a, b) => b.updatedAt - a.updatedAt),
+        latest: Math.max(...items.map((item) => item.updatedAt)),
+      }))
+      .sort((a, b) => b.latest - a.latest);
+  }, [saved]);
+
+  const openSaved = async (session: SavedSession) => {
+    if (resumingPath) return;
+    if (session.liveSessionId) {
+      selectSession(session.liveSessionId);
+      return;
+    }
+    setResumingPath(session.path);
+    setSavedError(null);
+    const result = await resumeSession(session.path);
+    setResumingPath(null);
+    if (result.ok && result.sessionId) {
+      selectSession(result.sessionId);
+    } else {
+      setSavedError(result.error || "Não foi possível abrir a sessão.");
+    }
+  };
 
   return (
     <div className="sessions-page">
@@ -115,6 +187,56 @@ export function SessionsScreen({
           <SessionList sessions={sessions} activeId={state.activeId} onSelect={selectSession} />
         ) : (
           <EmptySessions />
+        )}
+      </section>
+
+      <section className="sessions-section saved-section">
+        <div className="section-head">
+          <h2>Sessões salvas</h2>
+          <span className="count-chip">{saved.length}</span>
+        </div>
+
+        {savedError && (
+          <div className="pairing-error" role="alert">
+            <span>{savedError}</span>
+          </div>
+        )}
+
+        {savedLoading ? (
+          <div className="saved-state">
+            <Loader2 size={15} className="spin" /> Carregando sessões salvas…
+          </div>
+        ) : groups.length === 0 ? (
+          <div className="saved-state">
+            Nenhuma sessão salva ainda. As conversas do pi aparecem aqui, agrupadas por pasta.
+          </div>
+        ) : (
+          groups.map((group) => (
+            <div key={group.cwd || "sem-pasta"} className="folder-group">
+              <div className="folder-head">
+                <span className="folder-icon">
+                  <FolderOpen size={14} />
+                </span>
+                <span className="folder-info">
+                  <span className="folder-name">{baseName(group.cwd) || "Sem pasta"}</span>
+                  <span className="folder-path">{homeShorten(group.cwd) || "—"}</span>
+                </span>
+                <span className="folder-count">{group.items.length}</span>
+              </div>
+              <div className="saved-list">
+                {group.items.map((session) => (
+                  <SavedSessionCard
+                    key={session.path}
+                    session={session}
+                    active={state.activeId === session.liveSessionId || state.activeId === session.id}
+                    busy={resumingPath === session.path}
+                    disabled={Boolean(resumingPath) && resumingPath !== session.path}
+                    onOpen={() => void openSaved(session)}
+                  />
+                ))}
+              </div>
+            </div>
+          ))
         )}
       </section>
 

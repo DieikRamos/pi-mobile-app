@@ -1,6 +1,6 @@
 {
   "name": "pi-mobile-app",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Pi Mobile — a polished mobile web app + pi extension to control your local pi sessions from your phone on the same LAN.",
   "type": "module",

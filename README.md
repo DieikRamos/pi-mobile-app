@@ -4,9 +4,9 @@ Seu **pi** local, no seu bolso. Uma extensão do pi + um app (PWA instalável e 
 
 <p align="center">
   <img src="docs/screens/03-chat.png" width="240" alt="Chat do Pi Mobile" />
-  <img src="docs/screens/02-sessions.png" width="240" alt="Sessões ativas + Nova sessão" />
-  <img src="docs/screens/10-dialog.png" width="240" alt="Diálogo respondido pelo celular" />
-  <img src="docs/screens/11-new-session.png" width="240" alt="Nova sessão pelo celular" />
+  <img src="docs/screens/20-saved-sessions.png" width="240" alt="Sessões ativas + sessões salvas por pasta" />
+  <img src="docs/screens/16-slash-commands.png" width="240" alt="Paleta de comandos /" />
+  <img src="docs/screens/17-at-files.png" width="240" alt="Autocomplete de @arquivos" />
 </p>
 
 ---
@@ -97,6 +97,9 @@ No app nativo, a tela de pareamento pede o endereço do computador (`http://<ip-
 - **Chat ao vivo**: streaming token a token, bloco de **raciocínio** recolhível, markdown completo (títulos, listas, tabelas, blocos de código com *Copiar*, código inline), imagens.
 - **Ferramentas**: cada chamada vira um cartão expansível com ícone, argumentos, saída ao vivo, status (executando / ok / erro) e duração; `bash` mostra a última linha da saída enquanto roda.
 - **Controle**: enviar mensagem, *steer* durante execução, interromper (abort), compactar contexto.
+- **Comandos `/` como no pi**: digite `/` e escolha na paleta. Aparecem os comandos da sua sessão do pi (extensões, prompt templates, skills — via `get_commands`) e os atalhos do app: `/new` (nova sessão nesta pasta), `/resume` (abrir sessão salva), `/model` (picker com busca nos modelos configurados), `/thinking` (nível de raciocínio), `/compact [instruções]`, `/name <nome>` e `/abort`. Digitar `/nome args` e enviar também funciona; o que não é atalho do app vai direto para o pi (comandos de extensão/skill/template são executados pelo pi).
+- **`@` arquivos do projeto**: digite `@` (ou `@parcial`) no campo de mensagem para buscar arquivos da pasta da sessão (busca fuzzy, respeita `.gitignore` via `git ls-files`, fallback para varredura quando não é repo). Toque para inserir `@caminho/relativo` na mensagem, igual ao editor do pi.
+- **Sessões salvas da pasta**: a tela inicial lista todas as sessões salvas do pi, agrupadas por pasta (nome, prévia, modelo, nº de mensagens, há quanto tempo, selo *ao vivo* quando está rodando). Toque em uma para abrir: se estiver viva, só seleciona; se não, o hub sobe um `pi --mode rpc --session <arquivo>` e carrega o transcript completo. `/resume` abre essa lista filtrada pela pasta da sessão atual.
 - **Nova sessão pelo celular**: escolha um projeto recente (vindos dos seus transcripts) ou digite a pasta, nomeie e comece; o hub sobe o pi em modo RPC. Sessões do hub mostram **Encerrar sessão** no menu lateral.
 - **Diálogos no celular** (sessões do hub): `confirm` vira Cancelar/Confirmar; `select` vira lista de opções; `input` e `editor` viram campo de texto com contagem regressiva quando o pi tem timeout; notificações viram toasts.
 - **Múltiplas sessões**: menu lateral para alternar entre sessões ou voltar à lista; a última sessão aberta é lembrada.
@@ -119,16 +122,16 @@ npm run hub            # roda o hub manualmente (porta 8787)
 npm run dev:web        # Vite dev server (proxy /ws e /health → 8787)
 npm run apk            # build do APK Android (Capacitor + Gradle)
 
-npm run test:visual    # 21 checks + screenshots determinísticos em docs/screens/
-npm run test:e2e       # pi real em modo RPC + modelo real: 32 checks
-npm run test:browser   # UI real no Chrome móvel com pi real: 9 checks
+npm run test:visual    # 30 checks + screenshots determinísticos em docs/screens/
+npm run test:e2e       # pi real em modo RPC + modelo real: 43 checks
+npm run test:browser   # UI real no Chrome móvel com pi real: 16 checks
 npm run test:native    # origem nativa (Capacitor http://localhost) + CORS do /health: 3 checks
 ```
 
-- `scripts/visual-check.mjs`: sobe um hub isolado (porta 8799, estado em `.tmp/`), simula três sessões do pi (incluindo uma aguardando confirmação), abre o Chrome em viewport móvel (412×915 @2x) e valida pareamento, lista, chat, drawer, streaming, ferramenta rodando, expansão de ferramenta, streaming de texto, **abort**, **diálogo respondido**, e a folha de **nova sessão** com projetos reais. Gera as capturas em `docs/screens/`.
-- `scripts/e2e-test.mjs`: sobe o **pi de verdade** (`pi --mode rpc --no-session -e extension/index.ts`), verifica auto-start do hub, attach da sessão do terminal, prompt real com streaming, snapshot do transcript, recusa de código errado, **recuperação após matar o hub** (extensão re-spawna e re-anexa), **criação de sessão gerenciada** pelo protocolo do app, prompt real na sessão gerenciada, **diálogos reais (`/asktest`: confirm → select → input) respondidos pelo protocolo** e **encerramento da sessão gerenciada**.
+- `scripts/visual-check.mjs`: sobe um hub isolado (porta 8799, estado em `.tmp/`), com um armazenamento de sessões salvas fixture, simula três sessões do pi (incluindo uma aguardando confirmação) e valida pareamento, lista de ativas + **sessões salvas por pasta**, chat, drawer, streaming, ferramentas, **abort**, **diálogo respondido**, **nova sessão**, e as novas paletas: **`/` comandos**, **`@` arquivos**, **`/resume`**, **`/name`** e **picker de modelo**. Gera as capturas 01–20 em `docs/screens/`.
+- `scripts/e2e-test.mjs`: sobe o **pi de verdade** (`pi --mode rpc --no-session -e extension/index.ts`) com `PI_CODING_AGENT_SESSION_DIR` isolado, verifica auto-start do hub, attach da sessão do terminal, prompt real com streaming, snapshot do transcript, recusa de código errado, **recuperação após matar o hub** (extensão re-spawna e re-anexa), **criação de sessão gerenciada** pelo protocolo do app, prompt real na sessão gerenciada, **diálogos reais (`/asktest`: confirm → select → input) respondidos pelo protocolo**, **`list_commands`/`list_models`/`set_name`/`set_thinking_level`**, **busca de `@` arquivos**, **`list_sessions` da pasta** (histórico + sessão viva) e **`resume_session`** de uma sessão salva (transcript e nome carregados, depois encerrada), e **encerramento da sessão gerenciada**.
 - `scripts/native-origin-test.mjs`: simula a origem do WebView do Capacitor (`http://localhost`, `isNativePlatform()=true`) contra o hub em outra origem; valida o campo de endereço vazio, o pareamento cross-origin (CORS no `/health` + WebSocket) e a ausência de erros de console.
-- `scripts/browser-managed-test.mjs`: navegador real (mobile Chrome) contra pi real: cria uma sessão pela folha “Nova sessão”, conversa com o modelo real, responde os diálogos reais pelo UI (confirmar → escolher → digitar) e vê o toast da extensão, e encerra a sessão pelo drawer.
+- `scripts/browser-managed-test.mjs`: navegador real (mobile Chrome) contra pi real: cria uma sessão pela folha “Nova sessão”, testa **`@`** (lista arquivos reais da pasta e insere `@notes.txt`), **`/`** (paleta com built-ins + comandos do pi, escolher `/name` e renomear de verdade via RPC), **`/model`** (picker com o catálogo real), **`/resume`** (sessão salva com selo “ao vivo”), conversa com o modelo real, responde os diálogos reais pelo UI (confirmar → escolher → digitar), vê o toast da extensão e encerra a sessão pelo drawer. Gera as capturas 21–24 em `docs/screens/`.
 - `scripts/gen-icons.mjs` / `scripts/gen-android-icons.mjs`: ícones PWA e Android a partir do SVG da marca (Chrome headless).
 - `scripts/install-extension.mjs [--remove]`: adiciona/remove a extensão em `~/.pi/agent/settings.json` (com backup).
 - `scripts/build-apk.sh`: build completo do APK.
@@ -172,6 +175,8 @@ pi-mobile-app/
 ## Limitações conhecidas
 
 - **Diálogos em sessões do terminal**: o pi decide os diálogos dentro do processo TUI e a extensão não consegue interceptá-los; eles continuam no terminal (o app avisa). Use **Nova sessão** pelo celular para ter os diálogos no app.
-- **Sessões do hub** vivem enquanto o hub estiver rodando (o hub mata os processos filhos ao encerrar). Elas são salvas como sessões normais do pi em `~/.pi/agent/sessions`, então dá para retomá-las depois no terminal com `/resume`.
+- **Sessões do hub** vivem enquanto o hub estiver rodando (o hub mata os processos filhos ao encerrar). Elas são salvas como sessões normais do pi em `~/.pi/agent/sessions`, então dá para retomá-las depois no terminal com `/resume` ou pelo app em **Sessões salvas**.
+- **Lista de sessões salvas** lê o armazenamento do pi (`~/.pi/agent/sessions`, ou `PI_CODING_AGENT_SESSION_DIR` quando definido; suporta layout por pasta e flat). Sessões com 0 mensagens não aparecem; sessões de outras pastas aparecem agrupadas na tela inicial e podem ser abertas pela lista.
+- **`@` arquivos** usa o índice do projeto (até ~5000 arquivos, ignorando `node_modules`, `dist`, `build`, etc. e `.gitignore` em repositórios git). O texto inserido é `@caminho/relativo` literal, como no editor do pi (o modelo lê o arquivo com as ferramentas).
 - **APK debug**: assinado com a chave de debug, para sideload; publicar em loja exigiria keystore de release e um build `assembleRelease`/AAB.
 - **Sem HTTPS embutido**: use na LAN ou via VPN. (Para PWA instalável completa fora de `localhost`, um proxy HTTPS na frente do hub resolve.)

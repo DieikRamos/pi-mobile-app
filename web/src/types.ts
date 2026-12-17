@@ -51,6 +51,24 @@ export type DialogResponse = { cancelled?: boolean; confirmed?: boolean; value?:
 
 export type ProjectSuggestion = { path: string; name: string; lastUsed?: number };
 
+export type CommandInfo = { name: string; description?: string; source?: string };
+
+export type FileSuggestion = { path: string; name: string };
+
+export type SavedSession = {
+  path: string;
+  id: string;
+  cwd: string;
+  name?: string;
+  preview?: string;
+  messageCount: number;
+  model?: ModelInfo | null;
+  updatedAt: number;
+  createdAt?: number;
+  live?: boolean;
+  liveSessionId?: string;
+};
+
 export type ToastItem = { id: string; message: string; type: string };
 
 export type SessionStatus = "idle" | "running" | "waiting";

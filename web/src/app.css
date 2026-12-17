@@ -2349,6 +2349,347 @@ code,
 }
 
 /* ==========================================================================
+   Composer palettes (/ commands and @ files)
+   ========================================================================== */
+
+.composer-palette {
+  margin-bottom: 8px;
+  padding: 6px;
+  max-height: 252px;
+  overflow-y: auto;
+  background: #11111a;
+  border: 1px solid #262634;
+  border-radius: 18px;
+  box-shadow: 0 -12px 34px rgba(0, 0, 0, 0.4);
+  animation: fade-up 0.14s ease both;
+}
+
+.palette-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  text-align: left;
+  color: var(--text);
+  transition: background 0.12s ease;
+}
+
+.palette-item:active,
+.palette-item:hover {
+  background: var(--surface-3);
+}
+
+.palette-cmd {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--accent-strong);
+}
+
+.palette-desc {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.palette-src {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+
+.palette-src.src-builtin {
+  color: var(--accent-strong);
+  background: rgba(139, 124, 246, 0.12);
+  border-color: rgba(139, 124, 246, 0.24);
+}
+
+.palette-src.src-extension {
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.11);
+  border-color: rgba(59, 130, 246, 0.22);
+}
+
+.palette-src.src-prompt,
+.palette-src.src-skill {
+  color: #86efac;
+  background: rgba(74, 222, 128, 0.09);
+  border-color: rgba(74, 222, 128, 0.2);
+}
+
+.palette-empty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.palette-file-icon {
+  flex: none;
+  color: var(--accent-strong);
+}
+
+.palette-file {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.palette-file-name {
+  font-size: 13px;
+  font-weight: 540;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.palette-file-dir {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   Picker sheets (models, thinking) and saved session cards
+   ========================================================================== */
+
+.picker-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 13px;
+  color: var(--text-faint);
+}
+
+.picker-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  padding: 11px 0;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.picker-search-input::placeholder {
+  color: var(--text-faint);
+}
+
+.picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 46dvh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.picker-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: left;
+  color: var(--text);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.picker-item:active {
+  background: var(--surface-3);
+}
+
+.picker-item.selected {
+  border-color: var(--accent-border);
+  background: rgba(139, 124, 246, 0.1);
+}
+
+.picker-item:disabled {
+  opacity: 0.55;
+}
+
+.picker-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.picker-label {
+  font-size: 14px;
+  font-weight: 570;
+  letter-spacing: -0.01em;
+}
+
+.picker-sub {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.picker-check {
+  flex: none;
+  color: var(--accent-strong);
+}
+
+.picker-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 22px 12px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.saved-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-faint);
+}
+
+.saved-icon.live {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.meta-badge.live {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.saved-card.busy {
+  opacity: 0.75;
+}
+
+.saved-card .session-top {
+  gap: 8px;
+}
+
+.saved-section {
+  gap: 10px;
+}
+
+.folder-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.folder-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 2px 0;
+}
+
+.folder-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--text-dim);
+}
+
+.folder-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.folder-name {
+  font-size: 13px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+
+.folder-path {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.folder-count {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 2px 7px;
+}
+
+.saved-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.saved-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px dashed var(--border-strong);
+  color: var(--text-dim);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.saved-sheet .saved-list {
+  max-height: 48dvh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+/* ==========================================================================
    Reduced motion
    ========================================================================== */
 
