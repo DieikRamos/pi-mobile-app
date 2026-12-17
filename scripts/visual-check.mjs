@@ -746,6 +746,23 @@ for (let i = 0; i < 40 && !modelSetTo; i++) await sleep(100);
 await page.waitForSelector(".picker-sheet", { state: "detached", timeout: 5000 });
 check("picking a model applies it", modelSetTo === "opencode-go/deepseek-v4.1-flash");
 
+// 13. Web/desktop version screenshots (the same PWA served by the hub).
+await page.setViewportSize({ width: 1280, height: 900 });
+await page.waitForSelector(".chat-shell");
+await sleep(500);
+await shot("31-web-chat.png");
+check("desktop web layout renders the centered chat column", await page.locator(".chat-shell").evaluate((el) => {
+  const rect = el.getBoundingClientRect();
+  return rect.width >= 500 && rect.width <= 700 && rect.height >= 700;
+}));
+await page.locator('button[aria-label="Abrir sessões"]').click();
+await page.waitForSelector(".drawer");
+await page.locator(".drawer .ghost-btn", { hasText: "Todas as sessões" }).click();
+await page.waitForSelector(".sessions-page");
+await sleep(450);
+await shot("32-web-sessions.png");
+check("desktop web layout renders the sessions screen", (await page.locator(".sessions-section").count()) >= 1);
+
 check("no browser console errors", consoleErrors.length === 0);
 if (consoleErrors.length) console.log("console errors:", consoleErrors);
 
