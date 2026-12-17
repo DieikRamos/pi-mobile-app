@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/DieikRamos/pi-mobile-app"><img src="https://img.shields.io/badge/repo-DieikRamos%2Fpi--mobile--app-8b7cf6?logo=github" alt="Repository" /></a>
-  <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.5.6-8b7cf6" alt="Version 0.5.6" /></a>
+  <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.6.0-8b7cf6" alt="Version 0.6.0" /></a>
   <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/release-APK%20download-8b7cf6?logo=android&logoColor=white" alt="Download APK" /></a>
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" />
   <img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2022-339933?logo=node.js&logoColor=white" alt="Node.js 22+" />
@@ -22,7 +22,7 @@
 
 **Pi Mobile** puts your local [`pi`](https://pi.dev) agent in your pocket. A `pi` extension attaches your sessions to a tiny **zero-dependency Node.js hub**, which serves an installable **PWA** and an **Android app** (Capacitor 7). Everything talks over your local network — Wi‑Fi or VPN — with no cloud, no telemetry and no traffic leaving your network.
 
-Watch replies stream, inspect thinking and tool calls live, answer `pi` dialogs from your phone, attach images, open external links, resume saved sessions, use `/` commands and `@file` completion like the `pi` editor, and get a notification when a session finishes — even while the app is in the background.
+Watch replies stream, inspect thinking and tool calls live, answer `pi` dialogs from your phone, attach images, open external links, resume saved sessions, use `/` commands and `@file` completion like the `pi` editor, and control the standalone hub from the terminal. Finish notifications are routed smartly: system notifications while the app is hidden, silent for the session you are viewing, and an in-app toast when another session finishes. Idle hub sessions stop their `pi` process and resume on demand.
 
 > Personal, unofficial project. `pi` is a project by Earendil Works; Pi Mobile's UI was inspired by apps such as Paseo and Rex.
 
@@ -34,7 +34,7 @@ Requires Node.js 22+ and [`pi`](https://pi.dev) installed. No repository clone, 
 pi install git:github.com/DieikRamos/pi-mobile-app
 ```
 
-This tracks `main`, so `pi update --extensions` picks up new commits. To pin this exact release instead, use `pi install git:github.com/DieikRamos/pi-mobile-app@v0.5.6` (pinned tags stay fixed and must be reinstalled with a newer tag).
+This tracks `main`, so `pi update --extensions` picks up new commits. To pin this exact release instead, use `pi install git:github.com/DieikRamos/pi-mobile-app@v0.6.0` (pinned tags stay fixed and must be reinstalled with a newer tag).
 
 Start `pi` in any project and run:
 
@@ -44,14 +44,36 @@ Start `pi` in any project and run:
 
 The extension starts the hub automatically and prints a **scannable terminal QR code**, the phone URL and the 6-character pairing code. Scan the QR or open the URL on your phone on the same Wi‑Fi and pair — the app also has **Scan QR code to pair** (live camera scanner with an image-picker fallback). On Android, the PWA shows an install popup with a **Download APK from GitHub** button (direct asset from [GitHub Releases](https://github.com/DieikRamos/pi-mobile-app/releases/latest)); the APK is not bundled or served by the hub.
 
-- **Update:** run `pi update --extensions` (unpinned installs follow `main`). After an update, run `/reload` inside pi or restart pi to load the new extension code. If you installed a pinned tag such as `@v0.5.6`, run `pi install git:github.com/DieikRamos/pi-mobile-app` once to switch to the unpinned source; future `pi update --extensions` calls will then update it automatically.
+- **Update:** run `pi update --extensions` (unpinned installs follow `main`). After an update, run `/reload` inside pi or restart pi to load the new extension code. If you installed a pinned tag such as `@v0.6.0`, run `pi install git:github.com/DieikRamos/pi-mobile-app` once to switch to the unpinned source; future `pi update --extensions` calls will then update it automatically.
 - **Remove:** `pi remove git:github.com/DieikRamos/pi-mobile-app`.
 - **Private repository note:** if the repository is not public, authenticate `git` on the computer first (`gh auth setup-git`) so Pi can clone it.
 - **Pi package gallery ready:** the root package declares `"keywords": ["pi-package"]`, `pi.extensions`, `pi.changelogPath` and ships the prebuilt PWA (`web/dist`); publish it to npm to make `pi install npm:pi-mobile-app` available in the [Pi package gallery](https://pi.dev/packages).
 
+## Standalone server (without opening pi)
+
+The hub no longer depends on an open `pi` TUI session. Control it from any terminal with the `pi-mobile` command:
+
+```bash
+pi-mobile start            # start the hub in the background on :8787 (prints URLs, code and QR)
+pi-mobile status           # show port, PID, sessions and pairing info
+pi-mobile pair             # print URLs, pairing code and terminal QR again
+pi-mobile stop             # stop the hub and its managed pi processes; stays stopped
+pi-mobile restart          # stop then start
+```
+
+- `start` is idempotent and needs no `pi` session attached: pair from your phone and create sessions directly from the app (the hub spawns `pi --mode rpc` on demand), or open `pi` later and run `/mobile`.
+- `stop` writes a `stopped` marker in the state directory, so a running `pi` extension does not respawn the hub; `pi-mobile start` (or `/mobile` inside pi) clears it and open sessions re-attach automatically.
+- **Idle shutdown:** hub-managed `pi` processes stop after **5 minutes** without activity (`PI_MOBILE_IDLE_TIMEOUT_MS`; `0` disables). The session stays listed as **sleeping** and resumes automatically when you open it or send the next command. Brand-new empty sessions with no saved transcript are dropped.
+- **Command availability:** the package exposes `pi-mobile` via `bin`. From a clone run `npm link` once; for a Pi package install, link it into Pi's bin directory:
+  ```bash
+  ln -sf ~/.pi/agent/git/github.com/DieikRamos/pi-mobile-app/bin/pi-mobile.mjs ~/.pi/agent/bin/pi-mobile
+  ```
+  Or invoke it directly with `node bin/pi-mobile.mjs start` / `node ~/.pi/agent/git/github.com/DieikRamos/pi-mobile-app/bin/pi-mobile.mjs start`.
+
 ## Table of contents
 
 - [Quick install with pi (no clone)](#quick-install-with-pi-no-clone)
+- [Standalone server (without opening pi)](#standalone-server-without-opening-pi)
 - [Screenshots](#screenshots)
   - [Android app / mobile PWA](#android-app--mobile-pwa)
   - [Web version (PWA)](#web-version-pwa)
@@ -134,6 +156,9 @@ The same React application is served by the hub at `http://<computer-ip>:8787` a
     <td align="center" width="50%"><img src="docs/screens/34-android-install-prompt.png" width="260" alt="Android browser install popup with Download APK from GitHub" /><br/><sub><strong>Android browser</strong> — install popup with direct GitHub APK download</sub></td>
     <td align="center" width="50%"><img src="docs/screens/35-android-sessions-apk-cta.png" width="260" alt="Android sessions screen highlights the Get the Android app APK card" /><br/><sub><strong>Keep the APK within reach</strong> — Get the Android app card after Continue in browser</sub></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/screens/36-inapp-notification.png" width="700" alt="Foreground chat showing an in-app notification toast for another session finishing" /><br/><sub><strong>Foreground notifications</strong> — silent for the active session; in-app toast when another session finishes</sub></td>
+  </tr>
 </table>
 
 ## Highlights
@@ -141,7 +166,7 @@ The same React application is served by the hub at `http://<computer-ip>:8787` a
 ### Sessions and chat
 - **Two session kinds** in one app:
   - **Terminal sessions** — you run `pi` normally; the extension attaches the session to the hub and streams events live.
-  - **Hub sessions** — started from the phone via **New session**; the hub spawns `pi --mode rpc` in the chosen folder and speaks RPC to it.
+  - **Hub sessions** — started from the phone via **New session**; the hub spawns `pi --mode rpc` in the chosen folder and speaks RPC to it. Idle hub processes stop after 5 minutes of inactivity and resume automatically when you open the session or send a command; sleeping sessions show a **sleeping** badge.
 - **Token-by-token streaming**, collapsible thinking blocks, full markdown (headings, lists, tables, code blocks with *Copy*, inline code), errors and notices.
 - **Tools** as expandable cards with icon, arguments, live output, status, duration and returned images (e.g. `read` on a PNG).
 - **Full control**: send prompts, *steer* while running, abort, compact context and close hub sessions.
@@ -171,9 +196,10 @@ The same React application is served by the hub at `http://<computer-ip>:8787` a
 ### Background and notifications
 - **Sessions run on your computer**, not on the phone: minimizing the app, switching apps, locking the screen or losing connectivity does not stop `pi`. When you return, the app reconnects and re-syncs the transcript.
 - **Notification when a session finishes**: the hub queues a title + reply/error preview and broadcasts it to connected apps.
-  - App in foreground: instant toast.
-  - Android in background: a foreground service (`BackgroundWatchService`, `dataSync`) polls the queue every 3 s and posts a **system notification** on the “Pi sessions” channel, sharing a cursor to avoid duplicates.
-  - PWA: toast; with a hidden tab and permission, the browser `Notification` API.
+  - App visible, currently viewing the session that finished: **silent** (no toast — the reply is already on screen).
+  - App visible, another session finished: **in-app toast** in the corner.
+  - App in background (Android): a foreground service (`BackgroundWatchService`, `dataSync`) polls the queue every 3 s and posts a **system notification** on the “Pi sessions” channel, sharing a cursor to avoid duplicates.
+  - App in background (PWA): with a hidden tab and permission, the browser `Notification` API; otherwise the toast is shown when the app is visible and the session is not active.
   - On reconnect, missed notifications are fetched via `notifications_since`.
 
 ### Visual design
@@ -327,14 +353,14 @@ In the native app, the pairing screen asks for the computer address (`http://<la
 ## Notifications and background
 
 ### Where sessions run
-- **Hub sessions** run as `pi --mode rpc` child processes of the hub; they keep running as long as the hub is alive, even with no app connected (the e2e test disconnects the app, waits for the reply and reconnects).
+- **Hub sessions** run as `pi --mode rpc` child processes of the hub; they keep running while active, even with no app connected (the e2e test disconnects the app, waits for the reply and reconnects). After **5 minutes** without activity (`PI_MOBILE_IDLE_TIMEOUT_MS`) an idle hub process is stopped and its session becomes **sleeping** — still listed in the app and saved sessions, and resumed automatically when opened or on the next command. Busy sessions and sessions waiting on a dialog are never stopped.
 - **Terminal sessions** belong to the `pi` process on the computer; the hub only relays events. They also keep running regardless of the phone.
 - When you return to the app, the WS reconnects, re-subscribes to the session and receives an updated transcript snapshot.
 
 ### How the finish notification is created
 1. When a run finishes (non-aborted `agent_settled`), the hub creates a notification with a monotonic `seq`, `sessionId`, `sessionName`, `title` (`Session "name" finished` or `... finished with an error`), `body` (preview of the last reply or error), `kind` (`finished`/`error`) and `at`.
 2. The hub keeps the latest 200 notifications and broadcasts `{type:"notification", notification}` to all connected apps.
-3. In an open app this becomes a toast; with a hidden PWA tab and granted permission, it becomes a browser `Notification`.
+3. In a visible app, a notification is shown as an in-app toast **only when `sessionId` is not the active session**; the active session finishing stays silent. When the app is hidden, it becomes a system notification (Android `PiBackground.notify` or browser `Notification` with permission). The cursor still advances so the same finish is not replayed later.
 4. The hub also exposes `GET /notifications?token=...&after=<seq>` (and `baseline=1`) for the Android service.
 5. The APK's `BackgroundWatchService` enters the foreground when the app goes to the background, polls the queue every 3 s, posts the system notification and advances a cursor in `SharedPreferences` shared with JS (avoiding duplicates). When you return to the app, the service stops and the WS reconnects; `notifications_since` catches up on anything missed.
 6. On reconnect the app sends `notifications_since {after}` (using the `notificationCursor` from `hello` to initialize on a fresh install) and receives `{type:"notifications", cursor, notifications}`.
@@ -357,6 +383,7 @@ In the native app, the pairing screen asks for the computer address (`http://<la
 | `PI_MOBILE_HOST` | `0.0.0.0` | Hub listen interface |
 | `PI_MOBILE_STATE_DIR` | `~/.pi/agent/mobile-bridge` | State directory (token, `state.json`, log) |
 | `PI_MOBILE_HUB_PATH` | `<repo>/hub/hub.mjs` | Hub path used by the extension |
+| `PI_MOBILE_IDLE_TIMEOUT_MS` | `300000` (5 min) | Stop idle hub-managed `pi` processes after this time; `0` disables. Sleeping sessions resume automatically. |
 | `PI_MOBILE_PI_BIN` | pi wrapper / `pi` on PATH | Binary used for managed sessions |
 | `PI_MOBILE_MANAGED` | — | Set by the hub on child `pi --mode rpc` processes; the extension does not attach to them |
 | `PI_MOBILE_EXTRA_EXTENSION` | — | Loads extra extensions in hub sessions (used by tests) |
@@ -385,6 +412,9 @@ In the native app, the pairing screen asks for the computer address (`http://<la
 ```bash
 npm run build          # build web/dist (tsc + Vite)
 npm run hub            # run hub manually (port 8787)
+npm run hub:start      # start hub via the pi-mobile CLI (no pi needed)
+npm run hub:stop       # stop hub and keep it stopped
+npm run hub:status     # show standalone hub status and pairing info
 npm run dev:web        # Vite dev server (proxies /ws and /health → 8787)
 npm run apk            # build Android APK (Capacitor + Gradle)
 npm run icons          # generate PWA icons from the brand SVG
@@ -395,10 +425,12 @@ npm run icons:android  # generate Android icons from the SVG
 
 | Script | Checks | Coverage |
 | --- | --- | --- |
-| `npm run test:visual` | **47** | Isolated hub + deterministic simulated extension: pairing, QR scanner auto-pair, active and saved sessions, chat, streaming, abort, dialogs, new session, `/` commands, `@` files, `/resume`, `/model`, images, links, lightbox, notification toast, desktop web layout checks (persistent sidebar, wide chat, multi-column sessions, connect-pi guide, QR code), GitHub APK redirect, Android install popup and Android sessions APK CTA checks. Generates `docs/screens/`. |
+| `npm run test:visual` | **49** | Isolated hub + deterministic simulated extension: pairing, QR scanner auto-pair, active and saved sessions, chat, streaming, abort, dialogs, new session, `/` commands, `@` files, `/resume`, `/model`, images, links, lightbox, foreground notification routing (silent active session, toast for another session), desktop web layout checks (persistent sidebar, wide chat, multi-column sessions, connect-pi guide, QR code), GitHub APK redirect, Android install popup and Android sessions APK CTA checks. Generates `docs/screens/`. |
 | `npm run test:e2e` | **61** | Real `pi` in RPC mode + real model: hub auto-start, attach, prompt, images through the extension and managed RPC, recovery after killing the hub, managed sessions, real dialogs, commands/models/thinking/files, saved sessions, `/notifications` endpoint, a session continuing with no app connected and finish notification. |
-| `npm run test:browser` | **23** | Real mobile Chrome against hub + real `pi`: creates a session, `@`, `/name`, `/model`, attaches a real image via the composer, sends a prompt to the real model and gets a reply, checks `/resume`, `/imgtest` with image + link, finish toast, real dialogs, closes the session. Generates extra screenshots. |
+| `npm run test:browser` | **23** | Real mobile Chrome against hub + real `pi`: creates a session, `@`, `/name`, `/model`, attaches a real image via the composer, sends a prompt to the real model and gets a reply, checks `/resume`, `/imgtest` with image + link, active-session finish stays silent, real dialogs, closes the session. Generates extra screenshots. |
 | `npm run test:native` | **7** | Simulated Capacitor native origin (`http://localhost`) against a cross-origin hub: CORS, pairing, `PiBackground` plugin (configure, permission, `openUrl`, `notify` while hidden, shared cursor). |
+| `npm run test:cli` | **20** | `pi-mobile start/status/stop/restart`: standalone hub with no `pi` session, pairing, `create_session` from the app, idempotent start, stopped marker blocks extension respawn, extension reconnects after CLI start. |
+| `npm run test:idle` | **14** | Real hub + `pi`: managed session sleeps after idle timeout (process terminated, sleeping summary, saved list), auto-resumes on command or subscribe with the same session id and transcript, empty never-persisted session dropped with its process, close terminates the process. |
 
 The e2e and browser tests use the model configured in your `pi` and a single short call per step; run them with `pi` authenticated. Tests aim to be deterministic and quick (a few minutes total).
 
@@ -445,7 +477,9 @@ pi-mobile-app/
 | Attached image is not seen by the model | Confirm the selected model accepts images (`input: ["text","image"]`). `pi` warns when a model does not support images; the attachment still shows in the transcript. |
 | No finish notification on Android | Grant notification permission (Android 13+) in app settings; disable battery optimizations for Pi Mobile; open the app at least once after pairing (the service is configured on connect). If the app is force-stopped the service dies — sessions keep running on the hub and sync on reopen. |
 | Duplicate or repeated notifications | The cursor is shared between app and service; if the hub restarts the queue restarts and the cursor resets automatically. |
-| Port 8787 already in use | Run on another port: `PI_MOBILE_PORT=9797 node hub/hub.mjs` and also set `PI_MOBILE_PORT=9797` in the extension/`pi` environment. |
+| Port 8787 already in use | Run on another port: `pi-mobile start --port 9797` (or `PI_MOBILE_PORT=9797 node hub/hub.mjs`) and also set `PI_MOBILE_PORT=9797` in the extension/`pi` environment. |
+| Hub keeps starting after `stop` | Make sure you used `pi-mobile stop` (it writes the `stopped` marker); starting it again with `pi-mobile start` or `/mobile` clears the marker. |
+| Hub session stopped by itself | It was idle for `PI_MOBILE_IDLE_TIMEOUT_MS` (5 min default). It stays listed as **sleeping**; open it from the app or send a message to resume automatically. Set `PI_MOBILE_IDLE_TIMEOUT_MS=0` to disable idle shutdown. |
 | PWA shows an old screen after updating | Reload with cache cleared or unregister the service worker; after `npm run build` the hub already serves the new files. |
 | `/mobile` is not available in `pi` | Run `node scripts/install-extension.mjs` and restart `pi`; check the `extensions` field in `~/.pi/agent/settings.json`. |
 | Saved sessions list is empty | Check `PI_CODING_AGENT_SESSION_DIR` / `~/.pi/agent/sessions`; sessions with no messages are hidden. |
@@ -453,7 +487,7 @@ pi-mobile-app/
 ## Known limitations
 
 - **Dialogs in terminal sessions**: `pi` handles dialogs inside the TUI process; the extension cannot intercept them. They stay in the terminal and the app shows a notice. Use **New session** from the phone to answer dialogs in the app.
-- **Hub sessions** live while the hub is running (the hub terminates child processes when it exits). They are saved as normal `pi` sessions under `~/.pi/agent/sessions` and can be resumed later in the terminal (`/resume`) or from **Saved sessions** in the app.
+- **Hub sessions** are owned by the hub and stored as normal `pi` sessions under `~/.pi/agent/sessions`. Idle processes are stopped after 5 minutes (`PI_MOBILE_IDLE_TIMEOUT_MS`) and appear as **sleeping**; the hub resumes them on demand. Running `pi-mobile stop` or closing the hub terminates managed children, and sessions remain available from **Saved sessions**/`/resume`.
 - **Saved sessions**: the hub reads `~/.pi/agent/sessions` (or `PI_CODING_AGENT_SESSION_DIR`), grouping by folder; sessions from other folders appear on the home screen and can be opened.
 - **`@files`**: index capped at ~5000 files, skipping `node_modules`, `dist`, `build` etc. and `.gitignore` in git repositories.
 - **Images in prompts**: up to 4 images per message in the app (max 20 MB each at the source), PNG/JPEG/WebP/GIF; large images are resized to up to 1600 px and recompressed on the device. The selected model must accept image input.
@@ -484,7 +518,7 @@ Contributions are very welcome! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
 ## Changelog
 
-Full version history is in [`CHANGELOG.md`](CHANGELOG.md). Latest version: **0.5.6** (in-app QR scanner with auto-pairing; QR codes in terminal `/mobile` and desktop pairing; highlighted Android APK CTA after Continue in browser; one-command `pi install` package with prebuilt PWA; install popup and GitHub Releases APK download; desktop web layout and connect-pi guide; English UI and docs; native links, background sessions, finish notifications, images and attachments, `/` commands, `@files`, saved sessions).
+Full version history is in [`CHANGELOG.md`](CHANGELOG.md). Latest version: **0.6.0** (standalone `pi-mobile` start/stop/status/pair CLI without opening pi; idle shutdown of hub-managed pi processes with automatic resume; foreground notification routing — silent for the active session, in-app toast for another session, system notifications in background; in-app QR scanner with auto-pairing; highlighted Android APK CTA; one-command `pi install` package with prebuilt PWA; desktop web layout; English UI and docs).
 
 ## License
 

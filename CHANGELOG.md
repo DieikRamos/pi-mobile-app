@@ -6,10 +6,45 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-17
+
+### Added
+- **Standalone server CLI**: `bin/pi-mobile.mjs` (package `bin` as `pi-mobile`,
+  with `npm run hub:start/hub:stop/hub:status`) supports `start`, `stop`,
+  `restart`, `status` and `pair`. The hub runs without opening `pi`: it prints
+  URLs, pairing code and terminal QR, serves the PWA and starts managed
+  sessions from the app on demand.
+- **Stop marker**: `pi-mobile stop` writes `stopped` in the state directory so
+  a running pi extension will not respawn the hub; `pi-mobile start` or
+  `/mobile` clears it and open extension sessions re-attach automatically.
+- **Idle shutdown for hub-managed sessions**: idle `pi --mode rpc` processes
+  are terminated after `PI_MOBILE_IDLE_TIMEOUT_MS` (default 5 minutes; `0`
+  disables). The session stays listed as **sleeping** and resumes automatically
+  when opened in the app or on the next command, keeping the same id and
+  transcript. Empty never-persisted sessions are dropped; busy sessions and
+  sessions waiting on a dialog are never stopped. Includes forced kill fallback
+  for graceful shutdown.
+- **Foreground notification routing**: with the app hidden, finish
+  notifications use the system notification path; with the app visible, the
+  currently viewed session finishing is silent, while another session's finish
+  shows an in-app toast. Cursor still advances so old notifications are not
+  replayed. Screenshot `docs/screens/36-inapp-notification.png` (desktop toast
+  positioned in the chat corner).
+- New tests: `npm run test:cli` (20 checks) and `npm run test:idle` (14
+  checks); visual suite now 49 checks.
+
 ### Changed
-- README quick install now uses the unpinned git Pi package
+- Version **0.6.0** (`versionCode 12` / `versionName "0.6.0"`); the root package
+  includes `bin/` and declares the `pi-mobile` bin. Android APK rebuilt with
+  the updated web bundle.
+- Sleeping sessions show a **sleeping** badge in session lists; open chat shows
+  a sleeping status until resumed.
+- Hub shutdown and explicit session close stop managed children (SIGTERM with
+  SIGKILL fallback); sleeping processes are waited on before respawning to
+  avoid duplicate session locks.
+- README quick install uses the unpinned git Pi package
   (`pi install git:github.com/DieikRamos/pi-mobile-app`) so
-  `pi update --extensions` follows `main`; pinned tags are documented as fixed.
+  `pi update --extensions` follows `main`; pinned tags stay fixed.
 
 ## [0.5.6] - 2026-12-17
 
@@ -215,7 +250,8 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.6...HEAD
+[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.6...v0.6.0
 [0.5.6]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.5...v0.5.6
 [0.5.5]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.3...v0.5.4

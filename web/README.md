@@ -19,6 +19,9 @@ The web version of Pi Mobile is an **installable PWA** built with **React 19 + V
     <td align="center" width="50%"><img src="../docs/screens/35-android-sessions-apk-cta.png" width="260" alt="Android sessions screen highlights the Get the Android app APK card" /><br/><sub><strong>Get the Android app</strong> — highlighted APK card after Continue in browser</sub></td>
   </tr>
   <tr>
+    <td align="center" colspan="2"><img src="../docs/screens/36-inapp-notification.png" width="700" alt="Foreground chat showing an in-app notification toast for another session finishing" /><br/><sub><strong>Foreground notifications</strong> — silent for the active session; toast when another session finishes</sub></td>
+  </tr>
+  <tr>
     <td align="center" width="50%"><img src="../docs/screens/16-slash-commands.png" width="200" alt="Slash command palette" /><br/><sub><strong><code>/</code> commands</strong></sub></td>
     <td align="center" width="50%"><img src="../docs/screens/30-real-custom-image-link.png" width="200" alt="Custom message with image and link" /><br/><sub><strong>Images and links</strong></sub></td>
   </tr>
@@ -33,8 +36,9 @@ Screenshots in `../docs/screens/` are generated automatically by `npm run test:v
 - Live chat with streaming, collapsible reasoning, markdown, copyable code blocks, tables, images and clickable links.
 - Expandable tool cards with live output and result images.
 - Composer with `/` palettes (pi commands + app shortcuts) and `@` (project files), image attachments (gallery/camera, paste, drag-and-drop), up to 4 images per message.
-- Extension dialogs (`confirm`, `select`, `input`, `editor`) in hub sessions and toasts for `notify` and session completion.
-- Notifications: in-app toast while open; browser `Notification` when the tab is hidden with permission; catch-up of missed notifications on reconnect.
+- Extension dialogs (`confirm`, `select`, `input`, `editor`) in hub sessions and toasts for `notify`.
+- **Notification routing**: session finish is silent when the app is visible and that session is active; another session finishing shows an in-app toast; a hidden app/tab uses the system `Notification` path (browser permission or Android `PiBackground`). Missed notifications catch up on reconnect.
+- **Sleeping hub sessions**: after 5 minutes idle (`PI_MOBILE_IDLE_TIMEOUT_MS`) a hub-managed session's `pi` process is stopped and the session shows a **sleeping** badge; opening it in the app, subscribing or sending a command resumes it automatically with the same transcript.
 - **QR scanner pairing**: **Scan QR code to pair** reads the terminal/desktop QR with the live camera (Android app; browsers with camera access) or decodes a chosen QR image, then fills address/code and connects automatically.
 - **Android browser install popup**: opening the PWA on Android shows a popup offering **Download APK from GitHub** (direct release asset) or **Continue in browser**; after continuing, the sessions screen keeps a highlighted **Get the Android app** card with an **APK** button (and the sessions drawer has a download link).
 - **Desktop-first layout on large screens**: persistent sessions sidebar and wide conversation column in chat; host/new-session rail, active sessions and saved sessions side by side on the sessions screen.
@@ -117,9 +121,11 @@ npm --prefix web run preview
 ## Tests covering the web version
 
 ```bash
-npm run test:visual    # 47 checks — mobile UI, desktop layout, QR scanner/code, GitHub APK redirect/link, Android install popup and Android APK CTA (docs/screens/31-web-*.png, 32-web-*.png, 33-web-pairing.png, 34-android-install-prompt.png, 35-android-sessions-apk-cta.png)
+npm run test:visual    # 49 checks — mobile UI, desktop layout, QR scanner/code, foreground notification routing, GitHub APK redirect/link, Android install popup and Android APK CTA (docs/screens/31-web-*.png … 36-inapp-notification.png)
 npm run test:browser   # 23 checks — real mobile Chrome against hub + real pi
 npm run test:native    # 7 checks  — Capacitor native origin + PiBackground plugin
+npm run test:cli       # 20 checks — standalone pi-mobile server CLI
+npm run test:idle      # 14 checks — idle hub-managed session shutdown/resume
 ```
 
 See the full test matrix and each test's details in the [main README](../README.md#development-and-tests).
