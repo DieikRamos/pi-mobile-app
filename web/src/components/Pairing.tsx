@@ -50,11 +50,11 @@ export function Pairing({
     if (busy) return;
     const baseUrl = normalizeHost(host);
     if (!baseUrl) {
-      setErr("Endereço inválido. Exemplo: http://192.168.0.10:8787");
+      setErr("Invalid address. Example: http://192.168.0.10:8787");
       return;
     }
     if (!token.trim()) {
-      setErr("Digite o código de pareamento mostrado por /mobile no pi.");
+      setErr("Enter the pairing code shown by /mobile in pi.");
       return;
     }
     setBusy(true);
@@ -65,7 +65,7 @@ export function Pairing({
       if (!data || data.service !== "pi-mobile-hub") throw new Error("not-hub");
     } catch {
       setBusy(false);
-      setErr("Não encontrei o Pi Mobile nesse endereço. Confira o IP e se o pi está rodando no computador.");
+      setErr("Could not find Pi Mobile at that address. Check the IP and that pi is running on the computer.");
       return;
     }
     onConnect({ baseUrl, token: token.trim() });
@@ -78,11 +78,11 @@ export function Pairing({
           <LogoMark size={76} />
         </div>
         <h1 className="pairing-title">Pi Mobile</h1>
-        <p className="pairing-sub">Seu pi local, no seu bolso.</p>
+        <p className="pairing-sub">Your local pi, in your pocket.</p>
 
         <form className="pairing-form" onSubmit={submit}>
           <label className="field">
-            <span className="field-label">Endereço do computador</span>
+            <span className="field-label">Computer address</span>
             <input
               className="field-input mono"
               value={host}
@@ -95,7 +95,7 @@ export function Pairing({
             />
           </label>
           <label className="field">
-            <span className="field-label">Código de pareamento</span>
+            <span className="field-label">Pairing code</span>
             <input
               className="field-input code-input mono"
               value={token}
@@ -117,19 +117,19 @@ export function Pairing({
 
           <button type="submit" className="primary-btn" disabled={busy}>
             {busy ? <Loader2 size={18} className="spin" /> : null}
-            <span>{busy ? "Conectando…" : "Conectar"}</span>
+            <span>{busy ? "Connecting…" : "Connect"}</span>
             {!busy && <ArrowRight size={17} />}
           </button>
         </form>
 
         <p className="pairing-hint">
-          No computador, rode <code>pi</code> e digite <code>/mobile</code>. O terminal mostra o endereço e o código.
-          Os dois precisam estar na mesma rede Wi-Fi.
+          On the computer, run <code>pi</code> and type <code>/mobile</code>. The terminal shows the address and code.
+          Both devices must be on the same Wi-Fi network.
         </p>
 
         {!isNativeShell() && (
           <a className="apk-link" href="/pi-mobile.apk" download>
-            <Smartphone size={14} /> Baixar app Android (APK)
+            <Smartphone size={14} /> Download Android app (APK)
           </a>
         )}
       </div>

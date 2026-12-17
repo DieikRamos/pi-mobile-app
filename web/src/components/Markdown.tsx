@@ -43,9 +43,9 @@ export function Markdown({ text }: { text: string }) {
     if (!button) return;
     const code = button.closest(".code-block")?.querySelector("code")?.textContent ?? "";
     const ok = await copyText(code);
-    const original = button.dataset.label || button.textContent || "Copiar";
+    const original = button.dataset.label || button.textContent || "Copy";
     button.dataset.label = original;
-    button.textContent = ok ? "Copiado" : "Falhou";
+    button.textContent = ok ? "Copied" : "Failed";
     button.classList.toggle("copied", ok);
     window.setTimeout(() => {
       button.textContent = original;

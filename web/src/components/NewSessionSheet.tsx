@@ -54,7 +54,7 @@ export function NewSessionSheet({
     if (busy) return;
     const target = cwd.trim();
     if (!target) {
-      setError("Escolha um projeto ou digite a pasta onde o pi deve rodar.");
+      setError("Pick a project or type the folder where pi should run.");
       return;
     }
     setBusy(true);
@@ -66,20 +66,20 @@ export function NewSessionSheet({
       return;
     }
     setBusy(false);
-    setError(result.error || "Não foi possível iniciar a sessão.");
+    setError(result.error || "Could not start the session.");
   };
 
   return (
     <div className="sheet-root">
       <div className="scrim" onClick={() => !busy && onClose()} />
-      <section className="sheet" role="dialog" aria-modal="true" aria-label="Nova sessão">
+      <section className="sheet" role="dialog" aria-modal="true" aria-label="New session">
         <div className="sheet-handle" />
         <header className="sheet-head">
           <div>
-            <h2>Nova sessão</h2>
-            <p>O pi roda no computador e você controla tudo por aqui — inclusive aprovações.</p>
+            <h2>New session</h2>
+            <p>Pi runs on the computer and you control everything from here — including approvals.</p>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} disabled={busy} aria-label="Fechar">
+          <button type="button" className="icon-btn" onClick={onClose} disabled={busy} aria-label="Close">
             <X size={18} />
           </button>
         </header>
@@ -87,7 +87,7 @@ export function NewSessionSheet({
         <div className="sheet-body">
           {projects.length > 0 && (
             <div className="project-block">
-              <div className="field-label">Projetos recentes</div>
+              <div className="field-label">Recent projects</div>
               <div className="project-list">
                 {projects.map((project) => {
                   const selected = cwd === project.path;
@@ -115,12 +115,12 @@ export function NewSessionSheet({
           )}
 
           <label className="field">
-            <span className="field-label">Pasta do projeto</span>
+            <span className="field-label">Project folder</span>
             <input
               className="field-input mono"
               value={cwd}
               onChange={(event) => setCwd(event.target.value)}
-              placeholder="~/code-projects/meu-app"
+              placeholder="~/code-projects/my-app"
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
@@ -129,12 +129,12 @@ export function NewSessionSheet({
           </label>
 
           <label className="field">
-            <span className="field-label">Nome da sessão (opcional)</span>
+            <span className="field-label">Session name (optional)</span>
             <input
               className="field-input"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="ex.: refactor auth"
+              placeholder="e.g. refactor auth"
               disabled={busy}
             />
           </label>
@@ -148,7 +148,7 @@ export function NewSessionSheet({
 
           <button type="button" className="primary-btn" disabled={busy} onClick={() => void submit()}>
             {busy ? <Loader2 size={18} className="spin" /> : <Play size={16} fill="currentColor" />}
-            <span>{busy ? "Iniciando pi…" : "Iniciar sessão"}</span>
+            <span>{busy ? "Starting pi…" : "Start session"}</span>
           </button>
         </div>
       </section>

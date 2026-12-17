@@ -1,25 +1,25 @@
 import type { CommandInfo } from "../types";
 
 export const BUILTIN_COMMANDS: CommandInfo[] = [
-  { name: "new", description: "Iniciar uma nova sessão nesta pasta", source: "builtin" },
-  { name: "resume", description: "Abrir uma sessão salva desta pasta", source: "builtin" },
-  { name: "model", description: "Trocar o modelo da sessão", source: "builtin" },
-  { name: "thinking", description: "Ajustar o nível de raciocínio", source: "builtin" },
-  { name: "compact", description: "Compactar o contexto (opcional: instruções)", source: "builtin" },
-  { name: "name", description: "Renomear a sessão: /name <nome>", source: "builtin" },
-  { name: "abort", description: "Interromper a execução atual", source: "builtin" },
+  { name: "new", description: "Start a new session in this folder", source: "builtin" },
+  { name: "resume", description: "Open a saved session from this folder", source: "builtin" },
+  { name: "model", description: "Change the session model", source: "builtin" },
+  { name: "thinking", description: "Adjust the thinking level", source: "builtin" },
+  { name: "compact", description: "Compact the context (optional: instructions)", source: "builtin" },
+  { name: "name", description: "Rename the session: /name <name>", source: "builtin" },
+  { name: "abort", description: "Abort the current run", source: "builtin" },
 ];
 
 export const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 
 export const THINKING_DESCRIPTIONS: Record<string, string> = {
-  off: "sem raciocínio",
-  minimal: "quase nenhum",
-  low: "rápido",
-  medium: "equilibrado",
-  high: "mais raciocínio",
-  xhigh: "raciocínio estendido",
-  max: "máximo suportado",
+  off: "no thinking",
+  minimal: "barely any",
+  low: "fast",
+  medium: "balanced",
+  high: "more thinking",
+  xhigh: "extended thinking",
+  max: "maximum supported",
 };
 
 export function mergeCommands(...lists: CommandInfo[][]): CommandInfo[] {

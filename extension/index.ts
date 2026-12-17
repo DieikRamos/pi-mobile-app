@@ -100,7 +100,7 @@ async function ensureHub(): Promise<HubState> {
     });
     child.unref();
   } catch (err) {
-    throw new Error(`não foi possível iniciar o hub: ${(err as Error).message}`);
+    throw new Error(`could not start the hub: ${(err as Error).message}`);
   }
 
   for (let i = 0; i < 40; i++) {
@@ -114,7 +114,7 @@ async function ensureHub(): Promise<HubState> {
       return { port: DEFAULT_PORT, token: "" };
     }
   }
-  throw new Error("o hub não respondeu a tempo");
+  throw new Error("the hub did not respond in time");
 }
 
 function localLanUrls(port: number): string[] {
@@ -284,7 +284,7 @@ async function connectBridge() {
     if (!activeSessionActive()) return;
 
     const SocketImpl: any = (globalThis as any).WebSocket;
-    if (!SocketImpl) throw new Error("WebSocket indisponível neste runtime Node");
+    if (!SocketImpl) throw new Error("WebSocket unavailable in this Node runtime");
 
     const socket = new SocketImpl(`ws://127.0.0.1:${hubPort}/ext?token=${encodeURIComponent(hubToken)}`);
     ws = socket;
@@ -367,16 +367,16 @@ const ALLOWED_IMAGE_MIME = new Set(["image/png", "image/jpeg", "image/webp", "im
 
 function parsePromptImages(raw: any): Array<{ type: "image"; data: string; mimeType: string }> {
   if (raw === undefined || raw === null) return [];
-  if (!Array.isArray(raw)) throw new Error("Anexos de imagem inválidos");
-  if (raw.length > 8) throw new Error("Muitas imagens (máximo 8)");
+  if (!Array.isArray(raw)) throw new Error("Invalid image attachments");
+  if (raw.length > 8) throw new Error("Too many images (maximum 8)");
   return raw.map((item: any) => {
-    if (!item || typeof item !== "object") throw new Error("Imagem inválida");
+    if (!item || typeof item !== "object") throw new Error("Invalid image");
     let mimeType = typeof item.mimeType === "string" ? item.mimeType.toLowerCase() : "image/png";
     if (mimeType === "image/jpg") mimeType = "image/jpeg";
-    if (!ALLOWED_IMAGE_MIME.has(mimeType)) throw new Error(`Formato de imagem não suportado: ${mimeType}`);
+    if (!ALLOWED_IMAGE_MIME.has(mimeType)) throw new Error(`Unsupported image format: ${mimeType}`);
     const data = typeof item.data === "string" ? item.data.replace(/\s+/g, "") : "";
-    if (!data || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new Error("Dados da imagem inválidos");
-    if (data.length > 12 * 1024 * 1024) throw new Error("Imagem muito grande");
+    if (!data || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new Error("Invalid image data");
+    if (data.length > 12 * 1024 * 1024) throw new Error("Image too large");
     return { type: "image", data, mimeType };
   });
 }
@@ -385,7 +385,7 @@ async function handleCommand(msg: any) {
   const id = String(msg.id || "");
   const command = msg.command || {};
   const ctx = activeCtx;
-  if (!ctx) return cmdResult(id, false, "Sessão encerrada");
+  if (!ctx) return cmdResult(id, false, "Session ended");
   try {
     switch (command.name) {
       case "ping":
@@ -401,11 +401,11 @@ async function handleCommand(msg: any) {
           break;
         }
         if (!text.trim() && images.length === 0) {
-          cmdResult(id, false, "Mensagem vazia");
+          cmdResult(id, false, "Empty message");
           break;
         }
         if (!sendUserMessageFn) {
-          cmdResult(id, false, "Extensão indisponível");
+          cmdResult(id, false, "Extension unavailable");
           break;
         }
         const busy = !ctx.isIdle();
@@ -456,12 +456,12 @@ async function handleCommand(msg: any) {
         const available = ctx.modelRegistry?.getAvailable?.() || [];
         const model = available.find((m: any) => m.provider === provider && m.id === modelId);
         if (!model) {
-          cmdResult(id, false, "Modelo não disponível nesta sessão");
+          cmdResult(id, false, "Model not available in this session");
           break;
         }
         const ok = await piApi?.setModel(model);
         if (!ok) {
-          cmdResult(id, false, "Sem autenticação para esse modelo");
+          cmdResult(id, false, "No authentication for this model");
           break;
         }
         const patch = { model: { provider, id: modelId, name: model.name || modelId } };
@@ -473,7 +473,7 @@ async function handleCommand(msg: any) {
       case "set_name": {
         const name = typeof command.sessionName === "string" ? command.sessionName.trim() : "";
         if (!name) {
-          cmdResult(id, false, "Informe um nome para a sessão");
+          cmdResult(id, false, "Provide a session name");
           break;
         }
         piApi?.setSessionName(name);
@@ -485,7 +485,7 @@ async function handleCommand(msg: any) {
       case "set_thinking_level": {
         const level = typeof command.level === "string" ? command.level.toLowerCase() : "";
         if (!level) {
-          cmdResult(id, false, "Informe o nível de raciocínio");
+          cmdResult(id, false, "Provide a thinking level");
           break;
         }
         piApi?.setThinkingLevel(level as any);
@@ -496,7 +496,7 @@ async function handleCommand(msg: any) {
         break;
       }
       default:
-        cmdResult(id, false, `Comando desconhecido: ${command.name}`);
+        cmdResult(id, false, `Unknown command: ${command.name}`);
     }
   } catch (err) {
     cmdResult(id, false, (err as Error).message || String(err));
@@ -514,7 +514,7 @@ export default function (pi: ExtensionAPI) {
   sendUserMessageFn = (content, options) => pi.sendUserMessage(content, options);
 
   pi.registerCommand("mobile", {
-    description: "Mostra o link e o código para abrir a sessão no celular (Pi Mobile)",
+    description: "Show the link and code to open the session on your phone (Pi Mobile)",
     handler: async (_args, ctx) => {
       try {
         activeCtx = ctx;
@@ -526,12 +526,12 @@ export default function (pi: ExtensionAPI) {
         const code = state.pairCode || state.token.slice(0, 6).toUpperCase();
         const urls = state.lanUrls && state.lanUrls.length ? state.lanUrls : localLanUrls(state.port);
         const lines = [
-          "📱 Pi Mobile — abra no celular conectado à mesma rede Wi-Fi:",
+          "📱 Pi Mobile — open on your phone connected to the same Wi-Fi network:",
           ...(urls.length
             ? urls.slice(0, 3).map((u) => `${u}/#pair=${code}`)
             : [`http://127.0.0.1:${state.port}/#pair=${code}`]),
           "",
-          `Código de pareamento: ${code}`,
+          `Pairing code: ${code}`,
         ];
         ctx.ui.notify(lines.join("\n"), "info");
       } catch (err) {

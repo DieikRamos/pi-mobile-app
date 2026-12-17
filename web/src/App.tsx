@@ -59,7 +59,7 @@ function Connected({
       <Pairing
         initialHost={conn.baseUrl}
         initialToken={conn.token}
-        error="O código não foi aceito pelo pi. Confira o código mostrado por /mobile."
+        error="The code was not accepted by pi. Check the code shown by /mobile."
         onConnect={onConnect}
       />
     );

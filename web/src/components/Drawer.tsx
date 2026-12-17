@@ -39,13 +39,13 @@ export function Drawer({
   return (
     <div className="drawer-root">
       <div className="scrim" onClick={onClose} />
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label="Sessões">
+      <aside className="drawer" role="dialog" aria-modal="true" aria-label="Sessions">
         <div className="drawer-head">
           <div className="brand-row small">
             <LogoMark size={30} />
             <Wordmark />
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Fechar">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
             <X size={18} />
           </button>
         </div>
@@ -59,7 +59,7 @@ export function Drawer({
             compact
           />
           <div className="section-head">
-            <h2>Sessões ativas</h2>
+            <h2>Active sessions</h2>
             <span className="count-chip">{sessions.length}</span>
           </div>
           {sessions.length > 0 ? (
@@ -73,7 +73,7 @@ export function Drawer({
             />
           ) : (
             <div className="drawer-empty">
-              Nenhuma sessão ativa. Rode <code>pi</code> e digite <code>/mobile</code> no computador.
+              No active sessions. Run <code>pi</code> and type <code>/mobile</code> on the computer.
             </div>
           )}
         </div>
@@ -87,11 +87,11 @@ export function Drawer({
               onNewSession();
             }}
           >
-            <Plus size={15} /> Nova sessão
+            <Plus size={15} /> New session
           </button>
           {detail?.managed && (
             <button type="button" className="ghost-btn danger" onClick={onEndSession}>
-              <Power size={14} /> Encerrar sessão
+              <Power size={14} /> End session
             </button>
           )}
           <button
@@ -102,7 +102,7 @@ export function Drawer({
               onClose();
             }}
           >
-            <LayoutGrid size={15} /> Todas as sessões
+            <LayoutGrid size={15} /> All sessions
           </button>
         </div>
       </aside>

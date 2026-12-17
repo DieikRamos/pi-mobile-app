@@ -9,11 +9,11 @@ if [ -z "${JAVA_HOME:-}" ] && [ -d "$HOME/.local/share/jdk21" ]; then
   export JAVA_HOME="$HOME/.local/share/jdk21"
 fi
 if [ -z "${JAVA_HOME:-}" ]; then
-  echo "JAVA_HOME não definido (Capacitor 7 precisa de JDK 21)." >&2
+  echo "JAVA_HOME is not set (Capacitor 7 needs JDK 21)." >&2
   exit 1
 fi
 
-echo "▶ ícones Android"
+echo "▶ Android icons"
 node scripts/gen-android-icons.mjs
 echo "▶ build web"
 npm --prefix web run build

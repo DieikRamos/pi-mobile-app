@@ -42,7 +42,7 @@ export function DialogPrompt({
     const result = await onRespond(response);
     if (!result.ok) {
       setBusy(false);
-      setError(result.error || "Não foi possível responder.");
+      setError(result.error || "Could not respond.");
     }
   };
 
@@ -52,15 +52,15 @@ export function DialogPrompt({
   return (
     <div className="dialog-root">
       <div className="dialog-scrim" />
-      <section className="dialog-sheet" role="alertdialog" aria-modal="true" aria-label={prompt.title || "Decisão do pi"}>
+      <section className="dialog-sheet" role="alertdialog" aria-modal="true" aria-label={prompt.title || "Pi needs a decision"}>
         <div className="sheet-handle" />
         <div className="dialog-badge">
           <span className="dialog-badge-label">
-            <Hand size={12} /> pi precisa de você
+            <Hand size={12} /> pi needs you
           </span>
           {remaining !== null && <span className="dialog-timer">{remaining}s</span>}
         </div>
-        <h2 className="dialog-title">{prompt.title || "Decisão do pi"}</h2>
+        <h2 className="dialog-title">{prompt.title || "Pi needs a decision"}</h2>
         {prompt.message && <p className="dialog-message">{prompt.message}</p>}
 
         {kind === "select" && (
@@ -116,10 +116,10 @@ export function DialogPrompt({
         {kind === "confirm" ? (
           <div className="dialog-buttons">
             <button type="button" className="ghost-btn" disabled={busy} onClick={() => void respond({ confirmed: false })}>
-              Cancelar
+              Cancel
             </button>
             <button type="button" className="primary-btn" disabled={busy} onClick={() => void respond({ confirmed: true })}>
-              Confirmar
+              Confirm
             </button>
           </div>
         ) : kind === "select" ? (
@@ -129,12 +129,12 @@ export function DialogPrompt({
             disabled={busy}
             onClick={() => void respond({ cancelled: true })}
           >
-            Cancelar
+            Cancel
           </button>
         ) : (
           <div className="dialog-buttons">
             <button type="button" className="ghost-btn" disabled={busy} onClick={() => void respond({ cancelled: true })}>
-              Cancelar
+              Cancel
             </button>
             <button
               type="button"
@@ -142,7 +142,7 @@ export function DialogPrompt({
               disabled={!canSubmitText}
               onClick={() => void respond({ value })}
             >
-              {kind === "editor" ? "Salvar" : "Enviar"}
+              {kind === "editor" ? "Save" : "Send"}
             </button>
           </div>
         )}

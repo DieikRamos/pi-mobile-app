@@ -89,16 +89,16 @@ export function AssistantMessage({
         {message.stopReason === "error" && (
           <div className="msg-error">
             <AlertTriangle size={15} />
-            <span>{message.errorMessage || "Erro ao gerar a resposta."}</span>
+            <span>{message.errorMessage || "Error generating the response."}</span>
           </div>
         )}
         {message.stopReason === "aborted" && (
           <div className="msg-aborted">
-            <Ban size={12} /> interrompido
+            <Ban size={12} /> aborted
           </div>
         )}
         {streaming && !hasText && blocks.length === 0 && (
-          <div className="typing-dots" aria-label="gerando resposta">
+          <div className="typing-dots" aria-label="generating response">
             <span />
             <span />
             <span />
@@ -154,11 +154,11 @@ export function SummaryDivider({ message }: { message: AgentMessage }) {
   const summary = message.summary || contentText(message.content) || "";
   const isCompaction = message.role === "compactionSummary";
   const label =
-    isCompaction && summary && summary !== "Contexto compactado"
+    isCompaction && summary && summary !== "Context compacted"
       ? summary
       : isCompaction
-        ? "Contexto compactado"
-        : "Resumo de branch";
+        ? "Context compacted"
+        : "Branch summary";
   return (
     <div className="summary-divider">
       <span className="summary-line" />

@@ -85,18 +85,18 @@ public class BackgroundWatchService extends Service {
         if (manager == null) return;
         NotificationChannel sessions = new NotificationChannel(
             CHANNEL_SESSIONS,
-            "Sessões do pi",
+            "Pi sessions",
             NotificationManager.IMPORTANCE_HIGH
         );
-        sessions.setDescription("Avisos quando uma sessão do pi termina");
+        sessions.setDescription("Alerts when a pi session finishes");
         manager.createNotificationChannel(sessions);
 
         NotificationChannel ongoing = new NotificationChannel(
             CHANNEL_ONGOING,
-            "Pi Mobile em segundo plano",
+            "Pi Mobile in the background",
             NotificationManager.IMPORTANCE_LOW
         );
-        ongoing.setDescription("Monitoramento das sessões enquanto o app está em segundo plano");
+        ongoing.setDescription("Watching sessions while the app is in the background");
         ongoing.setShowBadge(false);
         manager.createNotificationChannel(ongoing);
     }
@@ -143,7 +143,7 @@ public class BackgroundWatchService extends Service {
         builder
             .setSmallIcon(R.drawable.ic_stat_pi)
             .setContentTitle("Pi Mobile")
-            .setContentText("Acompanhando suas sessões em segundo plano")
+            .setContentText("Watching your sessions in the background")
             .setOngoing(true)
             .setContentIntent(openAppIntent(this, ONGOING_ID))
             .setCategory(Notification.CATEGORY_SERVICE)

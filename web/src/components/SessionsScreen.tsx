@@ -22,13 +22,13 @@ export function EmptySessions() {
         <span className="orbit-ring ring-2" />
         <LogoMark size={64} />
       </div>
-      <h2>Nenhuma sessão ativa</h2>
-      <p>Abra o pi no computador e esta sessão aparece aqui na hora.</p>
+      <h2>No active sessions</h2>
+      <p>Open pi on the computer and the session shows up here instantly.</p>
       <div className="steps">
         <div className="step">
           <span className="step-num">1</span>
           <div className="step-body">
-            <div className="step-title">No computador, rode o pi</div>
+            <div className="step-title">On the computer, run pi</div>
             <code className="step-code">
               <Terminal size={12} /> pi
             </code>
@@ -37,7 +37,7 @@ export function EmptySessions() {
         <div className="step">
           <span className="step-num">2</span>
           <div className="step-body">
-            <div className="step-title">Dentro do pi, digite</div>
+            <div className="step-title">Inside pi, type</div>
             <code className="step-code">
               <Smartphone size={12} /> /mobile
             </code>
@@ -46,9 +46,9 @@ export function EmptySessions() {
         <div className="step">
           <span className="step-num">3</span>
           <div className="step-body">
-            <div className="step-title">O link e o código aparecem no terminal</div>
+            <div className="step-title">The link and code appear in the terminal</div>
             <div className="step-sub">
-              Ou toque em <strong>Nova sessão</strong> e inicie um pi daqui mesmo, com aprovações no celular.
+              Or tap <strong>New session</strong> to start pi right from here, with approvals on your phone.
             </div>
           </div>
         </div>
@@ -99,7 +99,7 @@ export function SessionsScreen({
         setSaved(result.sessions);
         setSavedError(null);
       } else {
-        setSavedError(result.error || "Não foi possível listar as sessões salvas.");
+        setSavedError(result.error || "Could not list saved sessions.");
       }
     });
     return () => {
@@ -137,7 +137,7 @@ export function SessionsScreen({
     if (result.ok && result.sessionId) {
       selectSession(result.sessionId);
     } else {
-      setSavedError(result.error || "Não foi possível abrir a sessão.");
+      setSavedError(result.error || "Could not open the session.");
     }
   };
 
@@ -148,7 +148,7 @@ export function SessionsScreen({
           <LogoMark size={42} />
           <Wordmark />
         </div>
-        <h1 className="tagline">Seu pi, no seu bolso.</h1>
+        <h1 className="tagline">Your pi, in your pocket.</h1>
       </header>
 
       <HostCard conn={conn} hostname={hostname} online={online} onUnpair={onUnpair} />
@@ -163,8 +163,8 @@ export function SessionsScreen({
           <Plus size={17} />
         </span>
         <span className="new-session-text">
-          <span className="new-session-title">Nova sessão</span>
-          <span className="new-session-sub">Escolha um projeto e rode o pi pelo celular</span>
+          <span className="new-session-title">New session</span>
+          <span className="new-session-sub">Pick a project and run pi from your phone</span>
         </span>
       </button>
 
@@ -172,7 +172,7 @@ export function SessionsScreen({
         <div className="notice notice-neutral" role="status">
           <Zap size={15} />
           <span>{state.endedNotice}</span>
-          <button type="button" className="notice-close" aria-label="Fechar aviso" onClick={dismissNotice}>
+          <button type="button" className="notice-close" aria-label="Dismiss notice" onClick={dismissNotice}>
             <X size={14} />
           </button>
         </div>
@@ -180,7 +180,7 @@ export function SessionsScreen({
 
       <section className="sessions-section">
         <div className="section-head">
-          <h2>Sessões ativas</h2>
+          <h2>Active sessions</h2>
           <span className="count-chip">{sessions.length}</span>
         </div>
         {sessions.length > 0 ? (
@@ -192,7 +192,7 @@ export function SessionsScreen({
 
       <section className="sessions-section saved-section">
         <div className="section-head">
-          <h2>Sessões salvas</h2>
+          <h2>Saved sessions</h2>
           <span className="count-chip">{saved.length}</span>
         </div>
 
@@ -204,21 +204,21 @@ export function SessionsScreen({
 
         {savedLoading ? (
           <div className="saved-state">
-            <Loader2 size={15} className="spin" /> Carregando sessões salvas…
+            <Loader2 size={15} className="spin" /> Loading saved sessions…
           </div>
         ) : groups.length === 0 ? (
           <div className="saved-state">
-            Nenhuma sessão salva ainda. As conversas do pi aparecem aqui, agrupadas por pasta.
+            No saved sessions yet. Your pi conversations show up here, grouped by folder.
           </div>
         ) : (
           groups.map((group) => (
-            <div key={group.cwd || "sem-pasta"} className="folder-group">
+            <div key={group.cwd || "no-folder"} className="folder-group">
               <div className="folder-head">
                 <span className="folder-icon">
                   <FolderOpen size={14} />
                 </span>
                 <span className="folder-info">
-                  <span className="folder-name">{baseName(group.cwd) || "Sem pasta"}</span>
+                  <span className="folder-name">{baseName(group.cwd) || "No folder"}</span>
                   <span className="folder-path">{homeShorten(group.cwd) || "—"}</span>
                 </span>
                 <span className="folder-count">{group.items.length}</span>
@@ -241,10 +241,10 @@ export function SessionsScreen({
       </section>
 
       <footer className="sessions-foot">
-        <span className="foot-dot" /> pi mobile · na mesma rede local, sem nuvem
+        <span className="foot-dot" /> pi mobile · on the same local network, no cloud
         {!isNativeShell() && (
           <a className="apk-link small" href="/pi-mobile.apk" download>
-            Baixar APK Android
+            Download Android APK
           </a>
         )}
       </footer>

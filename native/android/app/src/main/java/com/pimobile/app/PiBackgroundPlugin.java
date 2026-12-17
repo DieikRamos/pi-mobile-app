@@ -71,7 +71,7 @@ public class PiBackgroundPlugin extends Plugin {
     public void openUrl(PluginCall call) {
         String url = call.getString("url", "");
         if (url == null || url.isEmpty()) {
-            call.reject("URL vazia");
+            call.reject("Empty URL");
             return;
         }
         try {
@@ -80,7 +80,7 @@ public class PiBackgroundPlugin extends Plugin {
             getContext().startActivity(intent);
             call.resolve();
         } catch (Exception error) {
-            call.reject("Não foi possível abrir o link", error);
+            call.reject("Could not open the link", error);
         }
     }
 

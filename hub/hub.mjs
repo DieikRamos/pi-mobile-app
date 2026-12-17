@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const WEB_DIST = path.join(ROOT, "web", "dist");
-const VERSION = "0.5.0";
+const VERSION = "0.5.1";
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_FRAME = 32 * 1024 * 1024;
 
@@ -742,7 +742,7 @@ function spawnManagedPi(cwd, name, sessionPath) {
   });
   child.stdin.on("error", () => {});
   child.on("error", (err) => {
-    const error = new Error(`não foi possível iniciar o pi: ${err.message}`);
+    const error = new Error(`could not start pi: ${err.message}`);
     for (const pending of managed.pending.values()) {
       clearTimeout(pending.timer);
       pending.reject(error);
@@ -764,7 +764,7 @@ function managedRpc(managed, command, timeoutMs = 20000) {
     const id = `hub_${managed.nextId++}`;
     const timer = setTimeout(() => {
       managed.pending.delete(id);
-      reject(new Error("tempo esgotado aguardando o pi"));
+      reject(new Error("timed out waiting for pi"));
     }, timeoutMs);
     timer.unref?.();
     managed.pending.set(id, { resolve, reject, timer });
@@ -772,7 +772,7 @@ function managedRpc(managed, command, timeoutMs = 20000) {
     if (!ok) {
       clearTimeout(timer);
       managed.pending.delete(id);
-      reject(new Error("não foi possível falar com o pi"));
+      reject(new Error("could not talk to pi"));
     }
   });
 }
@@ -867,8 +867,8 @@ function announceSessionFinished(rec) {
     seq: ++notificationSeq,
     sessionId: info.id,
     sessionName: name,
-    title: error ? `Sessão "${name}" terminou com erro` : `Sessão "${name}" terminou`,
-    body: preview || (error ? "O pi encontrou um erro." : "Resposta pronta."),
+    title: error ? `Session "${name}" finished with an error` : `Session "${name}" finished`,
+    body: preview || (error ? "Pi ran into an error." : "Reply ready."),
     kind: error ? "error" : "finished",
     at: Date.now(),
   };
@@ -892,7 +892,7 @@ function handleManagedRecord(managed, record) {
     managed.pending.delete(record.id);
     clearTimeout(pending.timer);
     if (record.success) pending.resolve(record.data ?? {});
-    else pending.reject(new Error(record.error || "comando recusado pelo pi"));
+    else pending.reject(new Error(record.error || "command rejected by pi"));
     return;
   }
   if (record.type === "extension_ui_request") {
@@ -904,7 +904,7 @@ function handleManagedRecord(managed, record) {
       dispatchEvent(managed.rec, {
         type: "hub_notify",
         notifyType: "error",
-        message: `Extensão: ${record.error || "erro"}`,
+        message: `Extension: ${record.error || "error"}`,
       });
     }
     return;
@@ -1007,7 +1007,7 @@ async function startManagedSession(conn, id, { cwd, name, sessionPath }) {
   let state;
   try {
     state = await managedRpc(managed, { type: "get_state" }, 30000);
-    if (!state || typeof state.sessionId !== "string") throw new Error("o pi não retornou o estado da sessão");
+    if (!state || typeof state.sessionId !== "string") throw new Error("pi did not return the session state");
   } catch (err) {
     try {
       managed.child.kill("SIGTERM");
@@ -1072,16 +1072,16 @@ async function handleCreateSession(conn, msg) {
   if (!id) return;
   try {
     const raw = typeof msg.cwd === "string" ? msg.cwd.trim() : "";
-    if (!raw) throw new Error("Informe a pasta do projeto");
+    if (!raw) throw new Error("Provide the project folder");
     const expanded = raw === "~" || raw.startsWith("~/") ? path.join(os.homedir(), raw.slice(1)) : raw;
     const cwd = path.resolve(expanded);
     let stat;
     try {
       stat = fs.statSync(cwd);
     } catch {
-      throw new Error(`Pasta não encontrada: ${cwd}`);
+      throw new Error(`Folder not found: ${cwd}`);
     }
-    if (!stat.isDirectory()) throw new Error(`Isso não é uma pasta: ${cwd}`);
+    if (!stat.isDirectory()) throw new Error(`Not a folder: ${cwd}`);
     await startManagedSession(conn, id, {
       cwd,
       name: typeof msg.name === "string" ? msg.name.trim() || undefined : undefined,
@@ -1096,7 +1096,7 @@ async function handleResumeSession(conn, msg) {
   if (!id) return;
   try {
     const sessionPath = path.resolve(String(msg.sessionPath || ""));
-    if (!isAllowedSessionFile(sessionPath)) throw new Error("Arquivo de sessão inválido");
+    if (!isAllowedSessionFile(sessionPath)) throw new Error("Invalid session file");
     const live = [...sessions.values()].find(
       (rec) => rec.info.sessionFile && path.resolve(rec.info.sessionFile) === sessionPath,
     );
@@ -1105,14 +1105,14 @@ async function handleResumeSession(conn, msg) {
       return;
     }
     const summary = parseSavedSession(sessionPath);
-    if (!summary || !summary.cwd) throw new Error("Sessão sem pasta de trabalho");
+    if (!summary || !summary.cwd) throw new Error("Session has no working folder");
     let stat;
     try {
       stat = fs.statSync(summary.cwd);
     } catch {
-      throw new Error(`A pasta da sessão não existe mais: ${summary.cwd}`);
+      throw new Error(`The session folder no longer exists: ${summary.cwd}`);
     }
-    if (!stat.isDirectory()) throw new Error(`A pasta da sessão não é um diretório: ${summary.cwd}`);
+    if (!stat.isDirectory()) throw new Error(`The session folder is not a directory: ${summary.cwd}`);
     await startManagedSession(conn, id, { cwd: summary.cwd, sessionPath });
   } catch (err) {
     sendJson(conn, { type: "create_result", id, ok: false, error: (err && err.message) || String(err) });
@@ -1123,16 +1123,16 @@ const ALLOWED_IMAGE_MIME = new Set(["image/png", "image/jpeg", "image/webp", "im
 
 function parsePromptImages(raw) {
   if (raw === undefined || raw === null) return [];
-  if (!Array.isArray(raw)) throw new Error("Anexos de imagem inválidos");
-  if (raw.length > 8) throw new Error("Muitas imagens (máximo 8)");
+  if (!Array.isArray(raw)) throw new Error("Invalid image attachments");
+  if (raw.length > 8) throw new Error("Too many images (maximum 8)");
   return raw.map((item) => {
-    if (!item || typeof item !== "object") throw new Error("Imagem inválida");
+    if (!item || typeof item !== "object") throw new Error("Invalid image");
     let mimeType = typeof item.mimeType === "string" ? item.mimeType.toLowerCase() : "image/png";
     if (mimeType === "image/jpg") mimeType = "image/jpeg";
-    if (!ALLOWED_IMAGE_MIME.has(mimeType)) throw new Error(`Formato de imagem não suportado: ${mimeType}`);
+    if (!ALLOWED_IMAGE_MIME.has(mimeType)) throw new Error(`Unsupported image format: ${mimeType}`);
     const data = typeof item.data === "string" ? item.data.replace(/\s+/g, "") : "";
-    if (!data || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new Error("Dados da imagem inválidos");
-    if (data.length > 12 * 1024 * 1024) throw new Error("Imagem muito grande");
+    if (!data || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new Error("Invalid image data");
+    if (data.length > 12 * 1024 * 1024) throw new Error("Image too large");
     return { type: "image", data, mimeType };
   });
 }
@@ -1164,7 +1164,7 @@ async function handleManagedCommand(conn, rec, id, command) {
       case "set_model": {
         const provider = typeof command.provider === "string" ? command.provider : "";
         const modelId = typeof command.id === "string" ? command.id : "";
-        if (!provider || !modelId) throw new Error("Modelo inválido");
+        if (!provider || !modelId) throw new Error("Invalid model");
         await managedRpc(managed, { type: "set_model", provider, modelId }, 30000);
         const model = {
           provider,
@@ -1181,7 +1181,7 @@ async function handleManagedCommand(conn, rec, id, command) {
       }
       case "set_name": {
         const name = typeof command.sessionName === "string" ? command.sessionName.trim() : "";
-        if (!name) throw new Error("Informe um nome para a sessão");
+        if (!name) throw new Error("Provide a session name");
         await managedRpc(managed, { type: "set_session_name", name }, 30000);
         rec.info.updatedAt = Date.now();
         dispatchEvent(rec, { type: "session_info_changed", name });
@@ -1191,7 +1191,7 @@ async function handleManagedCommand(conn, rec, id, command) {
       }
       case "set_thinking_level": {
         const level = typeof command.level === "string" ? command.level.toLowerCase() : "";
-        if (!level) throw new Error("Informe o nível de raciocínio");
+        if (!level) throw new Error("Provide a thinking level");
         await managedRpc(managed, { type: "set_thinking_level", level }, 30000);
         let actual = level;
         try {
@@ -1211,7 +1211,7 @@ async function handleManagedCommand(conn, rec, id, command) {
       case "prompt": {
         const text = typeof command.text === "string" ? command.text : "";
         const images = parsePromptImages(command.images);
-        if (!text.trim() && images.length === 0) throw new Error("Mensagem vazia");
+        if (!text.trim() && images.length === 0) throw new Error("Empty message");
         const behavior = command.behavior === "followUp" ? "followUp" : "steer";
         const cmd = { type: "prompt", message: text };
         if (images.length) cmd.images = images;
@@ -1243,7 +1243,7 @@ async function handleManagedCommand(conn, rec, id, command) {
         break;
       }
       default:
-        throw new Error(`Comando desconhecido: ${command?.name}`);
+        throw new Error(`Unknown command: ${command?.name}`);
     }
     sendJson(conn, { type: "cmd_result", id, ok: true, data });
   } catch (err) {
@@ -1262,7 +1262,7 @@ function handleDialogResponse(conn, msg) {
   const rec = msg.sessionId ? sessions.get(msg.sessionId) : null;
   if (!requestId) return;
   if (!rec) {
-    sendJson(conn, { type: "dialog_result", id: requestId, requestId, ok: false, error: "Sessão indisponível" });
+    sendJson(conn, { type: "dialog_result", id: requestId, requestId, ok: false, error: "Session unavailable" });
     return;
   }
   if (rec.managed) {
@@ -1293,7 +1293,7 @@ function handleDialogResponse(conn, msg) {
     sendJson(conn, { type: "dialog_result", id: requestId, requestId, ok: true });
     return;
   }
-  sendJson(conn, { type: "dialog_result", id: requestId, requestId, ok: false, error: "Sessão sem suporte a diálogos" });
+  sendJson(conn, { type: "dialog_result", id: requestId, requestId, ok: false, error: "Session does not support dialogs" });
 }
 
 // ---------------------------------------------------------------------------
@@ -1302,13 +1302,13 @@ function handleDialogResponse(conn, msg) {
 
 function builtinCommands() {
   return [
-    { name: "new", description: "Iniciar uma nova sessão nesta pasta", source: "builtin" },
-    { name: "resume", description: "Abrir uma sessão salva desta pasta", source: "builtin" },
-    { name: "model", description: "Trocar o modelo da sessão", source: "builtin" },
-    { name: "thinking", description: "Ajustar o nível de raciocínio", source: "builtin" },
-    { name: "compact", description: "Compactar o contexto (opcional: instruções)", source: "builtin" },
-    { name: "name", description: "Renomear a sessão: /name <nome>", source: "builtin" },
-    { name: "abort", description: "Interromper a execução atual", source: "builtin" },
+    { name: "new", description: "Start a new session in this folder", source: "builtin" },
+    { name: "resume", description: "Open a saved session from this folder", source: "builtin" },
+    { name: "model", description: "Change the session model", source: "builtin" },
+    { name: "thinking", description: "Adjust the thinking level", source: "builtin" },
+    { name: "compact", description: "Compact the context (optional: instructions)", source: "builtin" },
+    { name: "name", description: "Rename the session: /name <name>", source: "builtin" },
+    { name: "abort", description: "Abort the current run", source: "builtin" },
   ];
 }
 
@@ -1699,7 +1699,7 @@ function handleAppMessage(conn, msg) {
       if (!id) return;
       const rec = msg.sessionId ? sessions.get(msg.sessionId) : null;
       if (!rec) {
-        sendJson(conn, { type: "cmd_result", id, ok: false, error: "Sessão indisponível" });
+        sendJson(conn, { type: "cmd_result", id, ok: false, error: "Session unavailable" });
         return;
       }
       if (rec.managed) {
@@ -1707,7 +1707,7 @@ function handleAppMessage(conn, msg) {
         return;
       }
       if (!rec.ext) {
-        sendJson(conn, { type: "cmd_result", id, ok: false, error: "Sessão indisponível" });
+        sendJson(conn, { type: "cmd_result", id, ok: false, error: "Session unavailable" });
         return;
       }
       const timer = setTimeout(
@@ -1715,7 +1715,7 @@ function handleAppMessage(conn, msg) {
           const pending = pendingCommands.get(id);
           if (!pending) return;
           pendingCommands.delete(id);
-          sendJson(pending.app, { type: "cmd_result", id, ok: false, error: "Tempo esgotado" });
+          sendJson(pending.app, { type: "cmd_result", id, ok: false, error: "Request timed out" });
         },
         msg.command?.name === "compact" ? 180000 : 15000,
       );
@@ -1767,7 +1767,7 @@ function handleAppMessage(conn, msg) {
             type: "cmd_result",
             id,
             ok: false,
-            error: "Só sessões iniciadas pelo celular podem ser encerradas aqui",
+            error: "Only sessions started from the phone can be ended here",
           });
         }
         break;
@@ -1848,7 +1848,7 @@ function serveStatic(req, res, pathname) {
   if (!fs.existsSync(WEB_DIST)) {
     res.writeHead(503, { "content-type": "text/html; charset=utf-8" });
     res.end(
-      "<!doctype html><meta charset=utf-8><title>Pi Mobile</title><body style='font-family:system-ui;background:#0b0b10;color:#eee;padding:2rem'><h1>Pi Mobile</h1><p>O app ainda não foi compilado. Rode <code>npm run build</code> na pasta do projeto.</p>",
+      "<!doctype html><meta charset=utf-8><title>Pi Mobile</title><body style='font-family:system-ui;background:#0b0b10;color:#eee;padding:2rem'><h1>Pi Mobile</h1><p>The app has not been built yet. Run <code>npm run build</code> in the project folder.</p>",
     );
     return;
   }
@@ -1969,7 +1969,7 @@ const server = http.createServer((req, res) => {
     const apk = path.join(ROOT, "dist", "pi-mobile-debug.apk");
     if (!fs.existsSync(apk)) {
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-      res.end("APK ainda não foi compilado. Rode: npm run apk");
+      res.end("APK has not been built yet. Run: npm run apk");
       return;
     }
     const stat = fs.statSync(apk);

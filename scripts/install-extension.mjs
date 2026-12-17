@@ -26,7 +26,7 @@ if (fs.existsSync(SETTINGS_FILE)) {
   try {
     settings = JSON.parse(raw);
   } catch (err) {
-    console.error(`Não consegui ler ${SETTINGS_FILE}: ${err.message}`);
+    console.error(`Could not read ${SETTINGS_FILE}: ${err.message}`);
     process.exit(1);
   }
   const backup = `${SETTINGS_FILE}.bak-pi-mobile-${Date.now()}`;
@@ -47,12 +47,12 @@ if (remove) {
   settings.extensions = filtered;
   if (settings.extensions.length === 0) delete settings.extensions;
   fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2) + "\n");
-  console.log(`Extensão removida de ${SETTINGS_FILE}`);
+  console.log(`Extension removed from ${SETTINGS_FILE}`);
 } else {
   settings.extensions = [...filtered, EXT_DIR];
   fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2) + "\n");
-  console.log(`Extensão registrada em ${SETTINGS_FILE}:`);
+  console.log(`Extension registered in ${SETTINGS_FILE}:`);
   console.log(" ", EXT_DIR);
-  console.log("\nAbra o pi normalmente — a extensão sobe o hub sozinha.");
-  console.log("Dentro do pi, rode /mobile para ver o link e o código do celular.");
+  console.log("\nOpen pi as usual — the extension starts the hub automatically.");
+  console.log("Inside pi, run /mobile to see the phone link and code.");
 }

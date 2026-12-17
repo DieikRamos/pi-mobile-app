@@ -261,8 +261,8 @@ export function applyEvent(detail: SessionDetail, event: any): SessionDetail {
         ...detail.messages,
         {
           role: "compactionSummary",
-          content: "Contexto compactado",
-          summary: "Contexto compactado",
+          content: "Context compacted",
+          summary: "Context compacted",
           timestamp: Date.now(),
           customType: event.reason || "compaction",
         },
@@ -275,8 +275,8 @@ export function applyEvent(detail: SessionDetail, event: any): SessionDetail {
         ...detail.messages,
         {
           role: "compactionSummary",
-          content: `Falha ao compactar: ${event.errorMessage}`,
-          summary: `Falha ao compactar: ${event.errorMessage}`,
+          content: `Failed to compact: ${event.errorMessage}`,
+          summary: `Failed to compact: ${event.errorMessage}`,
           timestamp: Date.now(),
           customType: "compaction_failed",
         },

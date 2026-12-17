@@ -6,7 +6,7 @@ export function sessionTitle(session: { name?: string; cwd?: string }): string {
   if (session.name && session.name.trim()) return session.name.trim();
   const base = baseName(session.cwd);
   if (base) return base;
-  return "Sessão do pi";
+  return "Pi session";
 }
 
 export function SessionCard({
@@ -28,7 +28,7 @@ export function SessionCard({
         <span className="session-title">{title}</span>
         <span className="session-time">{relativeTime(session.updatedAt)}</span>
       </div>
-      <div className="session-preview">{session.preview || "Sem mensagens ainda"}</div>
+      <div className="session-preview">{session.preview || "No messages yet"}</div>
       <div className="session-meta">
         {folder && (
           <span className="meta-item">
@@ -42,8 +42,8 @@ export function SessionCard({
             {model}
           </span>
         )}
-        {session.status === "running" && !session.offline && <span className="meta-badge running">trabalhando</span>}
-        {session.status === "waiting" && !session.offline && <span className="meta-badge waiting">aguardando você</span>}
+        {session.status === "running" && !session.offline && <span className="meta-badge running">working</span>}
+        {session.status === "waiting" && !session.offline && <span className="meta-badge waiting">waiting for you</span>}
         {session.offline && <span className="meta-badge offline">offline</span>}
       </div>
     </button>

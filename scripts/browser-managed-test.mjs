@@ -2,7 +2,7 @@
 /**
  * Browser end-to-end for hub-managed sessions:
  * drives the real UI in mobile Chrome against a real pi hub + real model.
- *   - creates a session from the "Nova sessão" sheet
+ *   - creates a session from the "New session" sheet
  *   - sends a prompt and waits for the real streamed reply
  *   - answers real extension dialogs (confirm → select → input) from the phone UI
  *   - closes the managed session from the drawer
@@ -38,7 +38,7 @@ fs.rmSync(WORKSPACE, { recursive: true, force: true });
 fs.mkdirSync(WORKSPACE, { recursive: true });
 fs.mkdirSync(SESSIONS_DIR, { recursive: true });
 fs.mkdirSync(SHOTS, { recursive: true });
-fs.writeFileSync(path.join(WORKSPACE, "notes.txt"), "lembretes do projeto\n");
+fs.writeFileSync(path.join(WORKSPACE, "notes.txt"), "project notes\n");
 
 const BROWSER_TEST_IMG_B64 = fs.readFileSync(path.join(ROOT, "web", "public", "icons", "icon-192.png")).toString("base64");
 const FIXTURE_IMAGE = path.join(ROOT, ".tmp", "browser-e2e-image.png");
@@ -54,9 +54,9 @@ export default function (pi: ExtensionAPI) {
   pi.registerCommand("asktest", {
     description: "Triggers confirm, select and input dialogs",
     handler: async (_args, ctx) => {
-      const ok = await ctx.ui.confirm("Permitir deploy?", "Publicar em produção agora?");
-      const env = await ctx.ui.select("Ambiente", ["staging", "production"]);
-      const note = await ctx.ui.input("Observação", "opcional");
+      const ok = await ctx.ui.confirm("Allow deploy?", "Publish to production now?");
+      const env = await ctx.ui.select("Environment", ["staging", "production"]);
+      const note = await ctx.ui.input("Note", "optional");
       ctx.ui.notify(\`confirm=\${ok} select=\${env} input=\${note}\`, "info");
     },
   });
@@ -64,9 +64,9 @@ export default function (pi: ExtensionAPI) {
     description: "Sends a custom message with an image and a link",
     handler: async () => {
       pi.sendMessage({
-        customType: "teste-imagem",
+        customType: "test-image",
         content: [
-          { type: "text", text: "Mensagem com imagem e [link de teste](https://example.com/teste)." },
+          { type: "text", text: "Message with an image and a [test link](https://example.com/test)." },
           { type: "image", data: "${BROWSER_TEST_IMG_B64}", mimeType: "image/png" },
         ],
         display: true,
@@ -168,7 +168,7 @@ try {
     console.log("📸", name);
   };
 
-  // 1. Pair and open the "Nova sessão" sheet.
+  // 1. Pair and open the "New session" sheet.
   await page.goto(`${BASE}/#pair=${state.pairCode}`, { waitUntil: "networkidle" });
   await page.waitForSelector(".sessions-page");
   await page.locator(".new-session-btn").click();
@@ -208,9 +208,9 @@ try {
   await page.locator(".cmd-palette .palette-item", { hasText: "/name" }).click();
   const inserted = await page.locator(".composer-input").inputValue();
   check("picking a slash command fills the composer", inserted.startsWith("/name "), inserted);
-  await page.locator(".composer-input").fill("/name pelo-navegador");
+  await page.locator(".composer-input").fill("/name from-browser");
   await page.locator(".send-btn.ready").click();
-  await page.waitForFunction(() => document.querySelector(".topbar-name")?.textContent === "pelo-navegador", null, { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelector(".topbar-name")?.textContent === "from-browser", null, { timeout: 10000 });
   check("/name renames the managed session from the app", true);
 
   // 2d. /model opens the model picker with the real model catalog.
@@ -220,7 +220,7 @@ try {
   await sleep(300);
   await shot("23-real-model-picker.png");
   check("/model picker lists real models", (await page.locator(".picker-sheet .picker-item").count()) >= 1);
-  await page.locator('.picker-sheet button[aria-label="Fechar"]').click();
+  await page.locator('.picker-sheet button[aria-label="Close"]').click();
   await page.waitForSelector(".picker-sheet", { state: "detached" });
 
   // 2e. Attach an image from the composer UI and send it with a prompt.
@@ -229,7 +229,7 @@ try {
   await sleep(300);
   await shot("28-real-image-attachment.png");
   check("image attachment preview appears in the composer", (await page.locator(".composer-attachments .attachment-chip").count()) === 1);
-  await page.locator(".composer-input").fill("Responda apenas com a palavra: imagem-ok");
+  await page.locator(".composer-input").fill("Reply with only the word: image-ok");
   await page.locator(".send-btn.ready").click();
   await page.waitForSelector(".msg-user .image-thumb .msg-image", { timeout: 30000 });
   await page.waitForFunction(() => {
@@ -238,7 +238,7 @@ try {
   }, null, { timeout: 15000 });
   check("sent image appears in the user bubble", true);
   await page.waitForFunction(
-    () => Array.from(document.querySelectorAll(".msg-assistant .md")).some((el) => (el.textContent || "").toLowerCase().includes("imagem-ok")),
+    () => Array.from(document.querySelectorAll(".msg-assistant .md")).some((el) => (el.textContent || "").toLowerCase().includes("image-ok")),
     null,
     { timeout: 90000 },
   );
@@ -246,7 +246,7 @@ try {
   check("real model replies to the image prompt", true);
   check("attachment strip clears after sending", (await page.locator(".composer-attachments .attachment-chip").count()) === 0);
   await page.waitForFunction(
-    () => Array.from(document.querySelectorAll(".toast")).some((el) => (el.textContent || "").includes('Sessão "pelo-navegador" terminou')),
+    () => Array.from(document.querySelectorAll(".toast")).some((el) => (el.textContent || "").includes('Session "from-browser" finished')),
     null,
     { timeout: 5000 },
   );
@@ -255,7 +255,7 @@ try {
   await shot("29-real-image-reply.png");
 
   // 3. Real prompt roundtrip.
-  await page.locator(".composer-input").fill("Responda apenas com a palavra: oi");
+  await page.locator(".composer-input").fill("Reply with only the word: hi");
   await page.locator(".send-btn.ready").click();
   await page.waitForSelector(".status-pill.status-running", { timeout: 20000 });
   await page.waitForSelector(".status-pill.status-idle", { timeout: 90000 });
@@ -263,7 +263,7 @@ try {
   await sleep(300);
   await shot("13-managed-reply.png");
   const replyText = (await page.locator(".msg-assistant .md").last().innerText()).toLowerCase();
-  check("managed session replies with the real model", replyText.includes("oi"), JSON.stringify(replyText));
+  check("managed session replies with the real model", replyText.includes("hi"), JSON.stringify(replyText));
 
   // 3b. /resume lists the saved sessions of this folder (the live one included).
   await page.locator(".composer-input").fill("/resume");
@@ -273,8 +273,8 @@ try {
   await sleep(300);
   await shot("24-real-resume-sheet.png");
   const savedTexts = await page.locator(".saved-sheet .saved-card").allInnerTexts();
-  check("/resume sheet lists saved sessions of the folder", savedTexts.length >= 1 && savedTexts.some((t) => t.toLowerCase().includes("ao vivo")), savedTexts.join(" | "));
-  await page.locator('.saved-sheet button[aria-label="Fechar"]').click();
+  check("/resume sheet lists saved sessions of the folder", savedTexts.length >= 1 && savedTexts.some((t) => t.toLowerCase().includes("live")), savedTexts.join(" | "));
+  await page.locator('.saved-sheet button[aria-label="Close"]').click();
   await page.waitForSelector(".saved-sheet", { state: "detached" });
 
   // 3c. Real extension custom message with image + link.
@@ -286,14 +286,14 @@ try {
     return Boolean(img && img.complete && img.naturalWidth > 0);
   }, null, { timeout: 10000 });
   check("custom message from the extension shows its image", true);
-  const customLink = page.locator('.custom-card .md a[href*="example.com/teste"]').first();
+  const customLink = page.locator('.custom-card .md a[href*="example.com/test"]').first();
   await customLink.scrollIntoViewIfNeeded();
   await customLink.click();
   await sleep(250);
   const openedLinks = await page.evaluate(() => window.__openedLinks || []);
   check(
     "link in the custom message opens externally without leaving the app",
-    openedLinks.some((item) => item.url.includes("https://example.com/teste")) && page.url().startsWith(BASE),
+    openedLinks.some((item) => item.url.includes("https://example.com/test")) && page.url().startsWith(BASE),
     JSON.stringify(openedLinks),
   );
   await sleep(250);
@@ -303,25 +303,25 @@ try {
   await page.locator(".composer-input").fill("/asktest");
   await page.locator(".send-btn.ready").click();
   await page.waitForSelector(".dialog-sheet", { timeout: 30000 });
-  await page.waitForFunction(() => document.querySelector(".dialog-title")?.textContent === "Permitir deploy?", null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector(".dialog-title")?.textContent === "Allow deploy?", null, { timeout: 15000 });
   await sleep(350);
   await shot("14-dialog-real.png");
-  check("real extension confirm dialog appears", (await page.locator(".dialog-title").innerText()) === "Permitir deploy?");
-  await page.locator(".dialog-buttons .primary-btn").click(); // Confirmar
+  check("real extension confirm dialog appears", (await page.locator(".dialog-title").innerText()) === "Allow deploy?");
+  await page.locator(".dialog-buttons .primary-btn").click(); // Confirm
 
-  await page.waitForFunction(() => document.querySelector(".dialog-title")?.textContent === "Ambiente", null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector(".dialog-title")?.textContent === "Environment", null, { timeout: 15000 });
   await sleep(250);
   check("select dialog lists the options", (await page.locator(".dialog-option").allInnerTexts()).includes("staging"));
   await page.locator(".dialog-option", { hasText: "staging" }).click();
 
-  await page.waitForFunction(() => document.querySelector(".dialog-title")?.textContent === "Observação", null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector(".dialog-title")?.textContent === "Note", null, { timeout: 15000 });
   await sleep(250);
-  await page.locator(".dialog-input").fill("pelo navegador");
-  await page.locator(".dialog-buttons .primary-btn").click(); // Enviar
+  await page.locator(".dialog-input").fill("from the browser");
+  await page.locator(".dialog-buttons .primary-btn").click(); // Send
 
   await page.waitForSelector(".toast", { timeout: 15000 });
   await page.waitForFunction(
-    () => Array.from(document.querySelectorAll(".toast")).some((el) => (el.textContent || "").includes("confirm=true select=staging input=pelo navegador")),
+    () => Array.from(document.querySelectorAll(".toast")).some((el) => (el.textContent || "").includes("confirm=true select=staging input=from the browser")),
     null,
     { timeout: 15000 },
   );
@@ -331,7 +331,7 @@ try {
   check("dialog closed after answering", (await page.locator(".dialog-sheet").count()) === 0);
 
   // 5. Close the managed session from the drawer.
-  await page.locator('button[aria-label="Abrir sessões"]').click();
+  await page.locator('button[aria-label="Open sessions"]').click();
   await page.waitForSelector(".drawer");
   await page.locator(".drawer .ghost-btn.danger").click();
   await page.waitForSelector(".sessions-page", { timeout: 15000 });

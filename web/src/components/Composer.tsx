@@ -152,17 +152,17 @@ export function Composer({
       (file) => file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(file.name || ""),
     );
     if (imageFiles.length === 0) {
-      showError("Só é possível anexar imagens (PNG, JPEG, WebP ou GIF)");
+      showError("Only images can be attached (PNG, JPEG, WebP or GIF)");
       return;
     }
     const room = Math.max(0, MAX_ATTACHMENTS - attachments.length);
     if (room === 0) {
-      showError(`Máximo de ${MAX_ATTACHMENTS} imagens por mensagem`);
+      showError(`Maximum of ${MAX_ATTACHMENTS} images per message`);
       return;
     }
     const incoming = imageFiles.slice(0, room);
     if (imageFiles.length > incoming.length) {
-      showError(`Máximo de ${MAX_ATTACHMENTS} imagens por mensagem`);
+      showError(`Maximum of ${MAX_ATTACHMENTS} images per message`);
     }
     setPreparing((count) => count + incoming.length);
     const results = await Promise.all(
@@ -170,7 +170,7 @@ export function Composer({
         try {
           return await prepareImageFile(file);
         } catch (err) {
-          return { error: (err as Error)?.message || "Não foi possível preparar a imagem" };
+          return { error: (err as Error)?.message || "Could not prepare the image" };
         }
       }),
     );
@@ -205,11 +205,11 @@ export function Composer({
     try {
       result = await onSend(value, images);
     } catch (err) {
-      result = { ok: false, error: (err as Error)?.message || "Não foi possível enviar" };
+      result = { ok: false, error: (err as Error)?.message || "Could not send" };
     }
     setSending(false);
     if (!result.ok) {
-      showError(result.error || "Não foi possível enviar");
+      showError(result.error || "Could not send");
       setText((current) => current || value);
       return;
     }
@@ -252,7 +252,7 @@ export function Composer({
       <div className="composer">
         {error && <div className="composer-error">{error}</div>}
         {busy && (text.trim() || attachments.length > 0) && !paletteOpen && (
-          <div className="composer-hint">steer — o pi recebe isso no próximo turno</div>
+          <div className="composer-hint">steer — pi gets this on the next turn</div>
         )}
 
         {paletteOpen && (
@@ -274,13 +274,13 @@ export function Composer({
                     )}
                   </button>
                 ))}
-                {filteredCommands.length === 0 && <div className="palette-empty">Nenhum comando com “{slashQuery}”</div>}
+                {filteredCommands.length === 0 && <div className="palette-empty">No command matching “{slashQuery}”</div>}
               </>
             ) : (
               <>
                 {filesLoading && files.length === 0 && (
                   <div className="palette-empty">
-                    <Loader2 size={13} className="spin" /> procurando arquivos…
+                    <Loader2 size={13} className="spin" /> searching files…
                   </div>
                 )}
                 {files.map((file) => (
@@ -300,7 +300,7 @@ export function Composer({
                 ))}
                 {!filesLoading && files.length === 0 && (
                   <div className="palette-empty">
-                    {atQuery ? `Nenhum arquivo com “${atQuery}”` : "Nenhum arquivo na pasta"}
+                    {atQuery ? `No file matching “${atQuery}”` : "No files in this folder"}
                   </div>
                 )}
               </>
@@ -309,7 +309,7 @@ export function Composer({
         )}
 
         {(attachments.length > 0 || preparing > 0) && (
-          <div className="composer-attachments" aria-label="Imagens anexadas">
+          <div className="composer-attachments" aria-label="Attached images">
             {attachments.map((item) => (
               <div className="attachment-chip" key={item.id}>
                 <img src={item.preview} alt={item.name} />
@@ -317,7 +317,7 @@ export function Composer({
                   type="button"
                   className="attachment-remove"
                   onClick={() => removeAttachment(item.id)}
-                  aria-label={`Remover ${item.name}`}
+                  aria-label={`Remove ${item.name}`}
                   disabled={sending}
                 >
                   <X size={11} strokeWidth={2.6} />
@@ -325,7 +325,7 @@ export function Composer({
               </div>
             ))}
             {preparing > 0 && (
-              <div className="attachment-chip attachment-loading" aria-label="Preparando imagem">
+              <div className="attachment-chip attachment-loading" aria-label="Preparing image">
                 <Loader2 size={15} className="spin" />
               </div>
             )}
@@ -333,7 +333,7 @@ export function Composer({
         )}
         {preparing > 0 && (
           <div className="composer-preparing">
-            <Loader2 size={11} className="spin" /> preparando imagem…
+            <Loader2 size={11} className="spin" /> preparing image…
           </div>
         )}
 
@@ -370,8 +370,8 @@ export function Composer({
             className="composer-input"
             value={text}
             rows={1}
-            placeholder={status === "running" ? "Steer… / @ arquivos · imagens" : "Mensagem… / @ arquivos · imagens"}
-            aria-label="Mensagem"
+            placeholder={status === "running" ? "Steer… / @ files · images" : "Message… / @ files · images"}
+            aria-label="Message"
             onChange={(event) => {
               setText(event.target.value);
               setCaret(event.target.selectionStart ?? event.target.value.length);
@@ -388,7 +388,7 @@ export function Composer({
               <button
                 type="button"
                 className="round-btn stop-btn"
-                aria-label="Interromper"
+                aria-label="Abort"
                 onClick={() => {
                   if (navigator.vibrate) navigator.vibrate(12);
                   void onAbort();
@@ -400,8 +400,8 @@ export function Composer({
             <button
               type="button"
               className="round-btn attach-btn"
-              aria-label="Anexar imagem"
-              title="Anexar imagem"
+              aria-label="Attach image"
+              title="Attach image"
               disabled={sending || preparing > 0 || attachments.length >= MAX_ATTACHMENTS}
               onClick={() => fileInputRef.current?.click()}
             >
@@ -410,7 +410,7 @@ export function Composer({
             <button
               type="button"
               className={`round-btn send-btn ${canSend ? "ready" : ""}`}
-              aria-label={busy ? "Enviar como steer" : "Enviar"}
+              aria-label={busy ? "Send as steer" : "Send"}
               disabled={!canSend}
               onClick={() => void submit()}
             >

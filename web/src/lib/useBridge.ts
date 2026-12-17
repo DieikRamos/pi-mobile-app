@@ -112,7 +112,7 @@ function reducer(state: State, action: Action): State {
         activeId: null,
         detail: null,
         loadingSession: false,
-        endedNotice: "A sessão foi encerrada no computador.",
+        endedNotice: "The session was ended on the computer.",
       };
     case "session_missing":
       return {
@@ -120,7 +120,7 @@ function reducer(state: State, action: Action): State {
         activeId: null,
         detail: null,
         loadingSession: false,
-        endedNotice: "Essa sessão não está mais ativa.",
+        endedNotice: "That session is no longer active.",
       };
     case "select":
       return {
@@ -248,7 +248,7 @@ export function useBridge(conn: Connection) {
     const deliverNotification = async (notification: SessionNotification) => {
       if (!notification || typeof notification !== "object" || typeof notification.seq !== "number") return;
       if (closedByUs) return;
-      const title = notification.title || "Sessão terminou";
+      const title = notification.title || "Session finished";
       const body = notification.body || "";
       if (typeof document !== "undefined" && document.hidden) {
         await showSystemNotification(notification);
@@ -378,7 +378,7 @@ export function useBridge(conn: Connection) {
 
       ws.onclose = () => {
         if (wsRef.current === ws) wsRef.current = null;
-        resolveAllPending("Conexão perdida");
+        resolveAllPending("Connection lost");
         if (closedByUs) return;
         if (!gotHello && Date.now() - openedAt < 1500) {
           fastFailures++;
@@ -428,20 +428,20 @@ export function useBridge(conn: Connection) {
       return new Promise((resolve) => {
         const ws = wsRef.current;
         if (!ws || ws.readyState !== WebSocket.OPEN) {
-          resolve({ ok: false, error: "Sem conexão com o pi" });
+          resolve({ ok: false, error: "No connection to pi" });
           return;
         }
         const id = fixedId || makeId();
         const timer = window.setTimeout(() => {
           pendingRef.current.delete(id);
-          resolve({ ok: false, error: "Tempo esgotado" });
+          resolve({ ok: false, error: "Request timed out" });
         }, timeoutMs);
         pendingRef.current.set(id, { resolve, timer });
         const ok = send(build(id));
         if (!ok) {
           window.clearTimeout(timer);
           pendingRef.current.delete(id);
-          resolve({ ok: false, error: "Sem conexão com o pi" });
+          resolve({ ok: false, error: "No connection to pi" });
         }
       });
     },

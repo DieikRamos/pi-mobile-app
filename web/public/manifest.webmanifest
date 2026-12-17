@@ -1,14 +1,14 @@
 {
   "name": "Pi Mobile",
   "short_name": "Pi",
-  "description": "Seu pi local, no seu bolso.",
+  "description": "Your local pi, in your pocket.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0a0a0f",
   "theme_color": "#0a0a0f",
-  "lang": "pt-BR",
+  "lang": "en",
   "icons": [
     {
       "src": "/icons/icon-192.png",

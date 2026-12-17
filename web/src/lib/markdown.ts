@@ -33,7 +33,7 @@ renderer.code = function ({ text, lang }: { text: string; lang?: string }) {
   return (
     `<div class="code-block">` +
     `<div class="code-head"><span class="code-lang">${escapeHtml(label)}</span>` +
-    `<button type="button" class="copy-btn">Copiar</button></div>` +
+    `<button type="button" class="copy-btn">Copy</button></div>` +
     `<pre><code>${escapeHtml(text)}</code></pre>` +
     `</div>`
   );

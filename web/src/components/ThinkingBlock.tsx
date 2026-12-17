@@ -17,9 +17,9 @@ export function ThinkingBlock({ text, active, redacted }: { text: string; active
     <div className={`thinking ${open ? "open" : ""} ${active ? "active" : ""}`}>
       <button type="button" className="thinking-head" onClick={() => setOpen((value) => !value)}>
         <span className="thinking-dot" />
-        <span className="thinking-label">{active ? "Pensando" : "Raciocínio"}</span>
+        <span className="thinking-label">{active ? "Thinking" : "Reasoning"}</span>
         <span className="thinking-meta">
-          {redacted && !chars ? "oculto" : chars ? `${chars.toLocaleString("pt-BR")} caracteres` : "…"}
+          {redacted && !chars ? "hidden" : chars ? `${chars.toLocaleString("en-US")} chars` : "…"}
         </span>
         <ChevronDown size={14} className="thinking-chev" />
       </button>

@@ -86,7 +86,7 @@ ext.send(
     type: "attach",
     session: {
       id: "native-test-1",
-      name: "teste-nativo",
+      name: "native-test",
       cwd: "/home/demo/code-projects/pi-mobile-app",
       model: { provider: "test", id: "test-model", name: "Test Model" },
       thinkingLevel: "low",
@@ -96,10 +96,10 @@ ext.send(
       pid: 1,
     },
     messages: [
-      { role: "user", content: "oi", timestamp: Date.now() - 2000 },
+      { role: "user", content: "hi", timestamp: Date.now() - 2000 },
       {
         role: "assistant",
-        content: [{ type: "text", text: "Veja [o site](https://example.com/nativo)." }],
+        content: [{ type: "text", text: "See [the site](https://example.com/native)." }],
         stopReason: "stop",
         timestamp: Date.now() - 1000,
       },
@@ -189,7 +189,7 @@ try {
   const nativeCalls = await page.evaluate(() => window.__nativeCalls || []);
   check(
     "native shell opens markdown links through the native openUrl without leaving the app",
-    nativeCalls.some((call) => call.method === "openUrl" && String(call.options.url || "").includes("https://example.com/nativo")) &&
+    nativeCalls.some((call) => call.method === "openUrl" && String(call.options.url || "").includes("https://example.com/native")) &&
       page.url().startsWith(`http://localhost:${SHELL_PORT}`),
     JSON.stringify({ nativeCalls, url: page.url() }),
   );
@@ -213,7 +213,7 @@ try {
         type: "message_end",
         message: {
           role: "assistant",
-          content: [{ type: "text", text: "Resposta de fundo pronta." }],
+          content: [{ type: "text", text: "Background reply ready." }],
           stopReason: "stop",
           timestamp: Date.now(),
         },
@@ -229,7 +229,7 @@ try {
   }
   check(
     "session finish posts a system notification through the native plugin while hidden",
-    Boolean(notifyCall) && String(notifyCall.options.title || "").includes("teste-nativo") && String(notifyCall.options.body || "").includes("Resposta de fundo pronta"),
+    Boolean(notifyCall) && String(notifyCall.options.title || "").includes("native-test") && String(notifyCall.options.body || "").includes("Background reply ready"),
     JSON.stringify(notifyCall),
   );
   const cursorCalls = await page.evaluate(() => (window.__nativeCalls || []).filter((call) => call.method === "setCursor"));

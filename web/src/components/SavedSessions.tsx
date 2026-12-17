@@ -4,7 +4,7 @@ import type { SavedSession } from "../types";
 import { baseName, homeShorten, relativeTime } from "../lib/format";
 
 export function savedSessionTitle(session: SavedSession): string {
-  return session.name?.trim() || baseName(session.cwd) || "Sessão";
+  return session.name?.trim() || baseName(session.cwd) || "Session";
 }
 
 export function SavedSessionCard({
@@ -42,9 +42,9 @@ export function SavedSessionCard({
         </span>
         {session.model?.id && <span className="meta-item">{session.model.name || session.model.id}</span>}
         <span className="meta-item">
-          {session.messageCount} {session.messageCount === 1 ? "mensagem" : "mensagens"}
+          {session.messageCount} {session.messageCount === 1 ? "message" : "messages"}
         </span>
-        {session.live && <span className="meta-badge live">ao vivo</span>}
+        {session.live && <span className="meta-badge live">live</span>}
       </div>
     </button>
   );
@@ -80,7 +80,7 @@ export function SavedSessionsSheet({
       if (cancelled) return;
       setLoading(false);
       if (result.ok) setSessions(result.sessions);
-      else setError(result.error || "Não foi possível listar as sessões salvas.");
+      else setError(result.error || "Could not list saved sessions.");
     });
     return () => {
       cancelled = true;
@@ -113,21 +113,21 @@ export function SavedSessionsSheet({
       selectSession(result.sessionId);
       onClose();
     } else {
-      setError(result.error || "Não foi possível abrir a sessão.");
+      setError(result.error || "Could not open the session.");
     }
   };
 
   return (
     <div className="sheet-root">
       <div className="scrim" onClick={() => !busyPath && onClose()} />
-      <section className="sheet saved-sheet" role="dialog" aria-modal="true" aria-label="Sessões salvas">
+      <section className="sheet saved-sheet" role="dialog" aria-modal="true" aria-label="Saved sessions">
         <div className="sheet-handle" />
         <header className="sheet-head">
           <div>
-            <h2>Sessões salvas</h2>
-            <p>{cwd ? homeShorten(cwd) : "Todas as pastas"}</p>
+            <h2>Saved sessions</h2>
+            <p>{cwd ? homeShorten(cwd) : "All folders"}</p>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} disabled={Boolean(busyPath)} aria-label="Fechar">
+          <button type="button" className="icon-btn" onClick={onClose} disabled={Boolean(busyPath)} aria-label="Close">
             <X size={18} />
           </button>
         </header>
@@ -141,10 +141,10 @@ export function SavedSessionsSheet({
           )}
           {loading ? (
             <div className="picker-state">
-              <Loader2 size={16} className="spin" /> Carregando sessões…
+              <Loader2 size={16} className="spin" /> Loading sessions…
             </div>
           ) : sessions.length === 0 ? (
-            <div className="picker-state">Nenhuma sessão salva nesta pasta ainda.</div>
+            <div className="picker-state">No saved sessions in this folder yet.</div>
           ) : (
             <div className="saved-list">
               {sessions.map((session) => (

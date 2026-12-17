@@ -23,7 +23,7 @@ function imageLabel(block: ImageContent): string {
 export function ImageBlock({
   block,
   className = "",
-  alt = "imagem",
+  alt = "image",
 }: {
   block: ImageContent;
   className?: string;
@@ -49,7 +49,7 @@ export function ImageBlock({
   if (!src) {
     return (
       <div className="image-placeholder">
-        <ImageIcon size={14} /> imagem {imageLabel(block)}
+        <ImageIcon size={14} /> image {imageLabel(block)}
       </div>
     );
   }
@@ -63,7 +63,7 @@ export function ImageBlock({
           event.stopPropagation();
           setOpen(true);
         }}
-        aria-label="Ampliar imagem"
+        aria-label="Enlarge image"
       >
         <img className="msg-image" src={src} alt={alt} loading="lazy" draggable={false} />
       </button>
@@ -73,14 +73,14 @@ export function ImageBlock({
             className="image-lightbox"
             role="dialog"
             aria-modal="true"
-            aria-label="Imagem ampliada"
+            aria-label="Enlarged image"
             onClick={() => setOpen(false)}
           >
             <button
               type="button"
               className="image-lightbox-close"
               onClick={() => setOpen(false)}
-              aria-label="Fechar imagem"
+              aria-label="Close image"
             >
               <X size={18} />
             </button>

@@ -29,7 +29,7 @@ function normalizeMime(type: string): string {
 function readAsDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Não foi possível ler a imagem"));
+    reader.onerror = () => reject(new Error("Could not read the image"));
     reader.onload = () => resolve(String(reader.result || ""));
     reader.readAsDataURL(file);
   });
@@ -56,7 +56,7 @@ async function decodeImage(file: File): Promise<DecodedImage> {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const element = new Image();
       element.onload = () => resolve(element);
-      element.onerror = () => reject(new Error("Formato de imagem não suportado"));
+      element.onerror = () => reject(new Error("Unsupported image format"));
       element.src = url;
     });
     return { source: img, width: img.naturalWidth || img.width, height: img.naturalHeight || img.height };
@@ -73,7 +73,7 @@ function canvasDataUrl(image: DecodedImage, mimeType: string, quality: number): 
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Não foi possível processar a imagem");
+  if (!ctx) throw new Error("Could not process the image");
   if (mimeType === "image/jpeg") {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, width, height);
@@ -102,14 +102,14 @@ function inspectDataUrl(dataUrl: string): { mimeType: string; data: string; byte
  */
 export async function prepareImageFile(file: File): Promise<PreparedImage> {
   const originalMime = normalizeMime(file.type);
-  if (!originalMime.startsWith("image/")) throw new Error("Só é possível anexar imagens");
+  if (!originalMime.startsWith("image/")) throw new Error("Only images can be attached");
   if (!ALLOWED_MIME.has(originalMime)) {
-    throw new Error(`Formato não suportado (${originalMime || "desconhecido"}). Use PNG, JPEG, WebP ou GIF.`);
+    throw new Error(`Unsupported format (${originalMime || "unknown"}). Use PNG, JPEG, WebP or GIF.`);
   }
-  if (file.size > MAX_SOURCE_BYTES) throw new Error("Imagem muito grande (máximo 20 MB)");
+  if (file.size > MAX_SOURCE_BYTES) throw new Error("Image too large (maximum 20 MB)");
 
   const id = nextId();
-  const name = file.name || "imagem";
+  const name = file.name || "image";
 
   // Animated GIFs cannot be resized without losing animation; keep small ones as-is.
   if (originalMime === "image/gif" && file.size <= 2_500_000) {
@@ -129,7 +129,7 @@ export async function prepareImageFile(file: File): Promise<PreparedImage> {
 
   const image = await decodeImage(file);
   try {
-    if (!image.width || !image.height) throw new Error("Imagem inválida");
+    if (!image.width || !image.height) throw new Error("Invalid image");
     const needsResize = Math.max(image.width, image.height) > MAX_DIMENSION;
     // Small screenshots/photos within the limit are sent byte-for-byte.
     if (!needsResize && file.size <= KEEP_ORIGINAL_BYTES) {

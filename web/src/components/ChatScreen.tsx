@@ -64,12 +64,12 @@ export function ChatScreen({
   const nearBottomRef = useRef(true);
 
   const summary = detail || sessions.find((session) => session.id === state.activeId) || null;
-  const title = summary ? sessionTitle(summary) : "Sessão";
+  const title = summary ? sessionTitle(summary) : "Session";
   const model = modelLabel(summary?.model);
   const cwd = homeShorten(summary?.cwd);
   const status = detail?.status || summary?.status || "idle";
   const online = state.phase === "online";
-  const statusLabel = !online ? "reconectando" : status === "running" ? "trabalhando" : status === "waiting" ? "aguardando você" : "ocioso";
+  const statusLabel = !online ? "reconnecting" : status === "running" ? "working" : status === "waiting" ? "waiting for you" : "idle";
   const statusClass = !online ? "offline" : status;
 
   const scrollToBottom = (smooth = false) => {
@@ -128,7 +128,7 @@ export function ChatScreen({
       if (cancelled) return;
       setModelsLoading(false);
       if (result.ok) setModels(result.models);
-      else setModelsError(result.error || "Não foi possível listar os modelos.");
+      else setModelsError(result.error || "Could not list models.");
     });
     return () => {
       cancelled = true;
@@ -143,7 +143,7 @@ export function ChatScreen({
     const result = await setModel(selected);
     setPickBusy(null);
     if (result.ok) setModelOpen(false);
-    else setModelsError(result.error || "Não foi possível trocar o modelo.");
+    else setModelsError(result.error || "Could not change the model.");
   };
 
   const pickThinking = async (level: string) => {
@@ -152,7 +152,7 @@ export function ChatScreen({
     const result = await setThinkingLevel(level);
     setPickBusy(null);
     if (result.ok) setThinkingOpen(false);
-    else setThinkingError(result.error || "Não foi possível ajustar o raciocínio.");
+    else setThinkingError(result.error || "Could not adjust reasoning.");
   };
 
   // Slash commands that the app handles itself; everything else goes to pi.
@@ -164,7 +164,7 @@ export function ChatScreen({
       const args = (match[2] || "").trim();
       if (images.length > 0) {
         if (APP_COMMANDS.has(name)) {
-          return { ok: false, error: "Remova as imagens para usar este comando" };
+          return { ok: false, error: "Remove the images to use this command" };
         }
         return sendPrompt(text, images);
       }
@@ -174,10 +174,10 @@ export function ChatScreen({
           return { ok: true };
         case "new": {
           const folder = detail?.cwd || summary?.cwd;
-          if (!folder) return { ok: false, error: "Sessão sem pasta de trabalho definida" };
+          if (!folder) return { ok: false, error: "Session has no working folder set" };
           const result = await createSession(folder, args || undefined);
           if (!result.ok || !result.sessionId) {
-            return { ok: false, error: result.error || "Não foi possível iniciar a sessão" };
+            return { ok: false, error: result.error || "Could not start the session" };
           }
           selectSession(result.sessionId);
           return { ok: true };
@@ -194,14 +194,14 @@ export function ChatScreen({
           }
           const level = args.toLowerCase();
           if (!(THINKING_LEVELS as readonly string[]).includes(level)) {
-            return { ok: false, error: `Nível inválido. Use: ${THINKING_LEVELS.join(", ")}` };
+            return { ok: false, error: `Invalid level. Use: ${THINKING_LEVELS.join(", ")}` };
           }
           return setThinkingLevel(level);
         }
         case "compact":
           return compact(args || undefined);
         case "name": {
-          if (!args) return { ok: false, error: "Use /name <nome>" };
+          if (!args) return { ok: false, error: "Use /name <name>" };
           return setSessionName(args);
         }
         case "abort":
@@ -233,7 +233,7 @@ export function ChatScreen({
   return (
     <div className="chat-shell">
       <header className="topbar">
-        <button type="button" className="icon-btn" onClick={() => setDrawerOpen(true)} aria-label="Abrir sessões">
+        <button type="button" className="icon-btn" onClick={() => setDrawerOpen(true)} aria-label="Open sessions">
           <PanelLeft size={19} />
         </button>
         <div className="topbar-title">
@@ -248,7 +248,7 @@ export function ChatScreen({
 
       {!online && (
         <div className="conn-banner" role="status">
-          <Loader2 size={13} className="spin" /> Reconectando ao pi…
+          <Loader2 size={13} className="spin" /> Reconnecting to pi…
         </div>
       )}
 
@@ -259,7 +259,7 @@ export function ChatScreen({
           ) : (
             <div className="session-loading">
               <Loader2 className="spin" size={22} />
-              <span>Carregando sessão…</span>
+              <span>Loading session…</span>
             </div>
           )}
         </div>
@@ -267,7 +267,7 @@ export function ChatScreen({
 
       {!nearBottom && (
         <button type="button" className="jump-btn" onClick={() => scrollToBottom(true)}>
-          <ArrowDown size={15} /> Ir para o fim
+          <ArrowDown size={15} /> Jump to bottom
         </button>
       )}
 
@@ -326,14 +326,14 @@ export function ChatScreen({
 
       <ChoiceSheet
         open={modelOpen}
-        title="Modelo"
-        subtitle="Trocar o modelo desta sessão"
+        title="Model"
+        subtitle="Change this session's model"
         items={modelItems}
         loading={modelsLoading}
         error={modelsError}
         searchable
-        searchPlaceholder="Buscar por nome ou provider…"
-        emptyText="Nenhum modelo disponível para esta sessão."
+        searchPlaceholder="Search by name or provider…"
+        emptyText="No models available for this session."
         busyKey={pickBusy}
         onPick={(key) => void pickModel(key)}
         onClose={() => setModelOpen(false)}
@@ -341,11 +341,11 @@ export function ChatScreen({
 
       <ChoiceSheet
         open={thinkingOpen}
-        title="Raciocínio"
-        subtitle="Nível de thinking desta sessão"
+        title="Reasoning"
+        subtitle="Thinking level for this session"
         items={thinkingItems}
         error={thinkingError}
-        emptyText="Nenhum nível disponível."
+        emptyText="No levels available."
         busyKey={pickBusy}
         onPick={(key) => void pickThinking(key)}
         onClose={() => setThinkingOpen(false)}

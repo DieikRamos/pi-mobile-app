@@ -48,7 +48,7 @@ fs.rmSync(WORKSPACE, { recursive: true, force: true });
 fs.mkdirSync(WORKSPACE, { recursive: true });
 fs.mkdirSync(SESSIONS_DIR, { recursive: true });
 fs.mkdirSync(path.join(WORKSPACE, "src"), { recursive: true });
-fs.writeFileSync(path.join(WORKSPACE, "hello.txt"), "olá mundo\n");
+fs.writeFileSync(path.join(WORKSPACE, "hello.txt"), "hello world\n");
 fs.writeFileSync(path.join(WORKSPACE, "src", "app.ts"), "export const app = true;\n");
 const TEST_IMAGE_BASE64 = fs.readFileSync(path.join(ROOT, "web", "public", "icons", "icon-192.png")).toString("base64");
 const TEST_IMAGES = [{ type: "image", data: TEST_IMAGE_BASE64, mimeType: "image/png" }];
@@ -62,9 +62,9 @@ fs.writeFileSync(
   savedSessionPath,
   [
     JSON.stringify({ type: "session", version: 3, id: "saved-old-1", timestamp: "2026-12-17T01:00:00.000Z", cwd: WORKSPACE }),
-    JSON.stringify({ type: "message", id: "old1", parentId: null, timestamp: "2026-12-17T01:00:02.000Z", message: { role: "user", content: "Pergunta antiga sobre deploy", timestamp: Date.now() - 900000 } }),
-    JSON.stringify({ type: "message", id: "old2", parentId: "old1", timestamp: "2026-12-17T01:00:05.000Z", message: { role: "assistant", content: [{ type: "text", text: "Resposta antiga do agente" }], api: "anthropic-messages", provider: "anthropic", model: "claude-sonnet-4-5", usage: { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 15, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, stopReason: "stop", timestamp: Date.now() - 800000 } }),
-    JSON.stringify({ type: "session_info", id: "old3", parentId: "old2", timestamp: "2026-12-17T01:00:06.000Z", name: "sessão antiga" }),
+    JSON.stringify({ type: "message", id: "old1", parentId: null, timestamp: "2026-12-17T01:00:02.000Z", message: { role: "user", content: "Old deploy question", timestamp: Date.now() - 900000 } }),
+    JSON.stringify({ type: "message", id: "old2", parentId: "old1", timestamp: "2026-12-17T01:00:05.000Z", message: { role: "assistant", content: [{ type: "text", text: "Old agent reply" }], api: "anthropic-messages", provider: "anthropic", model: "claude-sonnet-4-5", usage: { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 15, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, stopReason: "stop", timestamp: Date.now() - 800000 } }),
+    JSON.stringify({ type: "session_info", id: "old3", parentId: "old2", timestamp: "2026-12-17T01:00:06.000Z", name: "old session" }),
   ].join("\n") + "\n",
 );
 
@@ -82,9 +82,9 @@ export default function (pi: ExtensionAPI) {
   pi.registerCommand("asktest", {
     description: "Triggers confirm, select and input dialogs for the bridge test",
     handler: async (_args, ctx) => {
-      const ok = await ctx.ui.confirm("Permitir deploy?", "Publicar em produção agora?");
-      const env = await ctx.ui.select("Ambiente", ["staging", "production"]);
-      const note = await ctx.ui.input("Observação", "opcional");
+      const ok = await ctx.ui.confirm("Allow deploy?", "Publish to production now?");
+      const env = await ctx.ui.select("Environment", ["staging", "production"]);
+      const note = await ctx.ui.input("Note", "optional");
       ctx.ui.notify(\`confirm=\${ok} select=\${env} input=\${note}\`, "info");
     },
   });
@@ -236,7 +236,7 @@ try {
       type: "cmd",
       id: "e2e-prompt-1",
       sessionId,
-      command: { name: "prompt", text: "Responda apenas com a palavra: ok" },
+      command: { name: "prompt", text: "Reply with only the word: ok" },
     }),
   );
   for (let i = 0; i < 240 && !(cmdResult && settled); i++) await sleep(250);
@@ -270,7 +270,7 @@ try {
       sessionId,
       command: {
         name: "prompt",
-        text: "Responda apenas com a palavra: imagem-ext",
+        text: "Reply with only the word: image-ext",
         images: TEST_IMAGES,
       },
     }),
@@ -285,7 +285,7 @@ try {
       e.message.content.some((b) => b?.type === "image" && b.data && typeof b.mimeType === "string"),
   );
   check("image prompt reaches the live pi session as a user image block", Boolean(extUserImageEvent), JSON.stringify(events.filter((e) => e.type === "message_end").map((e) => ({ role: e.message?.role, blocks: Array.isArray(e.message?.content) ? e.message.content.map((b) => b.type) : String(e.message?.content || "").slice(0, 60) }))).slice(0, 700));
-  check("assistant answers the image prompt through the extension", assistantText.toLowerCase().includes("imagem-ext"), JSON.stringify(assistantText));
+  check("assistant answers the image prompt through the extension", assistantText.toLowerCase().includes("image-ext"), JSON.stringify(assistantText));
   check("agent settles after the image prompt", settled && settledEvent?.aborted === false);
   let extNotif = null;
   for (let i = 0; i < 30 && !extNotif; i++) {
@@ -293,7 +293,7 @@ try {
     try {
       const res = await fetch(`${BASE}/notifications?token=${state.token}&after=0`);
       const data = await res.json();
-      extNotif = (data.notifications || []).find((n) => n.sessionId === sessionId && /imagem-ext/i.test(n.body || ""));
+      extNotif = (data.notifications || []).find((n) => n.sessionId === sessionId && /image-ext/i.test(n.body || ""));
     } catch {
       /* retry */
     }
@@ -408,7 +408,7 @@ try {
   check("managed session snapshot starts empty", managed.detail.messages.length === 0);
 
   // 10. Prompt roundtrip on the managed session.
-  sendApp({ type: "cmd", id: "mg-1", sessionId: managed.sessionId, command: { name: "prompt", text: "Responda apenas com a palavra: oi" } });
+  sendApp({ type: "cmd", id: "mg-1", sessionId: managed.sessionId, command: { name: "prompt", text: "Reply with only the word: hi" } });
   await waitFor(() => managed.results.has("mg-1"), 30000, "managed prompt accepted");
   check("managed session accepts a prompt", managed.results.get("mg-1").ok === true, JSON.stringify(managed.results.get("mg-1")));
   await waitFor(() => managed.events.some((e) => e.type === "agent_settled"), 90000, "managed agent_settled");
@@ -416,7 +416,7 @@ try {
     .filter((e) => e.type === "message_update")
     .map((e) => (e.assistantMessageEvent?.type === "text_delta" ? e.assistantMessageEvent.delta : ""))
     .join("");
-  check("managed session streams the real model reply", managedText.toLowerCase().includes("oi"), JSON.stringify(managedText));
+  check("managed session streams the real model reply", managedText.toLowerCase().includes("hi"), JSON.stringify(managedText));
   check(
     "managed session forwards user and assistant message events",
     managed.events.some((e) => e.type === "message_end" && e.message?.role === "user") &&
@@ -434,7 +434,7 @@ try {
     type: "cmd",
     id: "mg-img-1",
     sessionId: managed.sessionId,
-    command: { name: "prompt", text: "Responda apenas com a palavra: imagem-ok", images: TEST_IMAGES },
+    command: { name: "prompt", text: "Reply with only the word: image-ok", images: TEST_IMAGES },
   });
   await waitFor(() => managed.results.has("mg-img-1"), 30000, "managed image prompt accepted");
   check("managed session accepts a prompt with an image", managed.results.get("mg-img-1").ok === true, JSON.stringify(managed.results.get("mg-img-1")));
@@ -456,16 +456,16 @@ try {
     .filter((e) => e.type === "message_update")
     .map((e) => (e.assistantMessageEvent?.type === "text_delta" ? e.assistantMessageEvent.delta : ""))
     .join("");
-  check("managed assistant replies to the image prompt", managedImageText.toLowerCase().includes("imagem-ok"), JSON.stringify(managedImageText));
+  check("managed assistant replies to the image prompt", managedImageText.toLowerCase().includes("image-ok"), JSON.stringify(managedImageText));
   await waitFor(() => managed.notifications.some((n) => n.sessionId === managed.sessionId), 5000, "finish notification broadcast");
-  const finishNotification = managed.notifications.find((n) => n.sessionId === managed.sessionId && /imagem-ok/i.test(n.body || "")) || managed.notifications[managed.notifications.length - 1];
+  const finishNotification = managed.notifications.find((n) => n.sessionId === managed.sessionId && /image-ok/i.test(n.body || "")) || managed.notifications[managed.notifications.length - 1];
   check(
     "session finish broadcasts a notification with the reply preview",
     Boolean(finishNotification) &&
       finishNotification.sessionId === managed.sessionId &&
       typeof finishNotification.title === "string" &&
-      finishNotification.title.includes("Sessão") &&
-      /imagem-ok/i.test(finishNotification.body || "") &&
+      finishNotification.title.includes("Session") &&
+      /image-ok/i.test(finishNotification.body || "") &&
       Number.isFinite(finishNotification.seq),
     JSON.stringify(managed.notifications),
   );
@@ -492,7 +492,7 @@ try {
   sendApp({ type: "cmd", id: "mg-2", sessionId: managed.sessionId, command: { name: "prompt", text: "/asktest" } });
   await waitFor(() => managed.dialogs.length >= 1, 30000, "confirm dialog");
   const confirmDialog = managed.dialogs[0];
-  check("confirm dialog reaches the app", confirmDialog.kind === "confirm" && confirmDialog.title === "Permitir deploy?" && confirmDialog.message === "Publicar em produção agora?", JSON.stringify(confirmDialog));
+  check("confirm dialog reaches the app", confirmDialog.kind === "confirm" && confirmDialog.title === "Allow deploy?" && confirmDialog.message === "Publish to production now?", JSON.stringify(confirmDialog));
   await waitFor(() => managed.state?.uiPrompt?.requestId === confirmDialog.requestId, 5000, "dialog in session state");
   sendApp({ type: "dialog_response", sessionId: managed.sessionId, requestId: confirmDialog.requestId, response: { confirmed: true } });
   await waitFor(() => managed.dialogs.length >= 2, 20000, "select dialog");
@@ -501,10 +501,10 @@ try {
   sendApp({ type: "dialog_response", sessionId: managed.sessionId, requestId: selectDialog.requestId, response: { value: "staging" } });
   await waitFor(() => managed.dialogs.length >= 3, 20000, "input dialog");
   const inputDialog = managed.dialogs[2];
-  check("input dialog carries its placeholder", inputDialog.kind === "input" && inputDialog.placeholder === "opcional", JSON.stringify(inputDialog));
-  sendApp({ type: "dialog_response", sessionId: managed.sessionId, requestId: inputDialog.requestId, response: { value: "testado pelo celular" } });
+  check("input dialog carries its placeholder", inputDialog.kind === "input" && inputDialog.placeholder === "optional", JSON.stringify(inputDialog));
+  sendApp({ type: "dialog_response", sessionId: managed.sessionId, requestId: inputDialog.requestId, response: { value: "tested from the phone" } });
   await waitFor(
-    () => managed.toasts.some((t) => String(t.message).includes("confirm=true select=staging input=testado pelo celular")),
+    () => managed.toasts.some((t) => String(t.message).includes("confirm=true select=staging input=tested from the phone")),
     20000,
     "dialog result notify",
   );
@@ -549,7 +549,7 @@ try {
   const savedList = managed.sessionsListById.get("ls-1");
   const savedOld = savedList.find((s) => s.id === "saved-old-1");
   const liveSaved = savedList.find((s) => s.id === managed.sessionId);
-  check("list_sessions returns the folder's full history", Boolean(savedOld) && savedOld.name === "sessão antiga" && savedOld.messageCount === 2 && savedOld.live === false, JSON.stringify(savedList).slice(0, 500));
+  check("list_sessions returns the folder's full history", Boolean(savedOld) && savedOld.name === "old session" && savedOld.messageCount === 2 && savedOld.live === false, JSON.stringify(savedList).slice(0, 500));
   check("live managed session appears as live in the saved list", Boolean(liveSaved && liveSaved.live === true), JSON.stringify(liveSaved));
 
   sendApp({ type: "resume_session", id: "resume-1", sessionPath: savedSessionPath });
@@ -562,7 +562,7 @@ try {
   const resumedTexts = managed.lastSession.messages
     .map((m) => (typeof m.content === "string" ? m.content : (m.content || []).filter((b) => b.type === "text").map((b) => b.text).join(" ")))
     .join(" | ");
-  check("resumed session loads its transcript and name", resumedTexts.includes("Pergunta antiga sobre deploy") && resumedTexts.includes("Resposta antiga do agente") && managed.lastSession.name === "sessão antiga" && managed.lastSession.cwd === WORKSPACE, JSON.stringify({ name: managed.lastSession.name, cwd: managed.lastSession.cwd, resumedTexts }).slice(0, 400));
+  check("resumed session loads its transcript and name", resumedTexts.includes("Old deploy question") && resumedTexts.includes("Old agent reply") && managed.lastSession.name === "old session" && managed.lastSession.cwd === WORKSPACE, JSON.stringify({ name: managed.lastSession.name, cwd: managed.lastSession.cwd, resumedTexts }).slice(0, 400));
   sendApp({ type: "close_session", id: "resume-close-1", sessionId: resumedId });
   await waitFor(() => managed.results.has("resume-close-1"), 10000, "resumed close ack");
   check("resumed session can be closed again", managed.results.get("resume-close-1").ok === true);
@@ -572,7 +572,7 @@ try {
 
   // 15. Session keeps running while the app is disconnected (backgrounded); finish notification is queued.
   const baselineInfo = await (await fetch(`${BASE}/notifications?token=${state.token}&baseline=1`)).json();
-  sendApp({ type: "cmd", id: "mg-bg-1", sessionId: managed.sessionId, command: { name: "prompt", text: "Responda apenas com a palavra: fundo" } });
+  sendApp({ type: "cmd", id: "mg-bg-1", sessionId: managed.sessionId, command: { name: "prompt", text: "Reply with only the word: background" } });
   await waitFor(() => managed.results.has("mg-bg-1"), 30000, "background prompt accepted");
   check("prompt is accepted before the app disconnects", managed.results.get("mg-bg-1").ok === true, JSON.stringify(managed.results.get("mg-bg-1")));
   ws3.close();
@@ -593,10 +593,10 @@ try {
   check("session keeps running while no app is connected", Boolean(bgNotification), JSON.stringify({ baseline: baselineInfo.cursor }));
   check(
     "finish notification is queued while the app is away",
-    Boolean(bgNotification) && typeof bgNotification.title === "string" && bgNotification.title.includes("Sessão") && Number.isFinite(bgNotification.seq),
+    Boolean(bgNotification) && typeof bgNotification.title === "string" && bgNotification.title.includes("Session") && Number.isFinite(bgNotification.seq),
     JSON.stringify(bgNotification),
   );
-  check("finish notification carries the final reply preview", Boolean(bgNotification) && /fundo/i.test(bgNotification.body || ""), JSON.stringify(bgNotification));
+  check("finish notification carries the final reply preview", Boolean(bgNotification) && /background/i.test(bgNotification.body || ""), JSON.stringify(bgNotification));
 
   // Reconnect a fresh app connection: catch up on the missed notification and the transcript.
   const ws4 = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${recovered.pairCode}`);
@@ -629,7 +629,7 @@ try {
     .join(" | ");
   check(
     "session finished in background and the transcript is intact on reconnect",
-    /fundo/i.test(bgAssistantText) && bg.detail.status === "idle",
+    /background/i.test(bgAssistantText) && bg.detail.status === "idle",
     JSON.stringify({ status: bg.detail.status, text: bgAssistantText.slice(-300) }).slice(0, 500),
   );
 
@@ -647,5 +647,5 @@ try {
   await sleep(300);
 }
 
-const failed = process.exitCode ? " — COM FALHAS" : "";
+const failed = process.exitCode ? " — WITH FAILURES" : "";
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} checks passed.${failed}`);

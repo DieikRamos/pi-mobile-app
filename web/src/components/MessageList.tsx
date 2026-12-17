@@ -16,7 +16,7 @@ function WorkingIndicator({ status, startedAt }: { status: "running" | "waiting"
       <div className="assistant-avatar active">π</div>
       <div className="working-body">
         <Loader2 size={14} className="spin working-spin" />
-        <span>pi está trabalhando</span>
+        <span>pi is working</span>
         <span className="working-elapsed">{formatElapsed(Math.max(0, now - startedAt))}</span>
       </div>
     </div>
@@ -46,8 +46,8 @@ export function MessageList({ detail }: { detail: SessionDetail }) {
         <div className="chat-empty-mark">
           <LogoMark size={56} />
         </div>
-        <h2>Sessão pronta</h2>
-        <p>Mande a primeira mensagem para o pi começar.</p>
+        <h2>Session ready</h2>
+        <p>Send the first message to get pi started.</p>
       </div>
     );
   }
@@ -60,7 +60,7 @@ export function MessageList({ detail }: { detail: SessionDetail }) {
         <div className="notice notice-waiting">
           <Hand size={16} />
           <div>
-            <strong>O pi precisa de você no terminal</strong>
+            <strong>Pi needs you in the terminal</strong>
             <div className="notice-sub">
               {detail.uiPrompt.kind}
               {detail.uiPrompt.title ? ` · ${detail.uiPrompt.title}` : ""}

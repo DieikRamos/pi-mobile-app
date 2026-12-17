@@ -64,7 +64,7 @@ export function ChoiceSheet({
             <h2>{title}</h2>
             {subtitle && <p>{subtitle}</p>}
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Fechar">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
             <X size={18} />
           </button>
         </header>
@@ -77,7 +77,7 @@ export function ChoiceSheet({
                 className="picker-search-input"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder={searchPlaceholder || "Buscar…"}
+                placeholder={searchPlaceholder || "Search…"}
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
@@ -94,10 +94,10 @@ export function ChoiceSheet({
 
           {loading ? (
             <div className="picker-state">
-              <Loader2 size={16} className="spin" /> Carregando…
+              <Loader2 size={16} className="spin" /> Loading…
             </div>
           ) : filtered.length === 0 ? (
-            <div className="picker-state">{emptyText || "Nada encontrado."}</div>
+            <div className="picker-state">{emptyText || "Nothing found."}</div>
           ) : (
             <div className="picker-list">
               {filtered.map((item) => (

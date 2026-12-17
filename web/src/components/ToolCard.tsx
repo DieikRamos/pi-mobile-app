@@ -137,13 +137,13 @@ export function ToolCard({
 
       {!open && showPreview && lastLine && status !== "error" && <div className="tool-preview">{lastLine}</div>}
       {!open && showPreview && status === "running" && !lastLine && !resultImages.length && (
-        <div className="tool-preview muted">executando…</div>
+        <div className="tool-preview muted">running…</div>
       )}
 
       {resultImages.length > 0 && (
-        <div className="tool-images" aria-label="Imagens do resultado">
+        <div className="tool-images" aria-label="Result images">
           {resultImages.map((image, index) => (
-            <ImageBlock key={index} block={image} className="tool-image" alt={`imagem ${index + 1}`} />
+            <ImageBlock key={index} block={image} className="tool-image" alt={`image ${index + 1}`} />
           ))}
         </div>
       )}
@@ -152,15 +152,15 @@ export function ToolCard({
         <div className="tool-body">
           {Object.keys(args).length > 0 && (
             <div className="tool-section">
-              <div className="tool-label">Argumentos</div>
+              <div className="tool-label">Arguments</div>
               <pre className="tool-pre">{prettyArgs(args)}</pre>
             </div>
           )}
           {(output || ((status === "running" || status === "error") && resultImages.length === 0)) && (
             <div className="tool-section">
-              <div className="tool-label">{status === "running" ? "Saída (ao vivo)" : "Saída"}</div>
+              <div className="tool-label">{status === "running" ? "Output (live)" : "Output"}</div>
               <pre className="tool-pre tool-output">
-                {output ? <LinkifiedText text={output} /> : status === "running" ? "…" : "(sem saída)"}
+                {output ? <LinkifiedText text={output} /> : status === "running" ? "…" : "(no output)"}
               </pre>
             </div>
           )}

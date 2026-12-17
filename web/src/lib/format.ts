@@ -1,14 +1,14 @@
 export function relativeTime(ts: number, now = Date.now()): string {
   const diff = Math.max(0, now - ts);
   const sec = Math.floor(diff / 1000);
-  if (sec < 45) return "agora";
+  if (sec < 45) return "now";
   const min = Math.floor(sec / 60);
   if (min < 60) return `${min} min`;
   const hours = Math.floor(min / 60);
   if (hours < 24) return `${hours} h`;
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days} d`;
-  return new Date(ts).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+  return new Date(ts).toLocaleDateString("en-US", { day: "2-digit", month: "short" });
 }
 
 export function formatDuration(ms?: number): string {
@@ -118,7 +118,7 @@ export function contentText(content: unknown, maxLength?: number): string {
       .map((block: any) => {
         if (!block || typeof block !== "object") return "";
         if (block.type === "text") return block.text || "";
-        if (block.type === "image") return "[imagem]";
+        if (block.type === "image") return "[image]";
         return "";
       })
       .filter(Boolean)
