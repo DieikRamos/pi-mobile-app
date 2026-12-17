@@ -250,9 +250,12 @@ export function useBridge(conn: Connection) {
       if (closedByUs) return;
       const title = notification.title || "Session finished";
       const body = notification.body || "";
-      if (typeof document !== "undefined" && document.hidden) {
+      const background = typeof document !== "undefined" && document.hidden;
+      if (background) {
+        // Hidden app: always send a system notification.
         await showSystemNotification(notification);
-      } else {
+      } else if (notification.sessionId !== activeIdRef.current) {
+        // Visible app: only notify for a session the user is not currently viewing.
         pushToast(body ? `${title} — ${body}` : title, notification.kind === "error" ? "error" : "info");
       }
       if (!closedByUs) await setNotificationCursor(conn, notification.seq);

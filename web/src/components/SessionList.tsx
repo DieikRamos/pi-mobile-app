@@ -44,6 +44,7 @@ export function SessionCard({
         )}
         {session.status === "running" && !session.offline && <span className="meta-badge running">working</span>}
         {session.status === "waiting" && !session.offline && <span className="meta-badge waiting">waiting for you</span>}
+        {session.sleeping && <span className="meta-badge sleeping">sleeping</span>}
         {session.offline && <span className="meta-badge offline">offline</span>}
       </div>
     </button>

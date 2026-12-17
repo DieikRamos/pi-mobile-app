@@ -21,6 +21,7 @@ import qrcode from "qrcode-generator";
 
 const STATE_DIR = process.env.PI_MOBILE_STATE_DIR || path.join(os.homedir(), ".pi", "agent", "mobile-bridge");
 const STATE_FILE = path.join(STATE_DIR, "state.json");
+const STOP_FILE = path.join(STATE_DIR, "stopped");
 const DEFAULT_PORT = Number(process.env.PI_MOBILE_PORT || 8787);
 const SERVICE = "pi-mobile-hub";
 const ANDROID_APP_URL =
@@ -115,7 +116,27 @@ async function healthy(port: number): Promise<boolean> {
   }
 }
 
-async function ensureHub(): Promise<HubState> {
+function serverStopped(): boolean {
+  try {
+    return fs.existsSync(STOP_FILE);
+  } catch {
+    return false;
+  }
+}
+
+function clearStoppedMarker() {
+  try {
+    fs.rmSync(STOP_FILE, { force: true });
+  } catch {
+    /* ignore */
+  }
+}
+
+async function ensureHub(forceStart = false): Promise<HubState> {
+  if (forceStart) clearStoppedMarker();
+  else if (serverStopped()) {
+    throw new Error("Pi Mobile server is stopped. Run `pi-mobile start` to start it.");
+  }
   const existing = readState();
   if (existing && (await healthy(existing.port))) return existing;
 
@@ -551,7 +572,7 @@ export default function (pi: ExtensionAPI) {
       try {
         activeCtx = ctx;
         if (!activeInfo) activeInfo = buildInfo(ctx);
-        const state = await ensureHub();
+        const state = await ensureHub(true);
         hubPort = state.port;
         hubToken = state.token;
         if (!ws || ws.readyState !== 1) await connectBridge();

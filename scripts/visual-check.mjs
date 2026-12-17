@@ -935,6 +935,35 @@ check(
 );
 await androidContext.close();
 
+// 15. Foreground notification routing: silent for the active session, in-app toast for another session.
+await page.goto(`${BASE}/#pair=${PAIR}`, { waitUntil: "networkidle" });
+await page.reload({ waitUntil: "networkidle" });
+await page.waitForSelector(".sessions-page");
+await page.locator(".session-card", { hasText: "api-keys" }).click();
+await page.waitForSelector(".chat-shell");
+await page.waitForFunction(() => document.querySelector(".topbar-name")?.textContent === "api-keys", null, { timeout: 8000 });
+await sleep(250);
+sent(extSecond, { type: "event", event: { type: "agent_start" } });
+sent(extSecond, { type: "event", event: { type: "agent_settled", aborted: false } });
+await sleep(600);
+check(
+  "active session finish stays silent while the app is visible",
+  (await page.locator(".toast", { hasText: 'Session "api-keys" finished' }).count()) === 0,
+);
+sent(extMain, { type: "event", event: { type: "agent_start" } });
+sent(extMain, { type: "event", event: { type: "agent_settled", aborted: false } });
+await page.waitForFunction(
+  () => Array.from(document.querySelectorAll(".toast")).some((el) => (el.textContent || "").includes('Session "refactor auth v2" finished')),
+  null,
+  { timeout: 5000 },
+);
+await sleep(250);
+await shot("36-inapp-notification.png");
+check(
+  "another session finishing shows an in-app toast while the app is visible",
+  (await page.locator(".toast", { hasText: 'Session "refactor auth v2" finished' }).count()) === 1,
+);
+
 check("no browser console errors", consoleErrors.length === 0);
 if (consoleErrors.length) console.log("console errors:", consoleErrors);
 

@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const WEB_DIST = path.join(ROOT, "web", "dist");
-const VERSION = "0.5.6";
+const VERSION = "0.6.0";
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_FRAME = 32 * 1024 * 1024;
 const APK_URL =
@@ -33,11 +33,20 @@ const APK_URL =
 const STATE_DIR = process.env.PI_MOBILE_STATE_DIR || path.join(os.homedir(), ".pi", "agent", "mobile-bridge");
 const TOKEN_FILE = path.join(STATE_DIR, "token");
 const STATE_FILE = path.join(STATE_DIR, "state.json");
+const STOP_FILE = path.join(STATE_DIR, "stopped");
 const LOG_FILE = path.join(STATE_DIR, "hub.log");
 const SESSIONS_ROOT =
   process.env.PI_CODING_AGENT_SESSION_DIR || path.join(os.homedir(), ".pi", "agent", "sessions");
 const PORT = Number(process.env.PI_MOBILE_PORT || 8787);
 const HOST = process.env.PI_MOBILE_HOST || "0.0.0.0";
+// Hub-owned pi processes are stopped after this much inactivity and resume
+// on demand when the session is opened again (0 disables the timer).
+const IDLE_TIMEOUT_MS = (() => {
+  const raw = process.env.PI_MOBILE_IDLE_TIMEOUT_MS;
+  if (raw === undefined || raw === "") return 5 * 60 * 1000;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? Math.floor(value) : 5 * 60 * 1000;
+})();
 
 // ---------------------------------------------------------------------------
 // State
@@ -183,8 +192,9 @@ function summaryOf(rec) {
     startedAt: info.startedAt,
     updatedAt: info.updatedAt,
     hostname: info.hostname,
-    pid: info.pid,
-    managed: Boolean(rec.managed),
+    pid: rec.sleeping ? undefined : info.pid,
+    managed: Boolean(rec.managed || rec.sleeping),
+    sleeping: Boolean(rec.sleeping),
     messageCount: rec.messages.filter((m) => m && m.role !== "system").length,
     preview: computePreview(rec.messages),
   };
@@ -487,6 +497,7 @@ function handleExtMessage(conn, msg) {
         messages: Array.isArray(msg.messages) ? msg.messages.filter((m) => m && m.role !== "system") : [],
         ext: conn,
         managed: null,
+        sleeping: false,
         subscribers: prev?.subscribers || new Set(),
         removeTimer: null,
         runActive: Boolean(info.busy),
@@ -681,6 +692,26 @@ function truncateText(text, max = 60000) {
   return text.slice(0, max) + `\n… [${text.length - max} caracteres omitidos]`;
 }
 
+function terminateManagedChild(managed) {
+  if (!managed || !managed.alive) return;
+  if (managed.killTimer) clearTimeout(managed.killTimer);
+  try {
+    managed.child.kill("SIGTERM");
+  } catch {
+    /* ignore */
+  }
+  const timer = setTimeout(() => {
+    if (!managed.alive) return;
+    try {
+      managed.child.kill("SIGKILL");
+    } catch {
+      /* ignore */
+    }
+  }, 3000);
+  timer.unref?.();
+  managed.killTimer = timer;
+}
+
 function spawnManagedPi(cwd, name, sessionPath) {
   const args = ["--mode", "rpc"];
   if (sessionPath) args.push("--session", sessionPath);
@@ -705,7 +736,14 @@ function spawnManagedPi(cwd, name, sessionPath) {
     dialogTimers: new Map(),
     rec: null,
     alive: true,
+    stopReason: null,
+    exitPromise: null,
+    resolveExit: null,
+    killTimer: null,
   };
+  managed.exitPromise = new Promise((resolve) => {
+    managed.resolveExit = resolve;
+  });
   managedChildren.add(managed);
   managed.write = (payload) => {
     if (!managed.alive || !child.stdin.writable) return false;
@@ -753,6 +791,7 @@ function spawnManagedPi(cwd, name, sessionPath) {
     managed.pending.clear();
     managed.alive = false;
     managedChildren.delete(managed);
+    managed.resolveExit?.();
   });
   child.on("exit", (code, signal) => handleManagedExit(managed, code, signal));
   return managed;
@@ -883,12 +922,14 @@ function announceSessionFinished(rec) {
 function dispatchEvent(rec, event) {
   const shouldAnnounce = event.type === "agent_settled" && !event.aborted && Boolean(rec.runActive);
   applyExtensionEvent(rec, event);
+  if (rec.managed) touchIdleTimer(rec);
   sendToSubscribers(rec.info.id, { type: "event", sessionId: rec.info.id, event });
   if (shouldAnnounce) announceSessionFinished(rec);
 }
 
 function handleManagedRecord(managed, record) {
   if (!record || typeof record !== "object") return;
+  if (managed.stopReason === "idle") return;
   if (record.type === "response") {
     const pending = managed.pending.get(record.id);
     if (!pending) return;
@@ -968,6 +1009,7 @@ function clearManagedDialog(rec, requestId) {
   }
   if (rec.info.uiPrompt && rec.info.uiPrompt.requestId === requestId) rec.info.uiPrompt = null;
   rec.info.updatedAt = Date.now();
+  if (rec.managed) touchIdleTimer(rec);
   sendToSubscribers(rec.info.id, {
     type: "event",
     sessionId: rec.info.id,
@@ -978,6 +1020,10 @@ function clearManagedDialog(rec, requestId) {
 }
 
 function removeManagedSession(rec) {
+  if (rec.idleTimer) {
+    clearTimeout(rec.idleTimer);
+    rec.idleTimer = null;
+  }
   if (sessions.get(rec.info.id) === rec) sessions.delete(rec.info.id);
   broadcastSessions();
   for (const app of apps) {
@@ -988,8 +1034,153 @@ function removeManagedSession(rec) {
   }
 }
 
+function touchIdleTimer(rec) {
+  if (!IDLE_TIMEOUT_MS) return;
+  if (rec.idleTimer) clearTimeout(rec.idleTimer);
+  if (!rec.managed || rec.sleeping) {
+    rec.idleTimer = null;
+    return;
+  }
+  rec.idleTimer = setTimeout(() => {
+    rec.idleTimer = null;
+    const managed = rec.managed;
+    if (!managed || !managed.alive || rec.sleeping) return;
+    if (rec.info.busy || rec.runActive || rec.info.uiPrompt) return;
+    if (managed.pending.size > 0 || managed.pendingDialogs.size > 0) {
+      touchIdleTimer(rec);
+      return;
+    }
+    sleepManagedSession(rec);
+  }, IDLE_TIMEOUT_MS);
+  rec.idleTimer.unref?.();
+}
+
+function sleepManagedSession(rec) {
+  const managed = rec.managed;
+  if (!managed || !managed.alive || rec.sleeping) return false;
+  if (rec.info.busy || rec.runActive || rec.info.uiPrompt) return false;
+  if (managed.pending.size > 0 || managed.pendingDialogs.size > 0) return false;
+  managed.stopReason = "idle";
+  rec.managed = null;
+  rec.runActive = false;
+  if (rec.idleTimer) {
+    clearTimeout(rec.idleTimer);
+    rec.idleTimer = null;
+  }
+  for (const timer of managed.dialogTimers.values()) clearTimeout(timer);
+  managed.dialogTimers.clear();
+  managed.pendingDialogs.clear();
+  const persisted = Boolean(rec.info.sessionFile && fs.existsSync(rec.info.sessionFile));
+  terminateManagedChild(managed);
+  if (!persisted) {
+    // A brand-new session with no messages has no session file to resume yet;
+    // stop the process and drop the empty session from the live list.
+    rec.sleeping = false;
+    rec.info.busy = false;
+    rec.info.uiPrompt = null;
+    rec.info.pid = undefined;
+    removeManagedSession(rec);
+    return true;
+  }
+  rec.sleeping = true;
+  rec.stopping = managed;
+  rec.info.busy = false;
+  rec.info.uiPrompt = null;
+  rec.info.pid = undefined;
+  rec.info.updatedAt = Date.now();
+  broadcastSessions();
+  sendToSubscribers(rec.info.id, { type: "session_state", sessionId: rec.info.id, state: summaryOf(rec) });
+  return true;
+}
+
+async function wakeManagedSession(rec) {
+  if (rec.managed && rec.managed.alive) return rec.managed;
+  if (rec.waking) return rec.waking;
+  if (!rec.sleeping) throw new Error("Session unavailable");
+  const wake = (async () => {
+    if (rec.stopping?.exitPromise) await rec.stopping.exitPromise;
+    if (sessions.get(rec.info.id) !== rec) throw new Error("Session unavailable");
+    if (!rec.sleeping) {
+      if (rec.managed && rec.managed.alive) return rec.managed;
+      throw new Error("Session unavailable");
+    }
+    if (!rec.info.sessionFile || !fs.existsSync(rec.info.sessionFile)) {
+      throw new Error("Session file unavailable");
+    }
+    const managed = spawnManagedPi(rec.info.cwd, rec.info.name, rec.info.sessionFile);
+    managed.rec = rec;
+    try {
+      let state;
+      try {
+        state = await managedRpc(managed, { type: "get_state" }, 30000);
+        if (!state || typeof state.sessionId !== "string") throw new Error("pi did not return the session state");
+        if (state.sessionId !== rec.info.id) throw new Error("resumed session changed its id");
+      } catch (err) {
+        managed.stopReason = "wake_failed";
+        terminateManagedChild(managed);
+        throw err;
+      }
+      let messages = rec.messages;
+      try {
+        const messagesData = await managedRpc(managed, { type: "get_messages" }, 30000);
+        if (Array.isArray(messagesData.messages)) {
+          messages = messagesData.messages.filter((m) => m && m.role !== "system");
+        }
+      } catch {
+        /* keep cached transcript */
+      }
+      if (sessions.get(rec.info.id) !== rec || !rec.sleeping) {
+        managed.stopReason = "wake_failed";
+        terminateManagedChild(managed);
+        throw new Error("Session unavailable");
+      }
+      const model = state.model
+        ? { provider: state.model.provider, id: state.model.id, name: state.model.name || state.model.id }
+        : rec.info.model || null;
+      rec.messages = messages;
+      rec.managed = managed;
+      rec.sleeping = false;
+      rec.stopping = null;
+      rec.runActive = Boolean(state.isStreaming);
+      rec.info = {
+        ...rec.info,
+        name: state.sessionName || rec.info.name,
+        model,
+        thinkingLevel: state.thinkingLevel || rec.info.thinkingLevel,
+        busy: Boolean(state.isStreaming),
+        uiPrompt: null,
+        pid: managed.child.pid,
+        hostname: os.hostname(),
+        updatedAt: Date.now(),
+        sessionFile: state.sessionFile || rec.info.sessionFile,
+      };
+      broadcastSessions();
+      for (const app of rec.subscribers) sendSessionDetail(app, rec);
+      sendToSubscribers(rec.info.id, { type: "session_state", sessionId: rec.info.id, state: summaryOf(rec) });
+      touchIdleTimer(rec);
+      return managed;
+    } catch (err) {
+      if (managed.alive) {
+        managed.stopReason = "wake_failed";
+        terminateManagedChild(managed);
+      }
+      throw err;
+    }
+  })();
+  rec.waking = wake;
+  try {
+    return await wake;
+  } finally {
+    if (rec.waking === wake) rec.waking = null;
+  }
+}
+
 function handleManagedExit(managed, code, signal) {
   managed.alive = false;
+  if (managed.killTimer) {
+    clearTimeout(managed.killTimer);
+    managed.killTimer = null;
+  }
   managedChildren.delete(managed);
   const error = new Error(
     `o pi encerrou (${signal || code || "fim"})${managed.stderrTail ? `: ${managed.stderrTail.trim().slice(-300)}` : ""}`,
@@ -1002,7 +1193,15 @@ function handleManagedExit(managed, code, signal) {
   for (const timer of managed.dialogTimers.values()) clearTimeout(timer);
   managed.dialogTimers.clear();
   managed.pendingDialogs.clear();
-  if (managed.rec) removeManagedSession(managed.rec);
+  if (managed.rec) {
+    const rec = managed.rec;
+    if (managed.stopReason === "idle") {
+      if (rec.stopping === managed) rec.stopping = null;
+    } else if (rec.managed === managed) {
+      removeManagedSession(rec);
+    }
+  }
+  managed.resolveExit?.();
 }
 
 async function startManagedSession(conn, id, { cwd, name, sessionPath }) {
@@ -1060,12 +1259,17 @@ async function startManagedSession(conn, id, { cwd, name, sessionPath }) {
     messages,
     ext: null,
     managed,
+    sleeping: false,
+    stopping: null,
+    waking: null,
+    idleTimer: null,
     subscribers: new Set(),
     removeTimer: null,
     runActive: Boolean(state.isStreaming),
   };
   managed.rec = rec;
   sessions.set(state.sessionId, rec);
+  touchIdleTimer(rec);
   broadcastSessions();
   sendJson(conn, { type: "create_result", id, ok: true, sessionId: state.sessionId });
 }
@@ -1249,8 +1453,10 @@ async function handleManagedCommand(conn, rec, id, command) {
         throw new Error(`Unknown command: ${command?.name}`);
     }
     sendJson(conn, { type: "cmd_result", id, ok: true, data });
+    touchIdleTimer(rec);
   } catch (err) {
     sendJson(conn, { type: "cmd_result", id, ok: false, error: (err && err.message) || String(err) });
+    touchIdleTimer(rec);
   }
 }
 
@@ -1684,6 +1890,21 @@ function handleAppMessage(conn, msg) {
         rec.subscribers.add(conn);
         conn.subscriptions.add(rec);
         sendSessionDetail(conn, rec);
+        if (rec.sleeping) {
+          void wakeManagedSession(rec).catch((err) => {
+            sendJson(conn, {
+              type: "event",
+              sessionId: rec.info.id,
+              event: {
+                type: "hub_notify",
+                notifyType: "error",
+                message: `Could not resume session: ${(err && err.message) || String(err)}`,
+              },
+            });
+          });
+        } else if (rec.managed) {
+          touchIdleTimer(rec);
+        }
       } else {
         sendJson(conn, { type: "session_missing", sessionId: conn.sessionId });
       }
@@ -1705,7 +1926,20 @@ function handleAppMessage(conn, msg) {
         sendJson(conn, { type: "cmd_result", id, ok: false, error: "Session unavailable" });
         return;
       }
+      if (rec.sleeping) {
+        void (async () => {
+          try {
+            await wakeManagedSession(rec);
+            if (!rec.managed) throw new Error("Session unavailable");
+            await handleManagedCommand(conn, rec, id, msg.command);
+          } catch (err) {
+            sendJson(conn, { type: "cmd_result", id, ok: false, error: (err && err.message) || String(err) });
+          }
+        })();
+        return;
+      }
       if (rec.managed) {
+        touchIdleTimer(rec);
         void handleManagedCommand(conn, rec, id, msg.command);
         return;
       }
@@ -1764,7 +1998,7 @@ function handleAppMessage(conn, msg) {
     case "close_session": {
       const id = typeof msg.id === "string" ? msg.id : null;
       const rec = msg.sessionId ? sessions.get(msg.sessionId) : null;
-      if (!rec || !rec.managed) {
+      if (!rec || (!rec.managed && !rec.sleeping)) {
         if (id) {
           sendJson(conn, {
             type: "cmd_result",
@@ -1776,11 +2010,15 @@ function handleAppMessage(conn, msg) {
         break;
       }
       if (id) sendJson(conn, { type: "cmd_result", id, ok: true });
-      try {
-        rec.managed.child.kill("SIGTERM");
-      } catch {
-        /* ignore */
+      if (rec.sleeping) {
+        removeManagedSession(rec);
+        break;
       }
+      if (rec.idleTimer) {
+        clearTimeout(rec.idleTimer);
+        rec.idleTimer = null;
+      }
+      terminateManagedChild(rec.managed);
       break;
     }
     case "list_projects":
@@ -2122,6 +2360,11 @@ async function main() {
     process.exit(1);
   });
   server.listen(PORT, HOST, () => {
+    try {
+      fs.rmSync(STOP_FILE, { force: true });
+    } catch {
+      /* ignore */
+    }
     const state = writeState(PORT);
     const log = [
       `pi-mobile hub v${VERSION} listening on ${HOST}:${PORT}`,
@@ -2136,16 +2379,46 @@ async function main() {
     }
   });
 
+  let shuttingDown = false;
   const shutdown = () => {
-    for (const managed of managedChildren) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    const children = [...managedChildren].filter((managed) => managed.alive);
+    if (children.length === 0) {
+      removeStateIfOurs();
+      process.exit(0);
+      return;
+    }
+    for (const managed of children) {
+      if (managed.killTimer) clearTimeout(managed.killTimer);
       try {
         managed.child.kill("SIGTERM");
       } catch {
         /* ignore */
       }
     }
-    removeStateIfOurs();
-    process.exit(0);
+    const forceTimer = setTimeout(() => {
+      for (const managed of managedChildren) {
+        try {
+          managed.child.kill("SIGKILL");
+        } catch {
+          /* ignore */
+        }
+      }
+    }, 1500);
+    forceTimer.unref?.();
+    const hardStop = setTimeout(() => {
+      clearTimeout(forceTimer);
+      removeStateIfOurs();
+      process.exit(0);
+    }, 3000);
+    hardStop.unref?.();
+    Promise.allSettled(children.map((managed) => managed.exitPromise || Promise.resolve())).then(() => {
+      clearTimeout(forceTimer);
+      clearTimeout(hardStop);
+      removeStateIfOurs();
+      process.exit(0);
+    });
   };
   process.on("SIGTERM", shutdown);
   process.on("SIGINT", shutdown);

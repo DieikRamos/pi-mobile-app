@@ -245,12 +245,12 @@ try {
   await page.waitForSelector(".status-pill.status-idle", { timeout: 30000 });
   check("real model replies to the image prompt", true);
   check("attachment strip clears after sending", (await page.locator(".composer-attachments .attachment-chip").count()) === 0);
-  await page.waitForFunction(
-    () => Array.from(document.querySelectorAll(".toast")).some((el) => (el.textContent || "").includes('Session "from-browser" finished')),
-    null,
-    { timeout: 5000 },
+  await sleep(900);
+  check(
+    "active session finish does not show an in-app toast while visible",
+    (await page.locator(".toast", { hasText: 'Session "from-browser" finished' }).count()) === 0,
+    await page.locator(".toast-stack").allInnerTexts().catch(() => []),
   );
-  check("in-app toast notifies when the session finishes", true);
   await sleep(300);
   await shot("29-real-image-reply.png");
 

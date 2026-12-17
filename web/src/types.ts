@@ -92,6 +92,7 @@ export type SessionSummary = {
   hostname?: string;
   pid?: number;
   managed?: boolean;
+  sleeping?: boolean;
   messageCount: number;
   preview: string;
   offline?: boolean;

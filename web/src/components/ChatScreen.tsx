@@ -84,9 +84,18 @@ export function ChatScreen({
   const model = modelLabel(summary?.model);
   const cwd = homeShorten(summary?.cwd);
   const status = detail?.status || summary?.status || "idle";
+  const sleeping = Boolean(detail?.sleeping ?? summary?.sleeping);
   const online = state.phase === "online";
-  const statusLabel = !online ? "reconnecting" : status === "running" ? "working" : status === "waiting" ? "waiting for you" : "idle";
-  const statusClass = !online ? "offline" : status;
+  const statusLabel = !online
+    ? "reconnecting"
+    : sleeping
+      ? "sleeping"
+      : status === "running"
+        ? "working"
+        : status === "waiting"
+          ? "waiting for you"
+          : "idle";
+  const statusClass = !online ? "offline" : sleeping ? "sleeping" : status;
 
   const scrollToBottom = (smooth = false) => {
     const el = scrollRef.current;
