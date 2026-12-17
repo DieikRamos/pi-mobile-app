@@ -1,0 +1,574 @@
+/**
+ * Pi Mobile — pi extension.
+ *
+ * Bridges the live pi session to the Pi Mobile hub (hub/hub.mjs), which serves
+ * the phone app on the local network. The extension:
+ *   - makes sure the hub is running (spawns it detached when needed),
+ *   - attaches this session to the hub with a transcript snapshot,
+ *   - streams pi events (messages, tools, status) to the hub in real time,
+ *   - executes commands coming from the phone (prompt, steer, follow-up, abort).
+ *
+ * Usage: /mobile  — prints the URL + pairing code to open on your phone.
+ */
+
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const STATE_DIR = process.env.PI_MOBILE_STATE_DIR || path.join(os.homedir(), ".pi", "agent", "mobile-bridge");
+const STATE_FILE = path.join(STATE_DIR, "state.json");
+const DEFAULT_PORT = Number(process.env.PI_MOBILE_PORT || 8787);
+const SERVICE = "pi-mobile-hub";
+
+let extensionDir = process.cwd();
+try {
+  extensionDir = path.dirname(fileURLToPath(import.meta.url));
+} catch {
+  /* fall back to cwd */
+}
+const HUB_PATH = process.env.PI_MOBILE_HUB_PATH || path.resolve(extensionDir, "..", "hub", "hub.mjs");
+
+type HubState = { port: number; token: string; pairCode?: string; lanUrls?: string[] };
+
+type SessionInfo = {
+  id: string;
+  name?: string;
+  cwd: string;
+  model: { provider?: string; id?: string; name?: string } | null;
+  thinkingLevel?: string;
+  busy: boolean;
+  startedAt: number;
+  hostname?: string;
+  pid?: number;
+  sessionFile?: string;
+};
+
+let activeCtx: ExtensionContext | null = null;
+let activeInfo: SessionInfo | null = null;
+let ws: WebSocket | null = null;
+let attached = false;
+let connecting = false;
+let shuttingDown = false;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let reconnectAttempts = 0;
+let hubPort = DEFAULT_PORT;
+let hubToken = "";
+let statusSet = false;
+let warnedHub = false;
+let sendUserMessageFn: ((content: any, options?: any) => void) | null = null;
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function readState(): HubState | null {
+  try {
+    const raw = JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
+    if (typeof raw?.port === "number" && typeof raw?.token === "string") return raw;
+  } catch {
+    /* missing or unreadable */
+  }
+  return null;
+}
+
+async function healthy(port: number): Promise<boolean> {
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(800) });
+    const data: any = await res.json();
+    return data?.service === SERVICE;
+  } catch {
+    return false;
+  }
+}
+
+async function ensureHub(): Promise<HubState> {
+  const existing = readState();
+  if (existing && (await healthy(existing.port))) return existing;
+
+  // Spawn a detached hub; it exits immediately if another hub already owns the port.
+  try {
+    const child = spawn(process.execPath, [HUB_PATH], {
+      detached: true,
+      stdio: "ignore",
+      env: {
+        ...process.env,
+        PI_MOBILE_PORT: String(DEFAULT_PORT),
+        PI_MOBILE_STATE_DIR: STATE_DIR,
+      },
+    });
+    child.unref();
+  } catch (err) {
+    throw new Error(`não foi possível iniciar o hub: ${(err as Error).message}`);
+  }
+
+  for (let i = 0; i < 40; i++) {
+    await sleep(120);
+    const st = readState();
+    if (st && (await healthy(st.port))) return st;
+    if (await healthy(DEFAULT_PORT)) {
+      const fallback = readState();
+      if (fallback) return fallback;
+      // Hub is alive on the default port but its state file is missing: loopback /ext is accepted.
+      return { port: DEFAULT_PORT, token: "" };
+    }
+  }
+  throw new Error("o hub não respondeu a tempo");
+}
+
+function localLanUrls(port: number): string[] {
+  const interfaces = os.networkInterfaces();
+  const virtualName = /^(lo|docker|br-|veth|virbr|vmnet|vboxnet|cilium|lxc|cni|flannel|podman)/i;
+  const primary: string[] = [];
+  const other: string[] = [];
+  for (const [name, list] of Object.entries(interfaces)) {
+    if (virtualName.test(name)) continue;
+    for (const addr of list || []) {
+      if (addr.family !== "IPv4" || addr.internal || addr.address.startsWith("169.254.")) continue;
+      const url = `http://${addr.address}:${port}`;
+      if (/^(en|eth|wl|wlan|tailscale)/i.test(name)) primary.push(url);
+      else other.push(url);
+    }
+  }
+  return [...new Set([...primary, ...other])];
+}
+
+function buildInfo(ctx: ExtensionContext): SessionInfo {
+  const sm = ctx.sessionManager;
+  const model = ctx.model;
+  return {
+    id: sm.getSessionId(),
+    name: sm.getSessionName() || undefined,
+    cwd: ctx.cwd || sm.getCwd(),
+    model: model ? { provider: model.provider, id: model.id, name: (model as any).name || model.id } : null,
+    thinkingLevel: ctx.thinkingLevel,
+    busy: !ctx.isIdle(),
+    startedAt: Date.now(),
+    hostname: os.hostname(),
+    pid: process.pid,
+    sessionFile: sm.getSessionFile() || undefined,
+  };
+}
+
+function buildSnapshot(ctx: ExtensionContext): any[] {
+  const messages: any[] = [];
+  let entries: any[] = [];
+  try {
+    entries = ctx.sessionManager.getBranch() as any[];
+  } catch {
+    entries = [];
+  }
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object") continue;
+    if (entry.type === "message") {
+      const msg = entry.message;
+      if (msg && msg.role !== "system") messages.push(msg);
+    } else if (entry.type === "compaction") {
+      messages.push({
+        role: "compactionSummary",
+        summary: entry.summary,
+        content: entry.summary,
+        tokensBefore: entry.tokensBefore,
+        timestamp: Date.parse(entry.timestamp) || Date.now(),
+      });
+    } else if (entry.type === "branch_summary") {
+      messages.push({
+        role: "branchSummary",
+        summary: entry.summary,
+        content: entry.summary,
+        timestamp: Date.parse(entry.timestamp) || Date.now(),
+      });
+    } else if (entry.type === "custom_message" && entry.display !== false) {
+      messages.push({
+        role: "custom",
+        customType: entry.customType,
+        content: entry.content,
+        display: entry.display,
+        timestamp: Date.parse(entry.timestamp) || Date.now(),
+      });
+    }
+  }
+  return messages;
+}
+
+function rawSend(payload: unknown) {
+  if (!ws || ws.readyState !== 1) return false;
+  try {
+    ws.send(JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sendAttach() {
+  if (!activeCtx || !activeInfo || !ws || ws.readyState !== 1) return;
+  attached = true;
+  reconnectAttempts = 0;
+  rawSend({
+    type: "attach",
+    session: activeInfo,
+    messages: buildSnapshot(activeCtx),
+  });
+  const text = (activeInfo.name || path.basename(activeInfo.cwd) || "pi") as string;
+  setFooter(`📱 mobile · ${text.slice(0, 24)}`);
+}
+
+function sendState(patch: Partial<SessionInfo> = {}) {
+  if (!activeInfo) return;
+  activeInfo = { ...activeInfo, ...patch };
+  if (!attached) return;
+  rawSend({ type: "state", state: patch });
+}
+
+function sendEvent(event: Record<string, unknown> & { type: string }) {
+  if (!attached || !activeCtx) return;
+  rawSend({ type: "event", event });
+}
+
+function setFooter(text: string | undefined) {
+  if (!activeCtx) return;
+  try {
+    activeCtx.ui.setStatus("pi-mobile", text);
+    statusSet = Boolean(text);
+  } catch {
+    /* setStatus is best-effort */
+  }
+}
+
+function scheduleReconnect() {
+  if (shuttingDown || reconnectTimer || !activeSessionActive()) return;
+  const delay = Math.min(5000, 800 + reconnectAttempts * 600);
+  reconnectAttempts++;
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    void connectBridge();
+  }, delay);
+  reconnectTimer.unref?.();
+}
+
+function activeSessionActive(): boolean {
+  return Boolean(activeInfo && activeCtx);
+}
+
+function disconnect() {
+  attached = false;
+  connecting = false;
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+  const socket = ws;
+  ws = null;
+  if (socket) {
+    try {
+      socket.onopen = null;
+      socket.onmessage = null;
+      socket.onclose = null;
+      socket.onerror = null;
+      socket.close();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+async function connectBridge() {
+  if (connecting || shuttingDown || !activeSessionActive()) return;
+  connecting = true;
+  try {
+    const state = await ensureHub();
+    hubPort = state.port;
+    hubToken = state.token;
+    if (!activeSessionActive()) return;
+
+    const SocketImpl: any = (globalThis as any).WebSocket;
+    if (!SocketImpl) throw new Error("WebSocket indisponível neste runtime Node");
+
+    const socket = new SocketImpl(`ws://127.0.0.1:${hubPort}/ext?token=${encodeURIComponent(hubToken)}`);
+    ws = socket;
+
+    socket.onopen = () => {
+      connecting = false;
+      sendAttach();
+    };
+    socket.onmessage = (ev: any) => {
+      if (typeof ev.data !== "string") return;
+      let msg: any;
+      try {
+        msg = JSON.parse(ev.data);
+      } catch {
+        return;
+      }
+      if (msg.type === "cmd") void handleCommand(msg);
+    };
+    socket.onclose = () => {
+      connecting = false;
+      if (ws === socket) ws = null;
+      attached = false;
+      scheduleReconnect();
+    };
+    socket.onerror = () => {
+      connecting = false;
+      if (ws === socket) {
+        try {
+          socket.close();
+        } catch {
+          /* ignore */
+        }
+      }
+    };
+  } catch (err) {
+    connecting = false;
+    if (!warnedHub && activeCtx) {
+      warnedHub = true;
+      try {
+        activeCtx.ui.notify(`Pi Mobile: ${(err as Error).message}`, "warning");
+      } catch {
+        /* ignore */
+      }
+    }
+    scheduleReconnect();
+  }
+}
+
+function cmdResult(id: string, ok: boolean, error?: string) {
+  rawSend({ type: "cmd_result", id, ok, error });
+}
+
+function compactToolText(result: any): string {
+  try {
+    if (typeof result === "string") return result;
+    if (result && Array.isArray(result.content)) {
+      return result.content
+        .map((b: any) => {
+          if (!b || typeof b !== "object") return "";
+          if (b.type === "text") return b.text || "";
+          if (b.type === "image") return "[image]";
+          return "";
+        })
+        .join("\n");
+    }
+    if (result && typeof result.output === "string") return result.output;
+    if (result === undefined || result === null) return "";
+    return JSON.stringify(result);
+  } catch {
+    return "";
+  }
+}
+
+function truncate(text: string, max = 60000): string {
+  if (text.length <= max) return text;
+  return text.slice(0, max) + `\n… [${text.length - max} caracteres omitidos]`;
+}
+
+async function handleCommand(msg: any) {
+  const id = String(msg.id || "");
+  const command = msg.command || {};
+  const ctx = activeCtx;
+  if (!ctx) return cmdResult(id, false, "Sessão encerrada");
+  try {
+    switch (command.name) {
+      case "ping":
+        cmdResult(id, true);
+        break;
+      case "prompt": {
+        const text = typeof command.text === "string" ? command.text : "";
+        if (!text.trim()) {
+          cmdResult(id, false, "Mensagem vazia");
+          break;
+        }
+        if (!sendUserMessageFn) {
+          cmdResult(id, false, "Extensão indisponível");
+          break;
+        }
+        const busy = !ctx.isIdle();
+        const options: any = { expandPromptTemplates: true };
+        if (busy) options.deliverAs = command.behavior === "followUp" ? "followUp" : "steer";
+        sendUserMessageFn(text, options);
+        cmdResult(id, true);
+        break;
+      }
+      case "abort": {
+        ctx.abort();
+        cmdResult(id, true);
+        break;
+      }
+      case "compact": {
+        ctx.compact();
+        cmdResult(id, true);
+        break;
+      }
+      default:
+        cmdResult(id, false, `Comando desconhecido: ${command.name}`);
+    }
+  } catch (err) {
+    cmdResult(id, false, (err as Error).message || String(err));
+  }
+}
+
+export default function (pi: ExtensionAPI) {
+  // pi.sendUserMessage is invoked from the WS callback (outside a pi event handler),
+  // so keep a reference to it here.
+  sendUserMessageFn = (content, options) => pi.sendUserMessage(content, options);
+
+  pi.registerCommand("mobile", {
+    description: "Mostra o link e o código para abrir a sessão no celular (Pi Mobile)",
+    handler: async (_args, ctx) => {
+      try {
+        activeCtx = ctx;
+        if (!activeInfo) activeInfo = buildInfo(ctx);
+        const state = await ensureHub();
+        hubPort = state.port;
+        hubToken = state.token;
+        if (!ws || ws.readyState !== 1) await connectBridge();
+        const code = state.pairCode || state.token.slice(0, 6).toUpperCase();
+        const urls = state.lanUrls && state.lanUrls.length ? state.lanUrls : localLanUrls(state.port);
+        const lines = [
+          "📱 Pi Mobile — abra no celular conectado à mesma rede Wi-Fi:",
+          ...(urls.length
+            ? urls.slice(0, 3).map((u) => `${u}/#pair=${code}`)
+            : [`http://127.0.0.1:${state.port}/#pair=${code}`]),
+          "",
+          `Código de pareamento: ${code}`,
+        ];
+        ctx.ui.notify(lines.join("\n"), "info");
+      } catch (err) {
+        ctx.ui.notify(`Pi Mobile: ${(err as Error).message}`, "error");
+      }
+    },
+  });
+
+  pi.on("session_start", async (_event, ctx) => {
+    // Print (-p) and JSON modes have no interactive session to bridge.
+    if (!ctx.hasUI) return;
+    activeCtx = ctx;
+    activeInfo = buildInfo(ctx);
+    shuttingDown = false;
+    warnedHub = false;
+    void connectBridge();
+  });
+
+  pi.on("session_shutdown", async (_event, _ctx) => {
+    shuttingDown = true;
+    try {
+      activeCtx?.ui.setStatus("pi-mobile", undefined);
+    } catch {
+      /* ignore */
+    }
+    disconnect();
+    activeInfo = null;
+    activeCtx = null;
+  });
+
+  // --- status / metadata events -------------------------------------------
+
+  pi.on("session_info_changed", async (event) => {
+    if (!activeInfo) return;
+    sendState({ name: event.name || undefined });
+    sendEvent({ type: "session_info_changed", name: event.name || undefined });
+  });
+
+  pi.on("model_select", async (event) => {
+    const model = event.model;
+    const patch = model
+      ? { model: { provider: model.provider, id: model.id, name: (model as any).name || model.id } }
+      : {};
+    sendState(patch);
+    sendEvent({ type: "model_select", ...patch });
+  });
+
+  pi.on("thinking_level_select", async (event) => {
+    sendState({ thinkingLevel: event.level });
+    sendEvent({ type: "thinking_level_select", level: event.level, previousLevel: event.previousLevel });
+  });
+
+  pi.on("agent_start", async () => {
+    sendState({ busy: true });
+    sendEvent({ type: "agent_start" });
+  });
+
+  pi.on("agent_end", async (event: any) => {
+    sendEvent({ type: "agent_end", willRetry: Boolean(event?.willRetry) });
+  });
+
+  pi.on("agent_settled", async (event) => {
+    sendState({ busy: false });
+    sendEvent({ type: "agent_settled", aborted: Boolean(event?.aborted) });
+  });
+
+  pi.on("ui_prompt_start", async (event) => {
+    sendEvent({ type: "ui_prompt_start", kind: event.kind, title: event.title });
+  });
+
+  pi.on("ui_prompt_end", async (event) => {
+    sendEvent({ type: "ui_prompt_end", kind: event.kind, title: event.title });
+  });
+
+  pi.on("session_compact", async (event) => {
+    sendEvent({ type: "session_compact", reason: (event as any).reason });
+  });
+
+  pi.on("session_compact_failed", async (event) => {
+    sendEvent({
+      type: "session_compact_failed",
+      reason: (event as any).reason,
+      errorMessage: (event as any).errorMessage,
+    });
+  });
+
+  // --- message lifecycle ---------------------------------------------------
+
+  pi.on("message_start", async (event) => {
+    sendEvent({ type: "message_start", message: event.message });
+  });
+
+  pi.on("message_update", async (event) => {
+    const ame: any = event.assistantMessageEvent;
+    if (!ame) return;
+    const payload: any = { type: "message_update", assistantMessageEvent: { type: ame.type, contentIndex: ame.contentIndex } };
+    if (typeof ame.delta === "string") payload.assistantMessageEvent.delta = ame.delta;
+    if (typeof ame.content === "string") payload.assistantMessageEvent.content = ame.content;
+    if (ame.toolCall) payload.assistantMessageEvent.toolCall = ame.toolCall;
+    if (ame.type?.endsWith("_start")) {
+      const block = ame.partial?.content?.[ame.contentIndex];
+      if (block) payload.assistantMessageEvent.block = block;
+    }
+    sendEvent(payload);
+  });
+
+  pi.on("message_end", async (event) => {
+    sendEvent({ type: "message_end", message: event.message });
+  });
+
+  // --- tool lifecycle ------------------------------------------------------
+
+  pi.on("tool_execution_start", async (event) => {
+    sendEvent({
+      type: "tool_execution_start",
+      toolCallId: event.toolCallId,
+      toolName: event.toolName,
+      args: event.args,
+    });
+  });
+
+  pi.on("tool_execution_update", async (event) => {
+    sendEvent({
+      type: "tool_execution_update",
+      toolCallId: event.toolCallId,
+      toolName: event.toolName,
+      output: truncate(compactToolText(event.partialResult)),
+    });
+  });
+
+  pi.on("tool_execution_end", async (event) => {
+    sendEvent({
+      type: "tool_execution_end",
+      toolCallId: event.toolCallId,
+      toolName: event.toolName,
+      isError: Boolean(event.isError),
+      durationMs: event.durationMs,
+      output: truncate(compactToolText(event.result)),
+    });
+  });
+}

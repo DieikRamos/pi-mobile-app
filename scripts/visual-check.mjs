@@ -1,0 +1,430 @@
+#!/usr/bin/env node
+/**
+ * Visual + functional check for Pi Mobile.
+ *
+ * Runs a real hub on a test port with simulated pi sessions, drives the app in a
+ * mobile Chrome viewport with Playwright, exercises pairing → sessions → chat →
+ * drawer → sending a prompt with live streaming, asserts the visible result and
+ * saves deterministic screenshots to docs/screens/.
+ *
+ *   node scripts/visual-check.mjs
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, "..");
+const PORT = Number(process.env.VISUAL_PORT || 8799);
+const STATE_DIR = path.join(ROOT, ".tmp", "visual-state");
+const SHOTS = path.join(ROOT, "docs", "screens");
+const BASE = `http://127.0.0.1:${PORT}`;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+fs.rmSync(STATE_DIR, { recursive: true, force: true });
+fs.mkdirSync(SHOTS, { recursive: true });
+
+// ---------------------------------------------------------------------------
+// Hub
+// ---------------------------------------------------------------------------
+
+const hub = spawn(process.execPath, [path.join(ROOT, "hub", "hub.mjs")], {
+  env: { ...process.env, PI_MOBILE_PORT: String(PORT), PI_MOBILE_STATE_DIR: STATE_DIR },
+  stdio: ["ignore", "pipe", "pipe"],
+});
+hub.stderr.on("data", (d) => process.stderr.write(`[hub] ${d}`));
+
+async function waitForHub() {
+  for (let i = 0; i < 50; i++) {
+    try {
+      const res = await fetch(`${BASE}/health`);
+      const data = await res.json();
+      if (data.service === "pi-mobile-hub") return;
+    } catch {
+      /* retry */
+    }
+    await sleep(100);
+  }
+  throw new Error("hub did not start");
+}
+
+await waitForHub();
+const state = JSON.parse(fs.readFileSync(path.join(STATE_DIR, "state.json"), "utf8"));
+const TOKEN = state.token;
+const PAIR = state.pairCode;
+
+// ---------------------------------------------------------------------------
+// Simulated pi sessions (extension protocol)
+// ---------------------------------------------------------------------------
+
+const now = Date.now();
+const baseMessages = [
+  {
+    role: "user",
+    content: "Refatora o middleware de auth e adiciona testes para tokens expirados.",
+    timestamp: now - 190000,
+  },
+  {
+    role: "assistant",
+    content: [
+      { type: "thinking", thinking: "Preciso ver como o middleware trata o token hoje. Vou rodar a suíte de auth primeiro para ter uma linha de base." },
+      { type: "text", text: "Vou começar rodando os testes de auth para ter uma linha de base." },
+      { type: "toolCall", id: "call_demo_1", name: "bash", arguments: { command: "npm test -- auth" } },
+    ],
+    stopReason: "toolUse",
+    provider: "anthropic",
+    model: "claude-sonnet-4-5",
+    usage: { input: 1200, output: 120, totalTokens: 1320 },
+    timestamp: now - 180000,
+  },
+  {
+    role: "toolResult",
+    toolCallId: "call_demo_1",
+    toolName: "bash",
+    content: [{ type: "text", text: "PASS src/auth.test.ts\n  ✓ aceita token válido (3 ms)\n  ✓ rejeita token expirado (1 ms)\n\nTest Suites: 1 passed, 1 total\nTests: 2 passed, 2 total\nTime: 1.42 s" }],
+    isError: false,
+    timestamp: now - 178000,
+  },
+  {
+    role: "assistant",
+    content: [
+      { type: "text", text: "A base está verde. Abri o `src/auth.ts` e encontrei o problema: o `verify` não checa `exp` quando o token vem sem `audience`.\n\nVou adicionar a validação explícita de expiração e os testes de token expirado." },
+      { type: "toolCall", id: "call_demo_2", name: "read", arguments: { path: "src/auth.ts", limit: 80 } },
+    ],
+    stopReason: "toolUse",
+    provider: "anthropic",
+    model: "claude-sonnet-4-5",
+    usage: { input: 1500, output: 90, totalTokens: 1590 },
+    timestamp: now - 170000,
+  },
+  {
+    role: "toolResult",
+    toolCallId: "call_demo_2",
+    toolName: "read",
+    content: [{ type: "text", text: "1  import jwt from \"jsonwebtoken\";\n2  \n3  export function verifyToken(token: string) {\n4    const payload = jwt.verify(token, SECRET);\n5    if (!payload.aud) return payload; // bug: ignores exp\n6    return payload;\n7  }" }],
+    isError: false,
+    timestamp: now - 169000,
+  },
+  {
+    role: "assistant",
+    content: [
+      {
+        type: "text",
+        text: "## O que mudei\n\n- **`src/auth.ts`** — agora rejeita tokens expirados antes de qualquer outra checagem.\n- **`src/auth.test.ts`** — dois casos novos: token expirado e token sem `audience`.\n\n```ts\nexport function verifyToken(token: string) {\n  const payload = jwt.verify(token, SECRET);\n  if (typeof payload.exp === \"number\" && payload.exp * 1000 < Date.now()) {\n    throw new TokenExpiredError(\"token expirado\");\n  }\n  return payload;\n}\n```\n\nTodos os **4 testes** passaram. Quer que eu adicione também um teste de refresh token?",
+      },
+    ],
+    stopReason: "stop",
+    provider: "anthropic",
+    model: "claude-sonnet-4-5",
+    usage: { input: 2100, output: 210, totalTokens: 2310 },
+    timestamp: now - 160000,
+  },
+];
+
+const demoSummary = {
+  id: "sess-demo-1",
+  name: "refactor auth",
+  cwd: "/home/demo/code-projects/my-app",
+  model: { provider: "anthropic", id: "claude-sonnet-4-5", name: "Claude Sonnet 4.5" },
+  thinkingLevel: "high",
+  busy: false,
+  startedAt: now - 200000,
+  hostname: "demo-desktop",
+  pid: 4242,
+};
+
+const secondSummary = {
+  id: "sess-demo-2",
+  name: "api-keys",
+  cwd: "/home/demo/code-projects/api-gateway",
+  model: { provider: "opencode-go", id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash" },
+  thinkingLevel: "low",
+  busy: true,
+  startedAt: now - 60000,
+  hostname: "demo-desktop",
+  pid: 4343,
+};
+
+function connectExt() {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ext?token=${TOKEN}`);
+    ws.onopen = () => resolve(ws);
+    ws.onerror = (e) => reject(new Error("ext ws error"));
+  });
+}
+
+const sent = (ws, payload) => ws.send(JSON.stringify(payload));
+
+const extMain = await connectExt();
+sent(extMain, { type: "attach", session: demoSummary, messages: baseMessages });
+
+const extSecond = await connectExt();
+sent(extSecond, {
+  type: "attach",
+  session: secondSummary,
+  messages: [
+    { role: "user", content: "Lista os endpoints que ainda usam a chave legada.", timestamp: now - 30000 },
+  ],
+});
+
+let receivedPrompt = null;
+let abortReceived = false;
+let activeAbortable = null;
+
+extMain.onmessage = async (event) => {
+  if (typeof event.data !== "string") return;
+  let msg;
+  try {
+    msg = JSON.parse(event.data);
+  } catch {
+    return;
+  }
+  if (msg.type !== "cmd") return;
+  const cmd = msg.command || {};
+  if (cmd.name === "prompt") {
+    receivedPrompt = cmd.text;
+    sent(extMain, { type: "cmd_result", id: msg.id, ok: true });
+    if (cmd.text.includes("resumo longo")) void streamLongPrompt();
+    else void streamPrompt(cmd.text);
+  } else if (cmd.name === "abort") {
+    abortReceived = true;
+    sent(extMain, { type: "cmd_result", id: msg.id, ok: true });
+    if (activeAbortable) activeAbortable.aborted = true;
+  }
+};
+
+async function streamLongPrompt() {
+  const t0 = Date.now();
+  const abortable = { aborted: false };
+  activeAbortable = abortable;
+  sent(extMain, { type: "agent_start" });
+  sent(extMain, { type: "state", state: { busy: true } });
+  sent(extMain, { type: "event", event: { type: "message_start", message: { role: "user", content: "Escreve um resumo longo do que mudou", timestamp: t0 } } });
+  sent(extMain, { type: "event", event: { type: "message_end", message: { role: "user", content: "Escreve um resumo longo do que mudou", timestamp: t0 } } });
+  const ts = t0 + 5;
+  sent(extMain, { type: "event", event: { type: "message_start", message: { role: "assistant", content: [], stopReason: "pending", timestamp: ts, provider: "anthropic", model: "claude-sonnet-4-5", usage: { input: 0, output: 0, totalTokens: 0 } } } });
+  sent(extMain, { type: "event", event: { type: "message_update", assistantMessageEvent: { type: "text_start", contentIndex: 0, block: { type: "text", text: "" } } } });
+  let text = "";
+  const chunks = ["O middleware ", "de auth ", "foi refatorado ", "para validar ", "`exp` ", "explicitamente ", "antes de ", "qualquer outra ", "checagem. ", "Também adicionei ", "testes para ", "tokens expirados ", "e tokens ", "sem audience. ", "A suíte ", "agora tem ", "quatro casos ", "e todos ", "passam."];
+  for (const chunk of chunks) {
+    if (abortable.aborted) break;
+    text += chunk;
+    sent(extMain, { type: "event", event: { type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: chunk } } });
+    await sleep(160);
+  }
+  if (abortable.aborted) {
+    sent(extMain, { type: "event", event: { type: "message_end", message: { role: "assistant", content: [{ type: "text", text }], stopReason: "aborted", timestamp: ts, provider: "anthropic", model: "claude-sonnet-4-5", usage: { input: 0, output: 0, totalTokens: 0 } } } });
+    sent(extMain, { type: "event", event: { type: "agent_settled", aborted: true } });
+    sent(extMain, { type: "state", state: { busy: false } });
+  } else {
+    sent(extMain, { type: "event", event: { type: "message_end", message: { role: "assistant", content: [{ type: "text", text }], stopReason: "stop", timestamp: ts, provider: "anthropic", model: "claude-sonnet-4-5", usage: { input: 0, output: 0, totalTokens: 0 } } } });
+    sent(extMain, { type: "event", event: { type: "agent_settled", aborted: false } });
+    sent(extMain, { type: "state", state: { busy: false } });
+  }
+  activeAbortable = null;
+}
+
+async function streamPrompt(text) {
+  const t0 = Date.now();
+  sent(extMain, { type: "agent_start" });
+  sent(extMain, { type: "state", state: { busy: true } });
+  sent(extMain, { type: "event", event: { type: "message_start", message: { role: "user", content: text, timestamp: t0 } } });
+  sent(extMain, { type: "event", event: { type: "message_end", message: { role: "user", content: text, timestamp: t0 } } });
+
+  const ts = t0 + 5;
+  const pending = {
+    role: "assistant",
+    content: [],
+    stopReason: "pending",
+    provider: "anthropic",
+    model: "claude-sonnet-4-5",
+    usage: { input: 0, output: 0, totalTokens: 0 },
+    timestamp: ts,
+  };
+  sent(extMain, { type: "event", event: { type: "message_start", message: pending } });
+
+  // thinking
+  sent(extMain, { type: "event", event: { type: "message_update", assistantMessageEvent: { type: "thinking_start", contentIndex: 0, block: { type: "thinking", thinking: "" } } } });
+  for (const chunk of ["Vou rodar ", "os testes ", "de auth ", "e conferir ", "a saída."]) {
+    sent(extMain, { type: "event", event: { type: "message_update", assistantMessageEvent: { type: "thinking_delta", contentIndex: 0, delta: chunk } } });
+    await sleep(45);
+  }
+  sent(extMain, { type: "event", event: { type: "message_update", assistantMessageEvent: { type: "thinking_end", contentIndex: 0, content: "Vou rodar os testes de auth e conferir a saída." } } });
+
+  // text
+  sent(extMain, { type: "event", event: { type: "message_update", assistantMessageEvent: { type: "text_start", contentIndex: 1, block: { type: "text", text: "" } } } });
+  for (const chunk of ["Rodando ", "a suíte ", "de auth ", "de novo…"]) {
+    sent(extMain, { type: "event", event: { type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 1, delta: chunk } } });
+    await sleep(60);
+  }
+  sent(extMain, { type: "event", event: { type: "message_update", assistantMessageEvent: { type: "text_end", contentIndex: 1, content: "Rodando a suíte de auth de novo…" } } });
+
+  // tool call streaming
+  sent(extMain, { type: "event", event: { type: "message_update", assistantMessageEvent: { type: "toolcall_start", contentIndex: 2, block: { type: "toolCall", id: "call_live_1", name: "bash", arguments: {} } } } });
+  const argsJson = JSON.stringify({ command: "npm test -- auth" });
+  for (let i = 0; i < argsJson.length; i += 12) {
+    sent(extMain, { type: "event", event: { type: "message_update", assistantMessageEvent: { type: "toolcall_delta", contentIndex: 2, delta: argsJson.slice(i, i + 12) } } });
+    await sleep(12);
+  }
+  sent(extMain, { type: "event", event: { type: "message_update", assistantMessageEvent: { type: "toolcall_end", contentIndex: 2, toolCall: { type: "toolCall", id: "call_live_1", name: "bash", arguments: { command: "npm test -- auth" } } } } });
+
+  sent(extMain, {
+    type: "event",
+    event: {
+      type: "message_end",
+      message: {
+        ...pending,
+        stopReason: "toolUse",
+        content: [
+          { type: "thinking", thinking: "Vou rodar os testes de auth e conferir a saída." },
+          { type: "text", text: "Rodando a suíte de auth de novo…" },
+          { type: "toolCall", id: "call_live_1", name: "bash", arguments: { command: "npm test -- auth" } },
+        ],
+      },
+    },
+  });
+
+  // tool execution (live)
+  sent(extMain, { type: "event", event: { type: "tool_execution_start", toolCallId: "call_live_1", toolName: "bash", args: { command: "npm test -- auth" } } });
+  sent(extMain, { type: "event", event: { type: "tool_execution_update", toolCallId: "call_live_1", toolName: "bash", output: "RUNS  src/auth.test.ts\n" } });
+  await sleep(600);
+  sent(extMain, { type: "event", event: { type: "tool_execution_update", toolCallId: "call_live_1", toolName: "bash", output: "PASS  src/auth.test.ts\n  ✓ aceita token válido\n  ✓ rejeita token expirado\n" } });
+  await sleep(700);
+  const toolOutput = "PASS  src/auth.test.ts\n  ✓ aceita token válido\n  ✓ rejeita token expirado\n  ✓ rejeita token sem audience\n\nTests: 4 passed, 4 total\nTime: 1.62 s";
+  sent(extMain, { type: "event", event: { type: "tool_execution_end", toolCallId: "call_live_1", toolName: "bash", isError: false, durationMs: 1820, output: toolOutput } });
+  sent(extMain, { type: "event", event: { type: "message_start", message: { role: "toolResult", toolCallId: "call_live_1", toolName: "bash", content: [{ type: "text", text: toolOutput }], isError: false, timestamp: ts + 1800 } } });
+  sent(extMain, { type: "event", event: { type: "message_end", message: { role: "toolResult", toolCallId: "call_live_1", toolName: "bash", content: [{ type: "text", text: toolOutput }], isError: false, timestamp: ts + 1800 } } });
+
+  // final assistant response
+  const ts2 = ts + 2000;
+  sent(extMain, { type: "event", event: { type: "message_start", message: { role: "assistant", content: [], stopReason: "pending", timestamp: ts2, provider: "anthropic", model: "claude-sonnet-4-5", usage: { input: 0, output: 0, totalTokens: 0 } } } });
+  sent(extMain, { type: "event", event: { type: "message_update", assistantMessageEvent: { type: "text_start", contentIndex: 0, block: { type: "text", text: "" } } } });
+  const finalChunks = ["Todos os ", "**4 testes** ", "passaram ", "de novo: ", "o middleware ", "rejeita token ", "expirado ", "e token ", "sem `audience`. ", "\n\nQuer ", "que eu ", "adicione ", "um teste ", "de refresh token?"];
+  let finalText = "";
+  for (const chunk of finalChunks) {
+    finalText += chunk;
+    sent(extMain, { type: "event", event: { type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: chunk } } });
+    await sleep(55);
+  }
+  sent(extMain, { type: "event", event: { type: "message_update", assistantMessageEvent: { type: "text_end", contentIndex: 0, content: finalText } } });
+  sent(extMain, { type: "event", event: { type: "message_end", message: { role: "assistant", content: [{ type: "text", text: finalText }], stopReason: "stop", provider: "anthropic", model: "claude-sonnet-4-5", usage: { input: 2000, output: 60, totalTokens: 2060 }, timestamp: ts2 } } });
+  sent(extMain, { type: "event", event: { type: "agent_settled", aborted: false } });
+}
+
+// ---------------------------------------------------------------------------
+// Browser
+// ---------------------------------------------------------------------------
+
+const executablePath = process.env.CHROME_PATH || (fs.existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined);
+const browser = await chromium.launch({ executablePath, args: executablePath ? ["--no-sandbox"] : [] });
+const context = await browser.newContext({
+  viewport: { width: 412, height: 915 },
+  deviceScaleFactor: 2,
+  isMobile: true,
+  hasTouch: true,
+  locale: "pt-BR",
+  colorScheme: "dark",
+});
+const page = await context.newPage();
+const consoleErrors = [];
+page.on("console", (msg) => {
+  if (msg.type() === "error") consoleErrors.push(msg.text());
+});
+page.on("pageerror", (err) => consoleErrors.push(String(err)));
+
+const shot = async (name) => {
+  await page.screenshot({ path: path.join(SHOTS, name) });
+  console.log("📸", name);
+};
+
+const results = [];
+const check = (name, ok) => {
+  results.push({ name, ok });
+  console.log(`${ok ? "✅" : "❌"} ${name}`);
+  if (!ok) throw new Error(`check failed: ${name}`);
+};
+
+// 1. Pairing screen (fresh, no credentials)
+await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
+await page.waitForSelector(".pairing-card");
+await shot("01-pairing.png");
+check("pairing screen shown without credentials", await page.locator(".pairing-title").innerText() === "Pi Mobile");
+
+// 2. Deep-link pairing → sessions screen
+await page.goto(`${BASE}/#pair=${PAIR}`, { waitUntil: "networkidle" });
+await page.reload({ waitUntil: "networkidle" });
+await page.waitForSelector(".sessions-page");
+await page.waitForSelector(".session-card");
+await sleep(350);
+await shot("02-sessions.png");
+check("pair link connects and lists 2 sessions", (await page.locator(".session-card").count()) === 2);
+check("running badge visible in session list", (await page.locator(".meta-badge.running").count()) >= 1);
+
+// 3. Open the first session → chat snapshot
+await page.locator(".session-card", { hasText: "refactor auth" }).click();
+await page.waitForSelector(".chat-shell");
+await page.waitForSelector(".msg-assistant");
+await sleep(400);
+await shot("03-chat.png");
+check("chat shows session title and model", (await page.locator(".topbar-name").innerText()) === "refactor auth" && (await page.locator(".topbar-sub").innerText()).includes("Claude Sonnet 4.5"));
+check("tool cards rendered from snapshot", (await page.locator(".tool").count()) >= 2);
+check("markdown code block rendered", (await page.locator(".md .code-block").count()) >= 1);
+
+// 4. Drawer
+await page.locator('button[aria-label="Abrir sessões"]').click();
+await page.waitForSelector(".drawer");
+await sleep(350);
+await shot("04-drawer.png");
+check("drawer lists sessions", (await page.locator(".drawer .session-card").count()) === 2);
+await page.locator('.drawer button[aria-label="Fechar"]').click();
+await sleep(200);
+
+// 5. Send a prompt → streaming state with running tool card
+await page.locator(".composer-input").fill("Roda os testes de auth de novo e me mostra o resultado");
+await page.locator('.send-btn.ready').click();
+await page.waitForSelector(".tool.tool-running", { timeout: 8000 });
+await sleep(120);
+await shot("05-streaming.png");
+check("prompt reached the pi session", receivedPrompt === "Roda os testes de auth de novo e me mostra o resultado");
+check("user message bubble appears", (await page.locator(".msg-user .bubble", { hasText: "Roda os testes de auth" }).count()) === 1);
+
+// 6. Wait for completion
+await page.waitForSelector(".status-pill.status-idle", { timeout: 12000 });
+await page.waitForSelector(".msg-assistant .md >> text=refresh token", { timeout: 5000 });
+await sleep(400);
+await shot("06-chat-complete.png");
+check("final streamed answer visible", (await page.locator(".msg-assistant .md", { hasText: "refresh token" }).count()) >= 1);
+check("tool card completed", (await page.locator(".tool.tool-done").count()) >= 1);
+
+// 7. Expand a tool card
+await page.locator(".tool-head").last().click();
+await page.waitForSelector(".tool-body");
+await sleep(250);
+await shot("07-tool-expanded.png");
+check("tool details expand", (await page.locator(".tool-body .tool-pre").count()) >= 1);
+
+// 8. Abort a live run with the stop button
+await page.locator(".composer-input").fill("Escreve um resumo longo do que mudou");
+await page.locator(".send-btn.ready").click();
+await page.waitForSelector(".status-pill.status-running", { timeout: 5000 });
+await page.waitForSelector(".msg-assistant .caret", { timeout: 5000 });
+await sleep(300);
+await shot("08-streaming-text.png");
+await page.locator('button[aria-label="Interromper"]').click();
+await page.waitForSelector(".status-pill.status-idle", { timeout: 5000 });
+await page.waitForSelector(".msg-aborted", { timeout: 5000 });
+await sleep(250);
+await shot("09-aborted.png");
+check("abort command reaches the pi session", abortReceived === true);
+check("aborted message is marked", (await page.locator(".msg-aborted").count()) === 1);
+
+check("no browser console errors", consoleErrors.length === 0);
+if (consoleErrors.length) console.log("console errors:", consoleErrors);
+
+await browser.close();
+extMain.close();
+extSecond.close();
+hub.kill("SIGTERM");
+console.log(`\n${results.filter((r) => r.ok).length}/${results.length} checks passed. Screenshots in docs/screens/`);

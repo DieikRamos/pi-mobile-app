@@ -1,0 +1,75 @@
+import { useEffect, useRef, useState } from "react";
+import { Hand, Loader2 } from "lucide-react";
+import type { SessionDetail } from "../types";
+import { formatElapsed } from "../lib/format";
+import { collectToolState, renderMessage } from "./MessageItem";
+import { LogoMark } from "./Logo";
+
+function WorkingIndicator({ status, startedAt }: { status: "running" | "waiting"; startedAt: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <div className="working">
+      <div className="assistant-avatar active">π</div>
+      <div className="working-body">
+        <Loader2 size={14} className="spin working-spin" />
+        <span>pi está trabalhando</span>
+        <span className="working-elapsed">{formatElapsed(Math.max(0, now - startedAt))}</span>
+      </div>
+    </div>
+  );
+}
+
+export function MessageList({ detail }: { detail: SessionDetail }) {
+  const { toolCalls, toolResults } = collectToolState(detail);
+  const toolRuns = detail.toolRuns || {};
+  const runningStartRef = useRef<number>(Date.now());
+  const wasRunningRef = useRef(false);
+
+  if (detail.status === "running" && !wasRunningRef.current) {
+    runningStartRef.current = Date.now();
+  }
+  wasRunningRef.current = detail.status === "running";
+
+  const visible = detail.messages.filter((message) => {
+    if (!message || message.role === "system") return false;
+    if (message.role === "toolResult" && message.toolCallId && toolCalls.has(message.toolCallId)) return false;
+    return true;
+  });
+
+  if (visible.length === 0) {
+    return (
+      <div className="chat-empty">
+        <div className="chat-empty-mark">
+          <LogoMark size={56} />
+        </div>
+        <h2>Sessão pronta</h2>
+        <p>Mande a primeira mensagem para o pi começar.</p>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {visible.map((message, index) => renderMessage(message, index, toolResults, toolRuns))}
+
+      {detail.status === "waiting" && detail.uiPrompt && (
+        <div className="notice notice-waiting">
+          <Hand size={16} />
+          <div>
+            <strong>O pi precisa de você no terminal</strong>
+            <div className="notice-sub">
+              {detail.uiPrompt.kind}
+              {detail.uiPrompt.title ? ` · ${detail.uiPrompt.title}` : ""}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {detail.status === "running" && <WorkingIndicator status={detail.status} startedAt={runningStartRef.current} />}
+    </>
+  );
+}

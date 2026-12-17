@@ -1,0 +1,19 @@
+{
+  "name": "pi-mobile-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pi Mobile — a polished mobile web app + pi extension to control your local pi sessions from your phone on the same LAN.",
+  "type": "module",
+  "scripts": {
+    "build": "npm --prefix web run build",
+    "dev:web": "npm --prefix web run dev",
+    "hub": "node hub/hub.mjs",
+    "install:extension": "node scripts/install-extension.mjs",
+    "icons": "node scripts/gen-icons.mjs",
+    "test:e2e": "node scripts/e2e-test.mjs",
+    "test:visual": "node scripts/visual-check.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.64.1"
+  }
+}
