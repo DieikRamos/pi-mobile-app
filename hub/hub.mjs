@@ -1361,6 +1361,19 @@ const server = http.createServer((req, res) => {
   }
   const pathname = url.pathname;
   if (pathname === "/health") {
+    // The native shell (Capacitor) loads the app from http://localhost, so /health
+    // is a cross-origin request from the phone app's WebView. Keep it CORS-open.
+    const cors = {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET, HEAD, OPTIONS",
+      "access-control-allow-headers": "*",
+      "access-control-max-age": "600",
+    };
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, cors);
+      res.end();
+      return;
+    }
     const body = JSON.stringify({
       ok: true,
       service: "pi-mobile-hub",
@@ -1372,6 +1385,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
+      ...cors,
     });
     res.end(body);
     return;

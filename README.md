@@ -122,10 +122,12 @@ npm run apk            # build do APK Android (Capacitor + Gradle)
 npm run test:visual    # 21 checks + screenshots determinísticos em docs/screens/
 npm run test:e2e       # pi real em modo RPC + modelo real: 32 checks
 npm run test:browser   # UI real no Chrome móvel com pi real: 9 checks
+npm run test:native    # origem nativa (Capacitor http://localhost) + CORS do /health: 3 checks
 ```
 
 - `scripts/visual-check.mjs`: sobe um hub isolado (porta 8799, estado em `.tmp/`), simula três sessões do pi (incluindo uma aguardando confirmação), abre o Chrome em viewport móvel (412×915 @2x) e valida pareamento, lista, chat, drawer, streaming, ferramenta rodando, expansão de ferramenta, streaming de texto, **abort**, **diálogo respondido**, e a folha de **nova sessão** com projetos reais. Gera as capturas em `docs/screens/`.
 - `scripts/e2e-test.mjs`: sobe o **pi de verdade** (`pi --mode rpc --no-session -e extension/index.ts`), verifica auto-start do hub, attach da sessão do terminal, prompt real com streaming, snapshot do transcript, recusa de código errado, **recuperação após matar o hub** (extensão re-spawna e re-anexa), **criação de sessão gerenciada** pelo protocolo do app, prompt real na sessão gerenciada, **diálogos reais (`/asktest`: confirm → select → input) respondidos pelo protocolo** e **encerramento da sessão gerenciada**.
+- `scripts/native-origin-test.mjs`: simula a origem do WebView do Capacitor (`http://localhost`, `isNativePlatform()=true`) contra o hub em outra origem; valida o campo de endereço vazio, o pareamento cross-origin (CORS no `/health` + WebSocket) e a ausência de erros de console.
 - `scripts/browser-managed-test.mjs`: navegador real (mobile Chrome) contra pi real: cria uma sessão pela folha “Nova sessão”, conversa com o modelo real, responde os diálogos reais pelo UI (confirmar → escolher → digitar) e vê o toast da extensão, e encerra a sessão pelo drawer.
 - `scripts/gen-icons.mjs` / `scripts/gen-android-icons.mjs`: ícones PWA e Android a partir do SVG da marca (Chrome headless).
 - `scripts/install-extension.mjs [--remove]`: adiciona/remove a extensão em `~/.pi/agent/settings.json` (com backup).

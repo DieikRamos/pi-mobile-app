@@ -1,0 +1,147 @@
+#!/usr/bin/env node
+/**
+ * Regression for the native (Capacitor) origin: the APK WebView loads the app
+ * from http://localhost, a different origin than the hub. Verifies that the
+ * pairing health check (CORS) + WebSocket connect work cross-origin and that
+ * the default host is left empty in the native shell.
+ *
+ *   node scripts/native-origin-test.mjs
+ */
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, "..");
+const DIST = path.join(ROOT, "web", "dist");
+const HUB_PORT = Number(process.env.NATIVE_TEST_HUB_PORT || 8796);
+const SHELL_PORT = Number(process.env.NATIVE_TEST_SHELL_PORT || 5196);
+const STATE_DIR = path.join(ROOT, ".tmp", "native-origin-state");
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+try {
+  const stale = JSON.parse(fs.readFileSync(path.join(STATE_DIR, "state.json"), "utf8"));
+  if (stale?.pid) process.kill(stale.pid, "SIGTERM");
+  await sleep(250);
+} catch {
+  /* none */
+}
+fs.rmSync(STATE_DIR, { recursive: true, force: true });
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".webmanifest": "application/manifest+json",
+  ".woff2": "font/woff2",
+};
+
+// Static server pretending to be the Capacitor WebView origin (http://localhost:5196).
+const shell = http.createServer((req, res) => {
+  const url = new URL(req.url || "/", "http://localhost");
+  let rel = url.pathname === "/" ? "/index.html" : url.pathname;
+  const file = path.join(DIST, rel);
+  if (!file.startsWith(DIST) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    res.writeHead(404);
+    res.end();
+    return;
+  }
+  res.writeHead(200, { "content-type": MIME[path.extname(file)] || "application/octet-stream" });
+  fs.createReadStream(file).pipe(res);
+});
+await new Promise((resolve) => shell.listen(SHELL_PORT, "127.0.0.1", resolve));
+
+const hub = spawn(process.execPath, [path.join(ROOT, "hub", "hub.mjs")], {
+  env: { ...process.env, PI_MOBILE_PORT: String(HUB_PORT), PI_MOBILE_STATE_DIR: STATE_DIR },
+  stdio: ["ignore", "ignore", "pipe"],
+});
+let state = null;
+for (let i = 0; i < 60; i++) {
+  await sleep(120);
+  try {
+    const res = await fetch(`http://127.0.0.1:${HUB_PORT}/health`);
+    if ((await res.json()).service === "pi-mobile-hub") {
+      state = JSON.parse(fs.readFileSync(path.join(STATE_DIR, "state.json"), "utf8"));
+      break;
+    }
+  } catch {
+    /* retry */
+  }
+}
+if (!state) throw new Error("hub did not start");
+
+// A fake pi session so the sessions screen has something to show after pairing.
+const ext = await new Promise((resolve, reject) => {
+  const ws = new WebSocket(`ws://127.0.0.1:${HUB_PORT}/ext?token=${state.token}`);
+  ws.onopen = () => resolve(ws);
+  ws.onerror = () => reject(new Error("ext ws error"));
+});
+ext.send(
+  JSON.stringify({
+    type: "attach",
+    session: {
+      id: "native-test-1",
+      name: "teste-nativo",
+      cwd: "/home/demo/code-projects/pi-mobile-app",
+      model: { provider: "test", id: "test-model", name: "Test Model" },
+      thinkingLevel: "low",
+      busy: false,
+      startedAt: Date.now(),
+      hostname: "demo-server",
+      pid: 1,
+    },
+    messages: [{ role: "user", content: "oi", timestamp: Date.now() - 1000 }],
+  }),
+);
+
+const executablePath =
+  process.env.CHROME_PATH || (fs.existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined);
+const browser = await chromium.launch({ executablePath, args: executablePath ? ["--no-sandbox"] : [] });
+const context = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const page = await context.newPage();
+const errors = [];
+page.on("console", (msg) => {
+  if (msg.type() === "error") errors.push(msg.text());
+});
+page.on("pageerror", (err) => errors.push(String(err)));
+
+// Pretend to be the Capacitor WebView (origin http://localhost:5196, isNativePlatform → true).
+await page.addInitScript(() => {
+  window.Capacitor = { isNativePlatform: () => true };
+});
+
+const results = [];
+const check = (name, ok, detail = "") => {
+  results.push({ name, ok });
+  console.log(`${ok ? "✅" : "❌"} ${name}${detail && !ok ? ` — ${detail}` : ""}`);
+  if (!ok) throw new Error(`check failed: ${name} — ${detail}`);
+};
+
+try {
+  await page.goto(`http://localhost:${SHELL_PORT}/`, { waitUntil: "networkidle" });
+  await page.waitForSelector(".pairing-card");
+  await sleep(450);
+  const hostValue = await page.locator(".field-input:not(.code-input)").inputValue();
+  check("native shell leaves the host empty (user fills it)", hostValue === "", JSON.stringify(hostValue));
+
+  // Fill like a user would on the phone and connect against the cross-origin hub.
+  await page.locator(".field-input:not(.code-input)").fill(`http://127.0.0.1:${HUB_PORT}`);
+  await page.locator(".code-input").fill(state.pairCode);
+  await page.locator(".pairing-form .primary-btn").click();
+  await page.waitForSelector(".sessions-page", { timeout: 10000 });
+  await page.waitForSelector(".session-card", { timeout: 10000 });
+  check("cross-origin pairing connects (CORS health + WS)", (await page.locator(".session-card").count()) === 1);
+  check("no CORS/console errors in the native-origin flow", errors.length === 0, errors.join(" | "));
+} finally {
+  await browser.close();
+  ext.close();
+  hub.kill("SIGTERM");
+  shell.close();
+  await sleep(200);
+}
+console.log(`\n${results.filter((r) => r.ok).length}/${results.length} checks passed.`);
