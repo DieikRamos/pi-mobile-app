@@ -22,6 +22,8 @@ const STATE_DIR = process.env.PI_MOBILE_STATE_DIR || path.join(os.homedir(), ".p
 const STATE_FILE = path.join(STATE_DIR, "state.json");
 const DEFAULT_PORT = Number(process.env.PI_MOBILE_PORT || 8787);
 const SERVICE = "pi-mobile-hub";
+const ANDROID_APP_URL =
+  process.env.PI_MOBILE_APP_URL || "https://github.com/DieikRamos/pi-mobile-app/releases/latest";
 
 let extensionDir = process.cwd();
 try {
@@ -532,6 +534,7 @@ export default function (pi: ExtensionAPI) {
             : [`http://127.0.0.1:${state.port}/#pair=${code}`]),
           "",
           `Pairing code: ${code}`,
+          `Android app (optional): ${ANDROID_APP_URL}`,
         ];
         ctx.ui.notify(lines.join("\n"), "info");
       } catch (err) {

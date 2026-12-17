@@ -3055,6 +3055,98 @@ code,
 }
 
 /* ==========================================================================
+   Android browser install prompt
+   ========================================================================== */
+
+.android-prompt-root {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.android-prompt-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.64);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: fade-in 0.18s ease both;
+}
+
+.android-prompt-card {
+  position: relative;
+  width: min(100%, 430px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #191630 0%, #101019 160px);
+  border: 1px solid rgba(139, 124, 246, 0.34);
+  box-shadow: 0 26px 80px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(180, 164, 255, 0.15);
+  animation: fade-up 0.22s ease both;
+}
+
+.android-prompt-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.android-prompt-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border: 1px solid rgba(139, 124, 246, 0.25);
+}
+
+.android-prompt-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.android-prompt-copy h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 660;
+  letter-spacing: -0.025em;
+}
+
+.android-prompt-copy p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.android-prompt-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.android-download-btn {
+  margin-top: 0;
+  text-decoration: none;
+}
+
+.android-prompt-foot {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-faint);
+  text-align: center;
+}
+
+/* ==========================================================================
    Reduced motion
    ========================================================================== */
 

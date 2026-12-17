@@ -540,6 +540,19 @@ await page.waitForSelector(".pairing-card");
 await sleep(550);
 await shot("01-pairing.png");
 check("pairing screen shown without credentials", await page.locator(".pairing-title").innerText() === "Pi Mobile");
+const apkRedirect = await fetch(`${BASE}/pi-mobile.apk`, { redirect: "manual" });
+check(
+  "hub redirects APK requests to GitHub Releases",
+  apkRedirect.status === 302 &&
+    (apkRedirect.headers.get("location") || "").includes("github.com/DieikRamos/pi-mobile-app/releases/latest/download/Pi-Mobile-debug.apk"),
+  JSON.stringify({ status: apkRedirect.status, location: apkRedirect.headers.get("location") }),
+);
+const pairingDownloadHref = await page.locator(".pairing-card .apk-link").getAttribute("href");
+check(
+  "pairing download link points to GitHub Releases",
+  Boolean(pairingDownloadHref && pairingDownloadHref.startsWith("https://github.com/DieikRamos/pi-mobile-app/releases")),
+  JSON.stringify(pairingDownloadHref),
+);
 
 // 2. Deep-link pairing → sessions screen
 await page.goto(`${BASE}/#pair=${PAIR}`, { waitUntil: "networkidle" });
@@ -840,6 +853,36 @@ check(
     desktopPairing.scrollW <= desktopPairing.innerW + 1,
   JSON.stringify(desktopPairing),
 );
+
+// 14. Android browser shows the APK download popup backed by GitHub Releases.
+const androidContext = await browser.newContext({
+  viewport: { width: 412, height: 915 },
+  deviceScaleFactor: 2,
+  isMobile: true,
+  hasTouch: true,
+  locale: "en-US",
+  colorScheme: "dark",
+  userAgent:
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
+});
+const androidPage = await androidContext.newPage();
+await androidPage.goto(`${BASE}/`, { waitUntil: "networkidle" });
+await androidPage.waitForSelector(".android-prompt-card");
+await sleep(400);
+await androidPage.screenshot({ path: path.join(SHOTS, "34-android-install-prompt.png") });
+console.log("📸", "34-android-install-prompt.png");
+const androidDownloadHref = await androidPage.locator(".android-download-btn").getAttribute("href");
+check(
+  "Android browser shows an install popup with the GitHub APK URL",
+  androidDownloadHref === "https://github.com/DieikRamos/pi-mobile-app/releases/latest/download/Pi-Mobile-debug.apk" &&
+    (await androidPage.locator(".android-download-btn").innerText()).includes("Download APK from GitHub"),
+  JSON.stringify(androidDownloadHref),
+);
+await androidPage.locator(".android-prompt-card .ghost-btn").click();
+await androidPage.waitForSelector(".android-prompt-card", { state: "detached" });
+await androidPage.reload({ waitUntil: "networkidle" });
+check("Android install prompt can be dismissed to continue in the browser", (await androidPage.locator(".android-prompt-card").count()) === 0);
+await androidContext.close();
 
 check("no browser console errors", consoleErrors.length === 0);
 if (consoleErrors.length) console.log("console errors:", consoleErrors);

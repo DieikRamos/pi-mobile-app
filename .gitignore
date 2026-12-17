@@ -4,8 +4,9 @@ node_modules/
 .tmp/
 *.tsbuildinfo
 
-# Prebuilt runtime assets are tracked so `pi install git:...` works without cloning/building.
-# Build outputs below remain source-generated: web/dist and dist/pi-mobile-debug.apk are refreshed on release.
+# Prebuilt web/dist is tracked so `pi install git:...` works without cloning/building.
+# The Android APK is built locally and attached to GitHub Releases (not tracked/served by the hub).
+/dist/
 
 # native build outputs
 native/node_modules/

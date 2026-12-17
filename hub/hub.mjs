@@ -23,9 +23,12 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const WEB_DIST = path.join(ROOT, "web", "dist");
-const VERSION = "0.5.3";
+const VERSION = "0.5.4";
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_FRAME = 32 * 1024 * 1024;
+const APK_URL =
+  process.env.PI_MOBILE_APK_URL ||
+  "https://github.com/DieikRamos/pi-mobile-app/releases/latest/download/Pi-Mobile-debug.apk";
 
 const STATE_DIR = process.env.PI_MOBILE_STATE_DIR || path.join(os.homedir(), ".pi", "agent", "mobile-bridge");
 const TOKEN_FILE = path.join(STATE_DIR, "token");
@@ -1959,31 +1962,18 @@ const server = http.createServer((req, res) => {
     else res.end(payload);
     return;
   }
-  // Direct APK download for the phone (no auth: it is a debug build, not a secret).
+  // The APK is distributed through GitHub Releases, not served by the hub.
   if (pathname === "/pi-mobile.apk" || pathname === "/download/pi-mobile.apk") {
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405, { "content-type": "text/plain" });
       res.end("Method not allowed");
       return;
     }
-    const apk = path.join(ROOT, "dist", "pi-mobile-debug.apk");
-    if (!fs.existsSync(apk)) {
-      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-      res.end("APK has not been built yet. Run: npm run apk");
-      return;
-    }
-    const stat = fs.statSync(apk);
-    res.writeHead(200, {
-      "content-type": "application/vnd.android.package-archive",
-      "content-length": stat.size,
-      "content-disposition": 'attachment; filename="Pi-Mobile-debug.apk"',
+    res.writeHead(302, {
+      location: APK_URL,
       "cache-control": "no-cache",
     });
-    if (req.method === "HEAD") {
-      res.end();
-      return;
-    }
-    fs.createReadStream(apk).pipe(res);
+    res.end();
     return;
   }
   if (req.method !== "GET" && req.method !== "HEAD") {

@@ -8,6 +8,7 @@ import { NewSessionSheet } from "./NewSessionSheet";
 import { SavedSessionCard } from "./SavedSessions";
 import type { useBridge } from "../lib/useBridge";
 import { baseName, homeShorten } from "../lib/format";
+import { RELEASES_URL } from "../lib/release";
 
 function isNativeShell(): boolean {
   if (typeof window === "undefined") return false;
@@ -249,7 +250,7 @@ export function SessionsScreen({
       <footer className="sessions-foot">
         <span className="foot-dot" /> pi mobile · on the same local network, no cloud
         {!isNativeShell() && (
-          <a className="apk-link small" href="/pi-mobile.apk" download>
+          <a className="apk-link small" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
             Download Android APK
           </a>
         )}

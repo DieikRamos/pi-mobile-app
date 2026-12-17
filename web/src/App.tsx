@@ -2,6 +2,8 @@ import { useCallback, useState } from "react";
 import type { Connection } from "./types";
 import { useBridge } from "./lib/useBridge";
 import { clearBackground, clearLocalCursor } from "./lib/background";
+import { dismissAndroidPrompt, shouldShowAndroidPrompt } from "./lib/android";
+import { AndroidInstallPrompt } from "./components/AndroidInstallPrompt";
 import { Pairing } from "./components/Pairing";
 import { SessionsScreen } from "./components/SessionsScreen";
 import { ChatScreen } from "./components/ChatScreen";
@@ -73,6 +75,7 @@ function Connected({
 }
 
 export default function App() {
+  const [showAndroidPrompt, setShowAndroidPrompt] = useState(() => shouldShowAndroidPrompt());
   const [conn, setConn] = useState<Connection | null>(() => {
     const hashToken = takeHashToken();
     if (hashToken) {
@@ -104,9 +107,19 @@ export default function App() {
     setConn(null);
   }, [conn]);
 
-  if (!conn) {
-    return <Pairing onConnect={handleConnect} />;
-  }
+  const closeAndroidPrompt = useCallback(() => {
+    dismissAndroidPrompt();
+    setShowAndroidPrompt(false);
+  }, []);
 
-  return <Connected key={`${conn.baseUrl}|${conn.token}`} conn={conn} onConnect={handleConnect} onUnpair={handleUnpair} />;
+  return (
+    <>
+      {!conn ? (
+        <Pairing onConnect={handleConnect} />
+      ) : (
+        <Connected key={`${conn.baseUrl}|${conn.token}`} conn={conn} onConnect={handleConnect} onUnpair={handleUnpair} />
+      )}
+      {showAndroidPrompt && <AndroidInstallPrompt onDismiss={closeAndroidPrompt} />}
+    </>
+  );
 }

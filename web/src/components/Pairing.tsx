@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AlertCircle, ArrowRight, Loader2, Smartphone, Terminal } from "lucide-react";
 import type { Connection } from "../types";
 import { LogoMark } from "./Logo";
+import { RELEASES_URL } from "../lib/release";
 
 function isNativeShell(): boolean {
   if (typeof window === "undefined") return false;
@@ -129,8 +130,8 @@ export function Pairing({
           </p>
 
           {!isNativeShell() && (
-            <a className="apk-link" href="/pi-mobile.apk" download>
-              <Smartphone size={14} /> Download Android app (APK)
+            <a className="apk-link" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
+              <Smartphone size={14} /> Download Android app (APK) from GitHub
             </a>
           )}
         </div>
