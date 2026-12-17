@@ -78,6 +78,9 @@ const hub = spawn(process.execPath, [path.join(ROOT, "hub", "hub.mjs")], {
     PI_MOBILE_PORT: String(PORT),
     PI_MOBILE_STATE_DIR: STATE_DIR,
     PI_CODING_AGENT_SESSION_DIR: VISUAL_SESSIONS,
+    // Isolated home so recent-project suggestions stay deterministic and no
+    // personal folders leak into generated screenshots.
+    HOME: path.join(ROOT, ".tmp", "visual-home"),
   },
   stdio: ["ignore", "pipe", "pipe"],
 });

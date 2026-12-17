@@ -107,8 +107,13 @@ pi    # inside pi: /mobile
 
 - Strict TypeScript in the web app (`npm --prefix web run build` runs `tsc -b`).
 - Functional React components and hooks; bridge state lives in `web/src/lib/useBridge.ts`.
-- CSS centralized in `web/src/app.css` (dark theme + violet accent); keep the
-  mobile-first aesthetic and the centered layout on large screens.
+- CSS centralized in `web/src/app.css` using the semantic **Developer
+  Workspace** tokens (dark neutral palette, violet accent for actions/selection/
+  focus, semantic status colors). Keep the minimal, technical visual language:
+  typography-led hierarchy, compact rows, separators instead of nested cards,
+  no decorative gradients/glow/glass, mobile-first layout with bottom sheets,
+  and the centered desktop workspace layout. Follow
+  [AGENTS.md](AGENTS.md#code-style-and-ui-standards) for the full visual bar.
 - UI copy is in **English**; comments and commits are in English.
 - Hub with no production dependencies; keep `hub/hub.mjs` in pure Node (HTTP +
   custom WebSocket).

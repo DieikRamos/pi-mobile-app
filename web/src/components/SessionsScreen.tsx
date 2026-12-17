@@ -1,6 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, FolderOpen, Loader2, Plus, Smartphone, Terminal, X, Zap } from "lucide-react";
-import type { Connection, SavedSession } from "../types";
+import {
+  Download,
+  FolderOpen,
+  Loader2,
+  Plus,
+  Search,
+  Settings,
+  Smartphone,
+  Terminal,
+  X,
+  Zap,
+} from "lucide-react";
+import type { Connection, SavedSession, SessionSummary } from "../types";
 import { LogoMark, Wordmark } from "./Logo";
 import { SessionList } from "./SessionList";
 import { HostCard } from "./HostCard";
@@ -19,10 +30,8 @@ function isNativeShell(): boolean {
 export function EmptySessions() {
   return (
     <div className="empty-state">
-      <div className="empty-orbit">
-        <span className="orbit-ring ring-1" />
-        <span className="orbit-ring ring-2" />
-        <LogoMark size={64} />
+      <div className="empty-mark">
+        <Terminal size={20} />
       </div>
       <h2>No active sessions</h2>
       <p>Open pi on the computer and the session shows up here instantly.</p>
@@ -31,18 +40,14 @@ export function EmptySessions() {
           <span className="step-num">1</span>
           <div className="step-body">
             <div className="step-title">On the computer, run pi</div>
-            <code className="step-code">
-              <Terminal size={12} /> pi
-            </code>
+            <code className="step-code">$ pi</code>
           </div>
         </div>
         <div className="step">
           <span className="step-num">2</span>
           <div className="step-body">
             <div className="step-title">Inside pi, type</div>
-            <code className="step-code">
-              <Smartphone size={12} /> /mobile
-            </code>
+            <code className="step-code">/mobile</code>
           </div>
         </div>
         <div className="step">
@@ -50,7 +55,7 @@ export function EmptySessions() {
           <div className="step-body">
             <div className="step-title">The link and code appear in the terminal</div>
             <div className="step-sub">
-              Or tap <strong>New session</strong> to start pi right from here, with approvals on your phone.
+              Or tap <strong>New session</strong> to start pi from here, with approvals on your phone.
             </div>
           </div>
         </div>
@@ -58,6 +63,44 @@ export function EmptySessions() {
     </div>
   );
 }
+
+function matchesQuery(value: string, query: string): boolean {
+  return value.toLowerCase().includes(query);
+}
+
+function sessionMatches(session: SessionSummary, query: string, title: string): boolean {
+  if (!query) return true;
+  return matchesQuery(
+    [title, session.cwd, session.preview, session.model?.name, session.model?.id, session.status]
+      .filter(Boolean)
+      .join(" "),
+    query,
+  );
+}
+
+function savedMatches(session: SavedSession, query: string): boolean {
+  if (!query) return true;
+  return matchesQuery(
+    [session.name, session.cwd, session.preview, session.model?.name, session.model?.id].filter(Boolean).join(" "),
+    query,
+  );
+}
+
+function categoryOf(session: SessionSummary): "attention" | "running" | "ready" | "sleeping" | "offline" {
+  if (session.offline) return "offline";
+  if (session.sleeping) return "sleeping";
+  if (session.status === "waiting") return "attention";
+  if (session.status === "running") return "running";
+  return "ready";
+}
+
+const CATEGORY_ORDER: Array<{ key: ReturnType<typeof categoryOf>; label: string }> = [
+  { key: "attention", label: "Needs attention" },
+  { key: "running", label: "Running" },
+  { key: "ready", label: "Ready" },
+  { key: "sleeping", label: "Sleeping" },
+  { key: "offline", label: "Offline" },
+];
 
 export function SessionsScreen({
   bridge,
@@ -82,6 +125,8 @@ export function SessionsScreen({
   const hostname = sessions[0]?.hostname;
   const androidBrowser = isAndroidBrowser();
   const [newOpen, setNewOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [saved, setSaved] = useState<SavedSession[]>([]);
   const [savedLoading, setSavedLoading] = useState(true);
   const [savedError, setSavedError] = useState<string | null>(null);
@@ -110,9 +155,43 @@ export function SessionsScreen({
     };
   }, [listSavedSessions, liveKey, state.phase]);
 
+  // A saved session that is also a live session belongs in the live list only.
+  const dedupedSaved = useMemo(() => {
+    const liveIds = new Set(sessions.map((session) => session.id));
+    return saved.filter((session) => {
+      if (session.liveSessionId && liveIds.has(session.liveSessionId)) return false;
+      if (session.live && liveIds.has(session.id)) return false;
+      return true;
+    });
+  }, [saved, sessions]);
+
+  const normalizedQuery = query.trim().toLowerCase();
+
+  const visibleSessions = useMemo(() => {
+    const list = sessions.filter((session) => {
+      const title = session.name?.trim() || baseName(session.cwd) || "Pi session";
+      return sessionMatches(session, normalizedQuery, title);
+    });
+    return list.sort((a, b) => {
+      const diff =
+        CATEGORY_ORDER.findIndex((item) => item.key === categoryOf(a)) -
+        CATEGORY_ORDER.findIndex((item) => item.key === categoryOf(b));
+      if (diff !== 0) return diff;
+      return b.updatedAt - a.updatedAt;
+    });
+  }, [sessions, normalizedQuery]);
+
+  const categoryGroups = useMemo(() => {
+    return CATEGORY_ORDER.map((category) => ({
+      ...category,
+      items: visibleSessions.filter((session) => categoryOf(session) === category.key),
+    })).filter((group) => group.items.length > 0);
+  }, [visibleSessions]);
+
   const groups = useMemo(() => {
     const map = new Map<string, SavedSession[]>();
-    for (const session of saved) {
+    for (const session of dedupedSaved) {
+      if (!savedMatches(session, normalizedQuery)) continue;
       const key = session.cwd || "";
       const list = map.get(key) || [];
       list.push(session);
@@ -125,7 +204,12 @@ export function SessionsScreen({
         latest: Math.max(...items.map((item) => item.updatedAt)),
       }))
       .sort((a, b) => b.latest - a.latest);
-  }, [saved]);
+  }, [dedupedSaved, normalizedQuery]);
+
+  const visibleSavedCount = useMemo(
+    () => groups.reduce((total, group) => total + group.items.length, 0),
+    [groups],
+  );
 
   const openSaved = async (session: SavedSession) => {
     if (resumingPath) return;
@@ -144,78 +228,139 @@ export function SessionsScreen({
     }
   };
 
+  const hasQuery = normalizedQuery.length > 0;
+
   return (
     <div className="sessions-page">
-      <header className="brand-head">
+      <header className="workspace-head">
         <div className="brand-row">
-          <LogoMark size={42} />
+          <LogoMark size={28} />
           <Wordmark />
         </div>
-        <h1 className="tagline">Your pi, in your pocket.</h1>
+        <div className="workspace-head-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Settings"
+            aria-expanded={settingsOpen}
+            onClick={() => setSettingsOpen((value) => !value)}
+          >
+            <Settings size={17} />
+          </button>
+        </div>
       </header>
+
+      {settingsOpen && (
+        <section className="settings-panel" aria-label="Connection settings">
+          <HostCard conn={conn} hostname={hostname} online={online} onUnpair={onUnpair} compact />
+          <div className="settings-panel-note">
+            Sessions keep running on your computer even if this device disconnects.
+          </div>
+        </section>
+      )}
 
       <div className="sessions-layout">
         <aside className="sessions-aside">
-          <HostCard conn={conn} hostname={hostname} online={online} onUnpair={onUnpair} />
-
-          <button
-            type="button"
-            className="new-session-btn"
-            onClick={() => setNewOpen(true)}
-            disabled={!online}
-          >
-            <span className="new-session-icon">
-              <Plus size={17} />
-            </span>
-            <span className="new-session-text">
-              <span className="new-session-title">New session</span>
-              <span className="new-session-sub">Pick a project and run pi from your phone</span>
-            </span>
-          </button>
-
-          {androidBrowser && (
-            <a className="android-app-cta" href={ANDROID_APK_URL} download rel="noopener noreferrer">
-              <span className="android-app-cta-icon">
-                <Smartphone size={17} />
-              </span>
-              <span className="android-app-cta-body">
-                <span className="android-app-cta-title">Get the Android app</span>
-                <span className="android-app-cta-sub">Background alerts, native links and an app icon — direct APK from GitHub.</span>
-              </span>
-              <span className="android-app-cta-btn">
-                <Download size={13} /> APK
-              </span>
-            </a>
-          )}
-
-          {state.endedNotice && (
-            <div className="notice notice-neutral" role="status">
-              <Zap size={15} />
-              <span>{state.endedNotice}</span>
-              <button type="button" className="notice-close" aria-label="Dismiss notice" onClick={dismissNotice}>
-                <X size={14} />
-              </button>
+          <div className="aside-top">
+            <div className="page-title-row">
+              <h1 className="page-title">Sessions</h1>
             </div>
-          )}
+
+            <button
+              type="button"
+              className="new-session-btn"
+              onClick={() => setNewOpen(true)}
+              disabled={!online}
+            >
+              <Plus size={16} />
+              <span className="new-session-title">New session</span>
+            </button>
+
+            <label className="search-field">
+              <Search size={14} aria-hidden="true" />
+              <input
+                className="search-input"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search sessions…"
+                aria-label="Search sessions"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="search-clear"
+                  aria-label="Clear search"
+                  onClick={() => setQuery("")}
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </label>
+          </div>
+
+          <div className="aside-connection">
+            {!settingsOpen && (
+              <HostCard conn={conn} hostname={hostname} online={online} onUnpair={onUnpair} compact />
+            )}
+
+            {androidBrowser && (
+              <a className="android-app-cta" href={ANDROID_APK_URL} download rel="noopener noreferrer">
+                <span className="android-app-cta-icon">
+                  <Smartphone size={16} />
+                </span>
+                <span className="android-app-cta-body">
+                  <span className="android-app-cta-title">Get the Android app</span>
+                  <span className="android-app-cta-sub">Background alerts, native links and an app icon.</span>
+                </span>
+                <span className="android-app-cta-btn">
+                  <Download size={12} /> APK
+                </span>
+              </a>
+            )}
+
+            {state.endedNotice && (
+              <div className="notice notice-neutral" role="status">
+                <Zap size={15} />
+                <span>{state.endedNotice}</span>
+                <button type="button" className="notice-close" aria-label="Dismiss notice" onClick={dismissNotice}>
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+          </div>
         </aside>
 
         <div className="sessions-columns">
-          <section className="sessions-section">
+          <section className="sessions-section active-section">
             <div className="section-head">
               <h2>Active sessions</h2>
-              <span className="count-chip">{sessions.length}</span>
+              <span className="count-chip">{hasQuery ? visibleSessions.length : sessions.length}</span>
             </div>
-            {sessions.length > 0 ? (
-              <SessionList sessions={sessions} activeId={state.activeId} onSelect={selectSession} />
-            ) : (
+
+            {sessions.length === 0 ? (
               <EmptySessions />
+            ) : categoryGroups.length === 0 ? (
+              <div className="saved-state">No sessions match “{query.trim()}”.</div>
+            ) : (
+              categoryGroups.map((group) => (
+                <div key={group.key} className={`session-group group-${group.key}`}>
+                  <div className="group-head">
+                    <span className="group-label">{group.label}</span>
+                    <span className="group-count">{group.items.length}</span>
+                  </div>
+                  <SessionList sessions={group.items} activeId={state.activeId} onSelect={selectSession} />
+                </div>
+              ))
             )}
           </section>
 
           <section className="sessions-section saved-section">
             <div className="section-head">
-              <h2>Saved sessions</h2>
-              <span className="count-chip">{saved.length}</span>
+              <h2>Recent sessions</h2>
+              <span className="count-chip">{hasQuery ? visibleSavedCount : dedupedSaved.length}</span>
             </div>
 
             {savedError && (
@@ -230,14 +375,16 @@ export function SessionsScreen({
               </div>
             ) : groups.length === 0 ? (
               <div className="saved-state">
-                No saved sessions yet. Your pi conversations show up here, grouped by folder.
+                {hasQuery
+                  ? `No saved sessions match “${query.trim()}”.`
+                  : "No saved sessions yet. Your pi conversations show up here, grouped by folder."}
               </div>
             ) : (
               groups.map((group) => (
                 <div key={group.cwd || "no-folder"} className="folder-group">
                   <div className="folder-head">
                     <span className="folder-icon">
-                      <FolderOpen size={14} />
+                      <FolderOpen size={13} />
                     </span>
                     <span className="folder-info">
                       <span className="folder-name">{baseName(group.cwd) || "No folder"}</span>
@@ -265,7 +412,7 @@ export function SessionsScreen({
       </div>
 
       <footer className="sessions-foot">
-        <span className="foot-dot" /> pi mobile · on the same local network, no cloud
+        <span className="foot-dot" /> Local-first · conventions stay on your machine
         {!isNativeShell() && !androidBrowser && (
           <a className="apk-link small" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
             Download Android APK

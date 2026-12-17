@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, FileText, ImagePlus, Loader2, Square, X } from "lucide-react";
+import {
+  ArrowUp,
+  AtSign,
+  Brain,
+  Cpu,
+  FileText,
+  ImagePlus,
+  Loader2,
+  Slash,
+  Square,
+  X,
+} from "lucide-react";
 import type { CommandInfo, FileSuggestion, PromptImage, SessionStatus } from "../types";
 import { MAX_ATTACHMENTS, prepareImageFile, type PreparedImage } from "../lib/images";
 
@@ -18,12 +29,20 @@ export function Composer({
   onAbort,
   commands = [],
   onFiles,
+  model,
+  thinkingLevel,
+  onPickModel,
+  onPickThinking,
 }: {
   status: SessionStatus;
   onSend: (text: string, images: PromptImage[]) => Promise<SendResult>;
   onAbort: () => Promise<unknown> | void;
   commands?: CommandInfo[];
   onFiles?: (query: string) => Promise<FileSuggestion[]>;
+  model?: string;
+  thinkingLevel?: string;
+  onPickModel?: () => void;
+  onPickThinking?: () => void;
 }) {
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(0);
@@ -32,6 +51,7 @@ export function Composer({
   const [files, setFiles] = useState<FileSuggestion[]>([]);
   const [filesLoading, setFilesLoading] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
   const [attachments, setAttachments] = useState<PreparedImage[]>([]);
   const [preparing, setPreparing] = useState(0);
   const [dropActive, setDropActive] = useState(false);
@@ -61,6 +81,18 @@ export function Composer({
   const atQuery = atMatch ? atMatch[2] : null;
   const atStart = atMatch ? caret - atMatch[2].length - 1 : -1;
   const atOpen = !dismissed && atMatch !== null && Boolean(onFiles);
+
+  const paletteOpen = slashOpen || atOpen;
+  const paletteItems = slashOpen ? filteredCommands : files;
+  const paletteCount = paletteItems.length;
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [slashOpen, atOpen, atQuery, slashQuery]);
+
+  useEffect(() => {
+    if (activeIndex >= paletteCount && paletteCount > 0) setActiveIndex(paletteCount - 1);
+  }, [activeIndex, paletteCount]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -117,6 +149,7 @@ export function Composer({
     setText(next);
     setCaret(next.length);
     setDismissed(false);
+    setActiveIndex(0);
     const el = textareaRef.current;
     if (el) {
       el.focus();
@@ -138,6 +171,36 @@ export function Composer({
     setCaret(nextCaret);
     setDismissed(true);
     setFiles([]);
+    if (el) {
+      el.focus();
+      window.requestAnimationFrame(() => {
+        el.setSelectionRange(nextCaret, nextCaret);
+      });
+    }
+  };
+
+  const pickActivePaletteItem = () => {
+    if (!paletteOpen || paletteCount === 0) return false;
+    const item = paletteItems[Math.min(activeIndex, paletteCount - 1)];
+    if (!item) return false;
+    if (slashOpen) pickCommand(item as CommandInfo);
+    else pickFile(item as FileSuggestion);
+    return true;
+  };
+
+  const insertShortcut = (char: "/" | "@") => {
+    const el = textareaRef.current;
+    const currentCaret = el?.selectionStart ?? caret;
+    const before = text.slice(0, currentCaret);
+    const after = text.slice(currentCaret);
+    const needsSpace = before.length > 0 && !/\s$/.test(before);
+    const inserted = `${needsSpace ? " " : ""}${char}`;
+    const next = before + inserted + after;
+    const nextCaret = before.length + inserted.length;
+    setText(next);
+    setCaret(nextCaret);
+    setDismissed(false);
+    setActiveIndex(0);
     if (el) {
       el.focus();
       window.requestAnimationFrame(() => {
@@ -221,6 +284,32 @@ export function Composer({
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (paletteOpen && paletteCount > 0) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setActiveIndex((index) => (index + 1) % paletteCount);
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setActiveIndex((index) => (index - 1 + paletteCount) % paletteCount);
+        return;
+      }
+      if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+        event.preventDefault();
+        pickActivePaletteItem();
+        return;
+      }
+      if (event.key === "Tab" && !event.shiftKey) {
+        event.preventDefault();
+        pickActivePaletteItem();
+        return;
+      }
+      if (event.key === "Escape") {
+        setDismissed(true);
+        return;
+      }
+    }
     if (event.key === "Escape") {
       setDismissed(true);
       return;
@@ -241,30 +330,43 @@ export function Composer({
     }
   };
 
-  const paletteOpen = slashOpen || atOpen;
   const dirOf = (filePath: string) => {
     const index = filePath.lastIndexOf("/");
     return index > 0 ? filePath.slice(0, index) : "";
   };
 
+  const visibleCommands = slashOpen ? filteredCommands : [];
+
   return (
     <div className="composer-wrap">
       <div className="composer">
-        {error && <div className="composer-error">{error}</div>}
-        {busy && (text.trim() || attachments.length > 0) && !paletteOpen && (
-          <div className="composer-hint">steer — pi gets this on the next turn</div>
+        {error && (
+          <div className="composer-error" role="alert">
+            {error}
+          </div>
         )}
 
         {paletteOpen && (
-          <div className={`composer-palette ${slashOpen ? "cmd-palette" : "file-palette"}`} role="listbox">
+          <div
+            className={`composer-palette ${slashOpen ? "cmd-palette" : "file-palette"}`}
+            role="listbox"
+            aria-label={slashOpen ? "Commands" : "Files"}
+          >
+            <div className="palette-head">
+              <span>{slashOpen ? "Commands" : "Project files"}</span>
+              <span className="palette-head-hint">↑↓ navigate · Enter select · Esc close</span>
+            </div>
             {slashOpen ? (
               <>
-                {filteredCommands.map((command) => (
+                {visibleCommands.map((command, index) => (
                   <button
                     key={command.name}
                     type="button"
-                    className="palette-item"
+                    role="option"
+                    aria-selected={index === activeIndex}
+                    className={`palette-item ${index === activeIndex ? "active" : ""}`}
                     onMouseDown={(event) => event.preventDefault()}
+                    onMouseEnter={() => setActiveIndex(index)}
                     onClick={() => pickCommand(command)}
                   >
                     <span className="palette-cmd">/{command.name}</span>
@@ -274,7 +376,9 @@ export function Composer({
                     )}
                   </button>
                 ))}
-                {filteredCommands.length === 0 && <div className="palette-empty">No command matching “{slashQuery}”</div>}
+                {visibleCommands.length === 0 && (
+                  <div className="palette-empty">No command matching “{slashQuery}”</div>
+                )}
               </>
             ) : (
               <>
@@ -283,12 +387,15 @@ export function Composer({
                     <Loader2 size={13} className="spin" /> searching files…
                   </div>
                 )}
-                {files.map((file) => (
+                {files.map((file, index) => (
                   <button
                     key={file.path}
                     type="button"
-                    className="palette-item file-item"
+                    role="option"
+                    aria-selected={index === activeIndex}
+                    className={`palette-item file-item ${index === activeIndex ? "active" : ""}`}
                     onMouseDown={(event) => event.preventDefault()}
+                    onMouseEnter={() => setActiveIndex(index)}
                     onClick={() => pickFile(file)}
                   >
                     <FileText size={14} className="palette-file-icon" />
@@ -370,7 +477,7 @@ export function Composer({
             className="composer-input"
             value={text}
             rows={1}
-            placeholder={status === "running" ? "Steer… / @ files · images" : "Message… / @ files · images"}
+            placeholder={busy ? "Steer the agent or send another instruction…" : "Message pi…"}
             aria-label="Message"
             onChange={(event) => {
               setText(event.target.value);
@@ -383,40 +490,100 @@ export function Composer({
             onClick={syncCaret}
             onPaste={handlePaste}
           />
-          <div className="composer-actions">
-            {busy && (
+
+          <div className="composer-toolbar">
+            <div className="composer-tools">
               <button
                 type="button"
-                className="round-btn stop-btn"
-                aria-label="Abort"
-                onClick={() => {
-                  if (navigator.vibrate) navigator.vibrate(12);
-                  void onAbort();
-                }}
+                className="composer-tool-btn attach-btn"
+                aria-label="Attach image"
+                title="Attach image"
+                disabled={sending || preparing > 0 || attachments.length >= MAX_ATTACHMENTS}
+                onClick={() => fileInputRef.current?.click()}
               >
-                <Square size={13} fill="currentColor" />
+                <ImagePlus size={15} strokeWidth={1.8} />
+                <span>Attach</span>
               </button>
-            )}
-            <button
-              type="button"
-              className="round-btn attach-btn"
-              aria-label="Attach image"
-              title="Attach image"
-              disabled={sending || preparing > 0 || attachments.length >= MAX_ATTACHMENTS}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <ImagePlus size={17} strokeWidth={2} />
-            </button>
-            <button
-              type="button"
-              className={`round-btn send-btn ${canSend ? "ready" : ""}`}
-              aria-label={busy ? "Send as steer" : "Send"}
-              disabled={!canSend}
-              onClick={() => void submit()}
-            >
-              <ArrowUp size={18} strokeWidth={2.4} />
-            </button>
+              <button
+                type="button"
+                className="composer-tool-btn"
+                aria-label="Mention a file"
+                title="Mention a file (@)"
+                onClick={() => insertShortcut("@")}
+              >
+                <AtSign size={15} strokeWidth={1.8} />
+                <span className="sr-only">Mention a file</span>
+              </button>
+              <button
+                type="button"
+                className="composer-tool-btn"
+                aria-label="Run a command"
+                title="Commands (/)"
+                onClick={() => insertShortcut("/")}
+              >
+                <Slash size={15} strokeWidth={1.8} />
+                <span className="sr-only">Commands</span>
+              </button>
+            </div>
+
+            <div className="composer-actions">
+              {busy && (
+                <button
+                  type="button"
+                  className="round-btn stop-btn"
+                  aria-label="Abort"
+                  title="Stop execution"
+                  onClick={() => {
+                    if (navigator.vibrate) navigator.vibrate(12);
+                    void onAbort();
+                  }}
+                >
+                  <Square size={11} fill="currentColor" />
+                  <span>Stop</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className={`round-btn send-btn ${canSend ? "ready" : ""}`}
+                aria-label={busy ? "Send as steer" : "Send"}
+                title={busy ? "Send as steer" : "Send"}
+                disabled={!canSend}
+                onClick={() => void submit()}
+              >
+                <ArrowUp size={17} strokeWidth={2.2} />
+              </button>
+            </div>
           </div>
+        </div>
+
+        <div className="composer-meta">
+          {(onPickModel || model) && (
+            <button
+              type="button"
+              className="composer-meta-btn"
+              onClick={onPickModel}
+              disabled={!onPickModel}
+              title="Change model"
+            >
+              <Cpu size={12} strokeWidth={1.8} />
+              <span>{model || "Model"}</span>
+            </button>
+          )}
+          {(onPickThinking || thinkingLevel) && (
+            <button
+              type="button"
+              className="composer-meta-btn"
+              onClick={onPickThinking}
+              disabled={!onPickThinking}
+              title="Change reasoning level"
+            >
+              <Brain size={12} strokeWidth={1.8} />
+              <span>{thinkingLevel || "Thinking"}</span>
+            </button>
+          )}
+          {busy && (text.trim() || attachments.length > 0) && !paletteOpen && (
+            <span className="composer-hint">steer — pi gets this on the next turn</span>
+          )}
         </div>
       </div>
     </div>

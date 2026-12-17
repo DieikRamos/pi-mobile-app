@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { AlertCircle, FolderOpen, History, Loader2, Radio, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertCircle, History, Loader2, Radio, Search, X } from "lucide-react";
 import type { SavedSession } from "../types";
 import { baseName, homeShorten, relativeTime } from "../lib/format";
 
@@ -26,26 +26,26 @@ export function SavedSessionCard({
       className={`session-card saved-card ${active ? "active" : ""} ${busy ? "busy" : ""}`}
       disabled={disabled}
       onClick={onOpen}
+      aria-current={active ? "true" : undefined}
     >
-      <div className="session-top">
-        <span className={`saved-icon ${session.live ? "live" : ""}`}>
-          {busy ? <Loader2 size={13} className="spin" /> : session.live ? <Radio size={13} /> : <History size={13} />}
+      <span className={`saved-icon ${session.live ? "live" : ""}`}>
+        {busy ? <Loader2 size={13} className="spin" /> : session.live ? <Radio size={13} /> : <History size={13} />}
+      </span>
+      <span className="session-main">
+        <span className="session-top">
+          <span className="session-title">{savedSessionTitle(session)}</span>
+          <span className="session-time">{relativeTime(session.updatedAt)}</span>
         </span>
-        <span className="session-title">{savedSessionTitle(session)}</span>
-        <span className="session-time">{relativeTime(session.updatedAt)}</span>
-      </div>
-      {session.preview && <div className="session-preview">{session.preview}</div>}
-      <div className="session-meta">
-        <span className="meta-item">
-          <FolderOpen size={11} />
-          {baseName(session.cwd) || "—"}
+        {session.preview && <span className="session-preview">{session.preview}</span>}
+        <span className="session-meta">
+          <span className="meta-item">{baseName(session.cwd) || "—"}</span>
+          {session.model?.id && <span className="meta-item">{session.model.name || session.model.id}</span>}
+          <span className="meta-item">
+            {session.messageCount} {session.messageCount === 1 ? "message" : "messages"}
+          </span>
+          {session.live && <span className="meta-badge live">live</span>}
         </span>
-        {session.model?.id && <span className="meta-item">{session.model.name || session.model.id}</span>}
-        <span className="meta-item">
-          {session.messageCount} {session.messageCount === 1 ? "message" : "messages"}
-        </span>
-        {session.live && <span className="meta-badge live">live</span>}
-      </div>
+      </span>
     </button>
   );
 }
@@ -69,6 +69,7 @@ export function SavedSessionsSheet({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyPath, setBusyPath] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     if (!open) return;
@@ -76,6 +77,7 @@ export function SavedSessionsSheet({
     setLoading(true);
     setError(null);
     setBusyPath(null);
+    setQuery("");
     void listSavedSessions(cwd || undefined).then((result) => {
       if (cancelled) return;
       setLoading(false);
@@ -95,6 +97,18 @@ export function SavedSessionsSheet({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, busyPath, onClose]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return sessions;
+    return sessions.filter((session) =>
+      [savedSessionTitle(session), session.cwd, session.preview, session.model?.name, session.model?.id]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [sessions, query]);
 
   if (!open) return null;
 
@@ -124,15 +138,29 @@ export function SavedSessionsSheet({
         <div className="sheet-handle" />
         <header className="sheet-head">
           <div>
-            <h2>Saved sessions</h2>
+            <h2>Resume a session</h2>
             <p>{cwd ? homeShorten(cwd) : "All folders"}</p>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} disabled={Boolean(busyPath)} aria-label="Close">
-            <X size={18} />
+            <X size={17} />
           </button>
         </header>
 
         <div className="sheet-body">
+          {sessions.length > 0 && (
+            <div className="picker-search">
+              <Search size={15} />
+              <input
+                className="picker-search-input"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search saved sessions…"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+            </div>
+          )}
           {error && (
             <div className="pairing-error" role="alert">
               <AlertCircle size={15} />
@@ -145,9 +173,11 @@ export function SavedSessionsSheet({
             </div>
           ) : sessions.length === 0 ? (
             <div className="picker-state">No saved sessions in this folder yet.</div>
+          ) : filtered.length === 0 ? (
+            <div className="picker-state">No saved sessions match “{query.trim()}”.</div>
           ) : (
             <div className="saved-list">
-              {sessions.map((session) => (
+              {filtered.map((session) => (
                 <SavedSessionCard
                   key={session.path}
                   session={session}

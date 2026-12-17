@@ -275,24 +275,26 @@ export function ChatScreen({
       )}
       <main className="chat-main">
       <header className="topbar">
-        {!isDesktop && (
-          <button type="button" className="icon-btn" onClick={() => setDrawerOpen(true)} aria-label="Open sessions">
-            <PanelLeft size={19} />
-          </button>
-        )}
-        <div className="topbar-title">
-          <div className="topbar-name">{title}</div>
-          <div className="topbar-sub">{[model, cwd].filter(Boolean).join(" · ") || "pi"}</div>
-        </div>
-        <div className={`status-pill status-${statusClass}`} title={statusLabel}>
-          <span className={`status-dot status-${statusClass}`} />
-          <span>{statusLabel}</span>
+        <div className="topbar-inner">
+          {!isDesktop && (
+            <button type="button" className="icon-btn" onClick={() => setDrawerOpen(true)} aria-label="Open sessions">
+              <PanelLeft size={18} />
+            </button>
+          )}
+          <div className="topbar-title">
+            <div className="topbar-name">{title}</div>
+            <div className="topbar-sub">{[model, cwd].filter(Boolean).join(" · ") || "pi"}</div>
+          </div>
+          <div className={`status-pill status-${statusClass}`} title={statusLabel}>
+            <span className={`status-dot status-${statusClass}`} aria-hidden="true" />
+            <span>{statusLabel}</span>
+          </div>
         </div>
       </header>
 
       {!online && (
         <div className="conn-banner" role="status">
-          <Loader2 size={13} className="spin" /> Reconnecting to pi…
+          <Loader2 size={13} className="spin" /> Reconnecting to pi — sessions keep running on your computer.
         </div>
       )}
 
@@ -311,11 +313,27 @@ export function ChatScreen({
 
       {!nearBottom && (
         <button type="button" className="jump-btn" onClick={() => scrollToBottom(true)}>
-          <ArrowDown size={15} /> Jump to bottom
+          <ArrowDown size={15} /> Jump to latest
         </button>
       )}
 
-      <Composer status={status} onSend={handleSend} onAbort={abort} commands={commands} onFiles={listFiles} />
+      <Composer
+        status={status}
+        onSend={handleSend}
+        onAbort={abort}
+        commands={commands}
+        onFiles={listFiles}
+        model={model}
+        thinkingLevel={detail?.thinkingLevel || summary?.thinkingLevel}
+        onPickModel={() => {
+          setModelsError(null);
+          setModelOpen(true);
+        }}
+        onPickThinking={() => {
+          setThinkingError(null);
+          setThinkingOpen(true);
+        }}
+      />
 
       {state.toasts.length > 0 && (
         <div className="toast-stack" aria-live="polite">
@@ -330,6 +348,8 @@ export function ChatScreen({
       {detail?.uiPrompt?.requestId && (
         <DialogPrompt
           prompt={detail.uiPrompt as NonNullable<typeof detail.uiPrompt> & { requestId: string }}
+          sessionName={title}
+          cwd={cwd}
           onRespond={(response) => respondDialog(detail.uiPrompt!.requestId!, response)}
         />
       )}

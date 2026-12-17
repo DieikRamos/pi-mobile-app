@@ -113,11 +113,34 @@ export function Pairing({
     <div className="pairing-page">
       <div className="pairing-shell">
         <div className="pairing-card">
-          <div className="pairing-brand">
-            <LogoMark size={76} />
+          <header className="pairing-header">
+            <LogoMark size={36} />
+            <div className="pairing-header-copy">
+              <h1 className="pairing-title">Pi Mobile</h1>
+              <div className="pairing-kicker">Local developer workspace</div>
+            </div>
+          </header>
+
+          <div className="pairing-intro">
+            <h2 className="pairing-heading">Connect to your computer</h2>
+            <p className="pairing-sub">Your local coding workspace.</p>
           </div>
-          <h1 className="pairing-title">Pi Mobile</h1>
-          <p className="pairing-sub">Your local pi, in your pocket.</p>
+
+          <button
+            type="button"
+            className="scan-qr-btn"
+            onClick={() => {
+              setErr(null);
+              setScannerOpen(true);
+            }}
+          >
+            <ScanLine size={18} />
+            <span>Scan QR code</span>
+          </button>
+
+          <div className="pairing-divider" role="separator">
+            <span>OR CONNECT MANUALLY</span>
+          </div>
 
           <form className="pairing-form" onSubmit={submit}>
             <label className="field">
@@ -155,27 +178,22 @@ export function Pairing({
             )}
 
             <button type="submit" className="primary-btn" disabled={busy}>
-              {busy ? <Loader2 size={18} className="spin" /> : null}
+              {busy ? <Loader2 size={17} className="spin" /> : null}
               <span>{busy ? "Connecting…" : "Connect"}</span>
-              {!busy && <ArrowRight size={17} />}
+              {!busy && <ArrowRight size={16} />}
             </button>
           </form>
 
-          <button
-            type="button"
-            className="scan-qr-btn"
-            onClick={() => {
-              setErr(null);
-              setScannerOpen(true);
-            }}
-          >
-            <ScanLine size={16} /> Scan QR code to pair
-          </button>
-
-          <p className="pairing-hint">
-            On the computer, run <code>pi</code> and type <code>/mobile</code>. The terminal shows the address and code.
-            Both devices must be on the same Wi-Fi network.
-          </p>
+          <section className="pairing-computer" aria-label="Connect from your computer">
+            <div className="pairing-computer-label">
+              <Terminal size={14} /> On your computer:
+            </div>
+            <pre className="pairing-commands">
+              <span className="pairing-prompt">$</span> pi{"\n"}
+              <span className="pairing-prompt">pi ›</span> /mobile
+            </pre>
+            <p className="pairing-hint">Local connection. No relay cloud.</p>
+          </section>
 
           {!isNativeShell() && (
             <a className="apk-link" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
@@ -200,33 +218,33 @@ export function Pairing({
           <div className="connect-body">
             <div className="connect-steps">
               <div className="connect-step">
-              <span className="connect-num">1</span>
-              <div className="connect-step-body">
-                <div className="connect-title">Run pi on your computer</div>
-                <code className="connect-code">
-                  <span className="connect-prompt">$</span> pi
-                </code>
+                <span className="connect-num">1</span>
+                <div className="connect-step-body">
+                  <div className="connect-title">Run pi on your computer</div>
+                  <code className="connect-code">
+                    <span className="connect-prompt">$</span> pi
+                  </code>
+                </div>
               </div>
-            </div>
-            <div className="connect-step">
-              <span className="connect-num">2</span>
-              <div className="connect-step-body">
-                <div className="connect-title">Inside pi, open the bridge</div>
-                <code className="connect-code">
-                  <span className="connect-prompt">pi ›</span> /mobile
-                </code>
+              <div className="connect-step">
+                <span className="connect-num">2</span>
+                <div className="connect-step-body">
+                  <div className="connect-title">Inside pi, open the bridge</div>
+                  <code className="connect-code">
+                    <span className="connect-prompt">pi ›</span> /mobile
+                  </code>
+                </div>
               </div>
-            </div>
-            <div className="connect-step">
-              <span className="connect-num">3</span>
-              <div className="connect-step-body">
-                <div className="connect-title">Copy the URL and pairing code — or scan the QR</div>
-                <pre className="connect-terminal">{`📱 Pi Mobile — open on your phone connected to the same Wi-Fi:
+              <div className="connect-step">
+                <span className="connect-num">3</span>
+                <div className="connect-step-body">
+                  <div className="connect-title">Copy the URL and pairing code — or scan the QR</div>
+                  <pre className="connect-terminal">{`Pi Mobile — open on your phone on the same Wi-Fi:
 http://192.168.0.10:8787/#pair=ABC123
 
 Pairing code: ABC123`}</pre>
+                </div>
               </div>
-            </div>
             </div>
 
             <div className="pairing-qr-card">

@@ -1,22 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { LinkifiedText } from "./LinkifiedText";
 
 export function ThinkingBlock({ text, active, redacted }: { text: string; active?: boolean; redacted?: boolean }) {
-  const [open, setOpen] = useState(Boolean(active));
-  const wasActive = useRef(Boolean(active));
-
-  useEffect(() => {
-    if (active && !wasActive.current) setOpen(true);
-    wasActive.current = Boolean(active);
-  }, [active]);
+  const [open, setOpen] = useState(false);
 
   const chars = text ? text.length : 0;
 
   return (
     <div className={`thinking ${open ? "open" : ""} ${active ? "active" : ""}`}>
-      <button type="button" className="thinking-head" onClick={() => setOpen((value) => !value)}>
-        <span className="thinking-dot" />
+      <button
+        type="button"
+        className="thinking-head"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+      >
+        <span className="thinking-dot" aria-hidden="true" />
         <span className="thinking-label">{active ? "Thinking" : "Reasoning"}</span>
         <span className="thinking-meta">
           {redacted && !chars ? "hidden" : chars ? `${chars.toLocaleString("en-US")} chars` : "…"}

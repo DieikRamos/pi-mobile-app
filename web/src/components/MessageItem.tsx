@@ -18,6 +18,7 @@ export function UserMessage({ message }: { message: AgentMessage }) {
   const images = blocks.filter((b): b is Extract<ContentBlock, { type: "image" }> => b.type === "image");
   return (
     <div className="msg-user">
+      <div className="msg-role">You</div>
       <div className="bubble">
         {images.map((block, index) => (
           <ImageBlock key={index} block={block} />
@@ -46,45 +47,65 @@ export function AssistantMessage({
   const lastIndex = blocks.length - 1;
   const hasText = blocks.some((b) => b.type === "text" && b.text.trim().length > 0);
 
+  const rendered: React.ReactNode[] = [];
+  let toolGroup: React.ReactNode[] = [];
+  let toolGroupKey = 0;
+
+  const flushTools = () => {
+    if (toolGroup.length === 0) return;
+    rendered.push(
+      <div className="tool-group" key={`tools-${toolGroupKey++}`}>
+        {toolGroup}
+      </div>,
+    );
+    toolGroup = [];
+  };
+
+  blocks.forEach((block, index) => {
+    if (block.type === "toolCall") {
+      const id = block.id || "";
+      toolGroup.push(
+        <ToolCard
+          key={block.id || index}
+          block={block}
+          resultMessage={id ? toolResults.get(id) : undefined}
+          run={id ? toolRuns[id] : undefined}
+        />,
+      );
+      return;
+    }
+    flushTools();
+    if (block.type === "thinking") {
+      const active = streaming && index === lastIndex;
+      rendered.push(
+        <ThinkingBlock key={index} text={block.thinking || ""} active={active} redacted={block.redacted} />,
+      );
+      return;
+    }
+    if (block.type === "text") {
+      const text = block.text || "";
+      if (!text.trim() && !streaming) return;
+      if (!text && streaming) return;
+      const isLast = index === lastIndex;
+      rendered.push(
+        <div key={index} className="md-wrap">
+          <Markdown text={text} />
+          {streaming && isLast && <span className="caret" />}
+        </div>,
+      );
+      return;
+    }
+    if (block.type === "image") {
+      rendered.push(<ImageBlock key={index} block={block} />);
+    }
+  });
+  flushTools();
+
   return (
     <div className="msg-assistant">
-      <div className={`assistant-avatar ${streaming ? "active" : ""}`} aria-hidden="true">
-        π
-      </div>
+      <div className="msg-role">Pi</div>
       <div className="assistant-body">
-        {blocks.map((block, index) => {
-          if (block.type === "thinking") {
-            const active = streaming && index === lastIndex;
-            return <ThinkingBlock key={index} text={block.thinking || ""} active={active} redacted={block.redacted} />;
-          }
-          if (block.type === "text") {
-            const text = block.text || "";
-            if (!text.trim() && !streaming) return null;
-            if (!text && streaming) return null;
-            const isLast = index === lastIndex;
-            return (
-              <div key={index} className="md-wrap">
-                <Markdown text={text} />
-                {streaming && isLast && <span className="caret" />}
-              </div>
-            );
-          }
-          if (block.type === "toolCall") {
-            const id = block.id || "";
-            return (
-              <ToolCard
-                key={block.id || index}
-                block={block}
-                resultMessage={id ? toolResults.get(id) : undefined}
-                run={id ? toolRuns[id] : undefined}
-              />
-            );
-          }
-          if (block.type === "image") {
-            return <ImageBlock key={index} block={block} />;
-          }
-          return null;
-        })}
+        {rendered}
 
         {message.stopReason === "error" && (
           <div className="msg-error">
@@ -112,9 +133,7 @@ export function AssistantMessage({
 export function ToolResultFallback({ message }: { message: AgentMessage }) {
   return (
     <div className="msg-assistant">
-      <div className="assistant-avatar">
-        <CircleSlash size={13} />
-      </div>
+      <div className="msg-role">Pi</div>
       <div className="assistant-body">
         <ToolCard
           block={{ type: "toolCall", id: message.toolCallId, name: message.toolName, arguments: {} }}

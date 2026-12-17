@@ -1,12 +1,10 @@
 import { useEffect } from "react";
-import { Download, LayoutGrid, Plus, Power, X } from "lucide-react";
+import { LayoutGrid, Plus, Power, X } from "lucide-react";
 import type { Connection } from "../types";
 import type { useBridge } from "../lib/useBridge";
 import { HostCard } from "./HostCard";
 import { LogoMark, Wordmark } from "./Logo";
 import { SessionList } from "./SessionList";
-import { isAndroidBrowser } from "../lib/android";
-import { ANDROID_APK_URL } from "../lib/release";
 
 export function Drawer({
   open,
@@ -41,6 +39,9 @@ export function Drawer({
 
   if (!open && !sidebar) return null;
 
+  const waiting = sessions.filter((session) => session.status === "waiting" && !session.offline).length;
+  const running = sessions.filter((session) => session.status === "running" && !session.offline).length;
+
   const panel = (
     <aside
       className={`drawer ${sidebar ? "desktop-sidebar" : ""}`.trim()}
@@ -50,11 +51,11 @@ export function Drawer({
     >
       <div className="drawer-head">
         <div className="brand-row small">
-          <LogoMark size={30} />
+          <LogoMark size={26} />
           <Wordmark />
         </div>
         <button type="button" className="icon-btn drawer-close-btn" onClick={onClose} aria-label="Close">
-          <X size={18} />
+          <X size={17} />
         </button>
       </div>
 
@@ -66,10 +67,25 @@ export function Drawer({
           onUnpair={onUnpair}
           compact
         />
-        <div className="section-head">
-          <h2>Active sessions</h2>
+
+        <div className="drawer-section-head">
+          <span className="drawer-section-title">Sessions</span>
           <span className="count-chip">{sessions.length}</span>
         </div>
+        {(waiting > 0 || running > 0) && (
+          <div className="drawer-summary">
+            {waiting > 0 && (
+              <span className="summary-pill attention">
+                <span className="status-dot status-waiting" aria-hidden="true" /> {waiting} waiting
+              </span>
+            )}
+            {running > 0 && (
+              <span className="summary-pill running">
+                <span className="status-dot status-running" aria-hidden="true" /> {running} running
+              </span>
+            )}
+          </div>
+        )}
         {sessions.length > 0 ? (
           <SessionList
             sessions={sessions}

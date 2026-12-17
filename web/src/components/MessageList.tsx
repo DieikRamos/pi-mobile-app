@@ -16,7 +16,7 @@ function WorkingIndicator({ status, startedAt }: { status: "running" | "waiting"
       <div className="assistant-avatar active">π</div>
       <div className="working-body">
         <Loader2 size={14} className="spin working-spin" />
-        <span>pi is working</span>
+        <span>{status === "waiting" ? "waiting for your input" : "pi is working"}</span>
         <span className="working-elapsed">{formatElapsed(Math.max(0, now - startedAt))}</span>
       </div>
     </div>
@@ -44,7 +44,7 @@ export function MessageList({ detail }: { detail: SessionDetail }) {
     return (
       <div className="chat-empty">
         <div className="chat-empty-mark">
-          <LogoMark size={56} />
+          <LogoMark size={40} />
         </div>
         <h2>Session ready</h2>
         <p>Send the first message to get pi started.</p>

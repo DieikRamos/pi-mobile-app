@@ -80,7 +80,7 @@ export function NewSessionSheet({
             <p>Pi runs on the computer and you control everything from here — including approvals.</p>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} disabled={busy} aria-label="Close">
-            <X size={18} />
+            <X size={17} />
           </button>
         </header>
 
@@ -100,7 +100,7 @@ export function NewSessionSheet({
                       disabled={busy}
                     >
                       <span className="project-icon">
-                        <Folder size={16} />
+                        <Folder size={15} />
                       </span>
                       <span className="project-info">
                         <span className="project-name">{project.name}</span>
@@ -147,7 +147,7 @@ export function NewSessionSheet({
           )}
 
           <button type="button" className="primary-btn" disabled={busy} onClick={() => void submit()}>
-            {busy ? <Loader2 size={18} className="spin" /> : <Play size={16} fill="currentColor" />}
+            {busy ? <Loader2 size={17} className="spin" /> : <Play size={15} fill="currentColor" />}
             <span>{busy ? "Starting pi…" : "Start session"}</span>
           </button>
         </div>

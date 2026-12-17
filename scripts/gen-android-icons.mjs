@@ -13,36 +13,27 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const RES = path.join(ROOT, "native", "android", "app", "src", "main", "res");
 
-const DEFS = `
-  <defs>
-    <radialGradient id="bg" cx="50%" cy="0%" r="120%">
-      <stop offset="0%" stop-color="#24203f"/>
-      <stop offset="55%" stop-color="#12121b"/>
-      <stop offset="100%" stop-color="#0b0b11"/>
-    </radialGradient>
-    <linearGradient id="stroke" gradientUnits="userSpaceOnUse" x1="128" y1="128" x2="384" y2="384">
-      <stop offset="0%" stop-color="#c4b5fd"/>
-      <stop offset="100%" stop-color="#7c6cf2"/>
-    </linearGradient>
-  </defs>`;
-
 const GLYPH = `
-  <g fill="none" stroke="url(#stroke)" stroke-width="40" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M128 186 H388"/>
-    <path d="M196 186 V350"/>
-    <path d="M316 186 V312 C316 344 340 356 372 344"/>
-  </g>
-  <circle cx="392" cy="388" r="22" fill="#8b7cf6"/>`;
+  <g fill="none" stroke="#A99AFB" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M126 182 V142 Q126 108 160 108 H312 Q346 108 346 142 V182" stroke-width="20"/>
+    <path d="M158 136 L178 150 L158 164" stroke-width="15"/>
+    <path d="M194 164 H224" stroke-width="15"/>
+    <path d="M368 96 Q390 120 368 144" stroke-width="18"/>
+    <path d="M400 74 Q436 120 400 166" stroke-width="18"/>
+    <path d="M112 238 H400" stroke-width="40"/>
+    <path d="M176 238 Q164 330 126 402" stroke-width="40"/>
+    <path d="M316 238 V340 Q316 384 360 384 Q380 384 396 370" stroke-width="40"/>
+  </g>`;
 
 function legacySvg(round) {
   const bg = round
-    ? '<circle cx="256" cy="256" r="256" fill="url(#bg)"/>'
-    : '<rect width="512" height="512" rx="116" fill="url(#bg)"/>';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">${DEFS}${bg}${GLYPH}</svg>`;
+    ? '<circle cx="256" cy="256" r="256" fill="#17191D"/>'
+    : '<rect width="512" height="512" rx="112" fill="#17191D"/>';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">${bg}${GLYPH}</svg>`;
 }
 
 function foregroundSvg() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">${DEFS}${GLYPH}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">${GLYPH}</svg>`;
 }
 
 const densities = [
@@ -58,7 +49,7 @@ const browser = await chromium.launch({ executablePath, args: executablePath ? [
 
 async function render(svg, size, transparent, outPath) {
   const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
-  await page.setContent(`<!doctype html><html><head><style>html,body{margin:0;background:${transparent ? "transparent" : "#0b0b11"}}svg{display:block;width:${size}px;height:${size}px}</style></head><body>${svg}</body></html>`);
+  await page.setContent(`<!doctype html><html><head><style>html,body{margin:0;background:${transparent ? "transparent" : "#101113"}}svg{display:block;width:${size}px;height:${size}px}</style></head><body>${svg}</body></html>`);
   await page.screenshot({ path: outPath, omitBackground: transparent });
   await page.close();
 }
@@ -76,7 +67,7 @@ const bgFile = path.join(RES, "values", "ic_launcher_background.xml");
 if (fs.existsSync(bgFile)) {
   fs.writeFileSync(
     bgFile,
-    `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0B0B11</color>\n</resources>\n`,
+    `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#17191D</color>\n</resources>\n`,
   );
 }
 await browser.close();

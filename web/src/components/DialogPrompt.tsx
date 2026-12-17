@@ -1,26 +1,50 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Hand } from "lucide-react";
 import type { DialogResponse, UiPrompt } from "../types";
 
 type ActivePrompt = NonNullable<UiPrompt> & { requestId: string };
 
+const KIND_LABEL: Record<string, string> = {
+  confirm: "Approval request",
+  select: "Selection request",
+  input: "Input request",
+  editor: "Editor request",
+};
+
 export function DialogPrompt({
   prompt,
   onRespond,
+  sessionName,
+  cwd,
 }: {
   prompt: ActivePrompt;
   onRespond: (response: DialogResponse) => Promise<{ ok: boolean; error?: string }>;
+  sessionName?: string;
+  cwd?: string;
 }) {
   const [value, setValue] = useState(prompt.prefill || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setValue(prompt.prefill || "");
     setBusy(false);
     setError(null);
   }, [prompt.requestId, prompt.prefill]);
+
+  useEffect(() => {
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    const timer = window.setTimeout(() => {
+      if (!sheetRef.current?.contains(document.activeElement)) sheetRef.current?.focus();
+    }, 20);
+    return () => {
+      window.clearTimeout(timer);
+      if (previousFocusRef.current?.focus) previousFocusRef.current.focus();
+    };
+  }, [prompt.requestId]);
 
   useEffect(() => {
     if (!prompt.timeout) {
@@ -49,19 +73,55 @@ export function DialogPrompt({
   const kind = prompt.kind;
   const canSubmitText = !busy && value.trim().length > 0;
 
+  const cancel = () => {
+    if (busy) return;
+    if (kind === "confirm") void respond({ confirmed: false });
+    else void respond({ cancelled: true });
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        cancel();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, kind, prompt.requestId]);
+
   return (
     <div className="dialog-root">
       <div className="dialog-scrim" />
-      <section className="dialog-sheet" role="alertdialog" aria-modal="true" aria-label={prompt.title || "Pi needs a decision"}>
+      <section
+        ref={sheetRef}
+        tabIndex={-1}
+        className="dialog-sheet"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="dialog-title"
+        aria-describedby={prompt.message ? "dialog-message" : undefined}
+      >
         <div className="sheet-handle" />
         <div className="dialog-badge">
           <span className="dialog-badge-label">
-            <Hand size={12} /> pi needs you
+            <Hand size={12} /> Agent request
           </span>
+          <span className="dialog-kind">{KIND_LABEL[kind] || "Request"}</span>
           {remaining !== null && <span className="dialog-timer">{remaining}s</span>}
         </div>
-        <h2 className="dialog-title">{prompt.title || "Pi needs a decision"}</h2>
-        {prompt.message && <p className="dialog-message">{prompt.message}</p>}
+        <div className="dialog-context">
+          {sessionName || "Session"}
+          {cwd ? <span className="dialog-context-path"> · {cwd}</span> : null}
+        </div>
+        <h2 className="dialog-title" id="dialog-title">
+          {prompt.title || "Pi needs a decision"}
+        </h2>
+        {prompt.message && (
+          <p className="dialog-message" id="dialog-message">
+            {prompt.message}
+          </p>
+        )}
 
         {kind === "select" && (
           <div className="dialog-options">

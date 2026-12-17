@@ -9,7 +9,7 @@ The web version of Pi Mobile is an **installable PWA** built with **React 19 + V
 <table>
   <tr>
     <td align="center" width="50%"><img src="../docs/screens/31-web-chat.png" width="520" alt="Web version chat with persistent sessions sidebar on desktop" /><br/><sub><strong>Chat</strong> — wide conversation + persistent sessions sidebar</sub></td>
-    <td align="center" width="50%"><img src="../docs/screens/32-web-sessions.png" width="520" alt="Web version sessions screen on desktop" /><br/><sub><strong>Sessions</strong> — host rail, active and saved side by side</sub></td>
+    <td align="center" width="50%"><img src="../docs/screens/32-web-sessions.png" width="520" alt="Web version sessions workspace on desktop" /><br/><sub><strong>Sessions</strong> — attention groups and recent sessions side by side</sub></td>
   </tr>
   <tr>
     <td align="center" colspan="2"><img src="../docs/screens/33-web-pairing.png" width="820" alt="Web version pairing screen with Connect pi steps and PWA QR code on desktop" /><br/><sub><strong>Connect pi</strong> — run <code>pi</code>, type <code>/mobile</code>, copy the URL and pairing code</sub></td>
@@ -23,7 +23,7 @@ The web version of Pi Mobile is an **installable PWA** built with **React 19 + V
   </tr>
   <tr>
     <td align="center" width="50%"><img src="../docs/screens/16-slash-commands.png" width="200" alt="Slash command palette" /><br/><sub><strong><code>/</code> commands</strong></sub></td>
-    <td align="center" width="50%"><img src="../docs/screens/30-real-custom-image-link.png" width="200" alt="Custom message with image and link" /><br/><sub><strong>Images and links</strong></sub></td>
+    <td align="center" width="50%"><img src="../docs/screens/25-links-images.png" width="200" alt="Conversation with attached image, links and markdown code" /><br/><sub><strong>Images and links</strong></sub></td>
   </tr>
 </table>
 
@@ -32,16 +32,16 @@ Screenshots in `../docs/screens/` are generated automatically by `npm run test:v
 ## What the web version offers
 
 - Pairing via the `#pair=CODE` link or by entering an address and code; on desktop the pairing screen shows the **Connect pi** steps (`pi` → `/mobile` → copy URL and code) and a **scannable QR code** (inline SVG, updates as the address/code fields change).
-- **Active sessions** and **saved sessions** from `pi` grouped by folder, with resume for any saved session.
+- **Sessions workspace** with priorities derived from real state (Needs attention, Running, Ready, Sleeping), local search, terminal vs hub-managed distinction, and saved sessions grouped by folder (deduplicated against live sessions).
 - Live chat with streaming, collapsible reasoning, markdown, copyable code blocks, tables, images and clickable links.
-- Expandable tool cards with live output and result images.
-- Composer with `/` palettes (pi commands + app shortcuts) and `@` (project files), image attachments (gallery/camera, paste, drag-and-drop), up to 4 images per message.
+- Compact expandable tool timeline with actual tool name, arguments, live output, duration, errors, Copy output and result images.
+- Composer with clearly separated actions — image attachment, `@` file mention, `/` command palette, model/thinking pickers, send and Stop — preserving image attachments (gallery/camera, paste, drag-and-drop), up to 4 images per message.
 - Extension dialogs (`confirm`, `select`, `input`, `editor`) in hub sessions and toasts for `notify`.
 - **Notification routing**: session finish is silent when the app is visible and that session is active; another session finishing shows an in-app toast; a hidden app/tab uses the system `Notification` path (browser permission or Android `PiBackground`). Missed notifications catch up on reconnect.
 - **Sleeping hub sessions**: after 5 minutes idle (`PI_MOBILE_IDLE_TIMEOUT_MS`) a hub-managed session's `pi` process is stopped and the session shows a **sleeping** badge; opening it in the app, subscribing or sending a command resumes it automatically with the same transcript.
 - **QR scanner pairing**: **Scan QR code to pair** reads the terminal/desktop QR with the live camera (Android app; browsers with camera access) or decodes a chosen QR image, then fills address/code and connects automatically.
 - **Android browser install popup**: opening the PWA on Android shows a popup offering **Download APK from GitHub** (direct release asset) or **Continue in browser**; after continuing, the sessions screen keeps a highlighted **Get the Android app** card with an **APK** button (and the sessions drawer has a download link).
-- **Desktop-first layout on large screens**: persistent sessions sidebar and wide conversation column in chat; host/new-session rail, active sessions and saved sessions side by side on the sessions screen.
+- **Desktop layout on large screens**: persistent ~300px sessions sidebar and centered conversation column (~800px max) in chat; sessions rail plus attention groups and recent sessions side by side on the sessions workspace.
 - Installable PWA with a service worker (offline shell) and manifest (`public/manifest.webmanifest`).
 
 ## Run locally
@@ -77,7 +77,7 @@ web/
 └── src/
     ├── main.tsx
     ├── App.tsx                # pairing, connection persistence
-    ├── app.css                # design system (dark + violet)
+    ├── app.css                # Developer Workspace design tokens + component styles
     ├── types.ts
     ├── components/
     │   ├── Pairing.tsx        # pairing screen (address + code)
@@ -113,7 +113,7 @@ npm --prefix web run build
 npm --prefix web run preview
 ```
 
-- `web/dist` is git-ignored and produced by the build; the hub serves it directly.
+- `web/dist` is tracked intentionally as a prebuilt asset and produced by `npm run build`; the hub serves it directly.
 - The manifest and service worker live in `web/public/` and are copied to `web/dist` by Vite.
 - To install as a PWA, serve over `http://<ip>:8787` (or HTTPS via a reverse proxy). On `localhost` Chrome also offers installation.
 - The service worker (`public/sw.js`) caches the shell (`/`, `index.html`, manifest and icons) and refreshes the cache in the background.
