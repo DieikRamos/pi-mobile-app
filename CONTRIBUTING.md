@@ -84,9 +84,17 @@ pi    # inside pi: /mobile
 - Run `npm run test:visual` whenever you change UI/CSS and refresh the screenshots
   in `docs/screens/` if needed (they are versioned and used in the README).
 - Run `npm run apk` when changing Android native code (`native/android/app/src/main/java`,
-  manifest, plugins or Capacitor dependencies).
-- Do not commit generated/ignored files: `web/dist`, `dist/`, `.tmp/`,
-  `node_modules/`, `native/android/build/`.
+  manifest, plugins or Capacitor dependencies) or before any release, since the
+  APK and `web/dist` are part of the Pi package.
+- The root `package.json` is the Pi package manifest (`pi.extensions` +
+  `pi-package` keyword). Test a release install without touching your main
+  settings by using a temporary `PI_CODING_AGENT_DIR` and
+  `pi install git:github.com/DieikRamos/pi-mobile-app@vX.Y.Z`.
+- `web/dist/` and `dist/pi-mobile-debug.apk` are tracked intentionally as
+  prebuilt runtime assets so `pi install git:github.com/DieikRamos/pi-mobile-app`
+  is self-contained. Refresh them with `npm run apk` before a release.
+- Do not commit other generated files: `.tmp/`, `node_modules/`,
+  `native/android/build/`.
 
 ## Code style
 

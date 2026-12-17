@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-17
+
+### Added
+- **Install with `pi` — no repository clone**: the root `package.json` is now a
+  Pi package (`pi-package` keyword, `pi.extensions` pointing to
+  `extension/index.ts`, `pi.changelogPath`) and tracks the prebuilt
+  `web/dist` + `dist/pi-mobile-debug.apk`, so
+  `pi install git:github.com/DieikRamos/pi-mobile-app@v0.5.3` downloads and runs
+  the complete app/hub/APK bundle. README documents the quick install at the top;
+  package metadata is ready for npm/Pi package gallery publication.
+- GitHub Release `v0.5.3` with `Pi-Mobile-0.5.3-debug.apk` attached.
+
+### Changed
+- Android app version bumped to `versionCode 8` / `versionName 0.5.3`.
+
 ## [0.5.2] - 2026-12-17
 
 ### Added
@@ -141,7 +156,8 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.4.0...v0.5.0
