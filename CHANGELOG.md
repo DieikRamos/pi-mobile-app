@@ -6,6 +6,54 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-17
+
+### Changed
+- **UI/UX redesign — Developer Workspace**: consolidated `web/src/app.css`
+  around the approved semantic design tokens (dark neutral surfaces, violet
+  reserved for primary actions/selection/focus/active execution, semantic
+  status colors), typography-led hierarchy and compact list rows instead of
+  large cards, gradients, glow and glass effects.
+- **Sessions workspace**: replaced the marketing landing header with a
+  functional workspace — page title, New session, local search, connection
+  settings, and sessions grouped by real state (Needs attention, Running,
+  Ready, Sleeping, Offline) ahead of Recent sessions grouped by folder. Rows
+  show project, model, terminal vs hub-managed kind and text status badges;
+  saved sessions are deduplicated against live sessions.
+- **Chat workspace**: compact header with project/model/status, conversation
+  canvas with subtle user surfaces and explicit You/Pi labels, grouped tool
+  timeline with actual tool name, action, arguments, duration, live output,
+  errors, Copy output and result images; reasoning stays collapsed by default;
+  “Jump to latest” control; centered ~800px column on desktop with a persistent
+  ~300px sessions sidebar.
+- **Composer**: clearly separated multiline input and action toolbar with
+  Attach, `@` and `/` shortcuts wired to the existing autocomplete, Send, a
+  labelled Stop action while running, model/thinking pickers and a steer hint.
+  Palettes support keyboard navigation (arrows/Enter/Tab/Escape) and preserve
+  dynamic extension commands, skills, prompt templates and image attachments.
+- **Pickers, sheets and dialogs**: unified command-palette styling across
+  slash commands, files, models, thinking and saved sessions; keyboard
+  navigation and search in pickers; mobile bottom sheets with safe-area padding
+  and centered desktop dialogs; agent requests are visually distinct from
+  settings sheets and clearly show the request, context and kind without
+  fabricating approval details.
+- **Pairing/onboarding**: connection-task hierarchy with QR scanning as the
+  primary mobile action, manual pairing, desktop connect-pi guide with a
+  scannable QR code and local-first copy.
+- **Brand mark**: refined flat Pi Mobile mark (terminal prompt + signal waves +
+  pi glyph) across the app, PWA icons and Android launcher icons; refreshed
+  manifest/index theme colors.
+- **Accessibility/responsive states**: visible focus rings, aria labels and
+  roles, Escape handling, keyboard-operable palettes/pickers, 44px mobile touch
+  targets, reduced-motion support, explicit reconnecting copy that clarifies
+  sessions keep running on the computer, and responsive layouts for Android,
+  mobile PWA and desktop PWA.
+- Regenerated `docs/screens/` via `npm run test:visual` (49/49 checks) and
+  isolated the visual test home directory so recent-project fixtures stay
+  deterministic with generic paths; rebuilt tracked `web/dist`.
+- Version **0.7.0** (`versionCode 15` / `versionName "0.7.0"`); rebuilt
+  `web/dist` and the Android debug APK.
+
 ## [0.6.2] - 2026-12-17
 
 ### Changed
@@ -283,7 +331,8 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.6...v0.6.0
