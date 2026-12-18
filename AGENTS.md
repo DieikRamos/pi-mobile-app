@@ -78,7 +78,7 @@ behavior, run the full matrix.
 
 | Script | Checks (v0.6.1) | Needs | Use it for |
 | --- | --- | --- | --- |
-| `npm run test:visual` | 49 | Chrome/Chromium only | UI/CSS changes, pairing/QR, sessions/chat, notification routing, desktop layout, Android CTA. Also regenerates `docs/screens/`. Fast visual gate. |
+| `npm run test:visual` | 54 | Chrome/Chromium only | UI/CSS changes, pairing/QR, sessions/chat, connected tool timeline, Session details sheet and wide desktop three-panel layout, notification routing, Android CTA. Also regenerates `docs/screens/`. Fast visual gate. |
 | `npm run test:e2e` | 61 | Authenticated real `pi` + configured model | End-to-end extension RPC, hub recovery, managed sessions, dialogs, commands, notifications. |
 | `npm run test:browser` | 23 | Chrome + real `pi` + model | Real mobile browser flow against real hub/pi. |
 | `npm run test:native` | 7 | Chrome/Chromium | Capacitor native origin, CORS, `PiBackground` plugin, hidden notification path. |
@@ -176,29 +176,36 @@ Rules:
   `lucide-react`, copy in English. All CSS belongs in `web/src/app.css` using
   the semantic **Developer Workspace** tokens at the top of that file; keep the
   mobile-first layout and the `min-width: 1000px` desktop experience
-  (persistent ~300px sidebar, centered conversation max ~800px, multi-column
-  sessions, connect-pi guide/QR). Ensure keyboard/Escape/aria behavior stays
-  intact.
+  (persistent ~300px sidebar, centered conversation max ~840px, collapsible
+  Session details panel that auto-opens at ~1400px and toggles from the chat
+  header, multi-column sessions, connect-pi guide/QR). Ensure keyboard/Escape/
+  aria behavior stays intact.
 - **Visual identity (Developer Workspace):** a mature, local-first developer
   workspace — professional, minimalist, technical, calm, information-dense
-  without clutter. Use the approved dark palette (`--bg #101113`, `--surface
-  #17191D`, borders `#2C3037`, violet `--accent #A99AFB` only for primary
-  actions/selection/focus/active execution, semantic `--ok`/`--warn`/`--danger`/
-  `--info` for status). Build hierarchy with typography, spacing, alignment and
-  1px separators instead of wrapping everything in cards. Use compact list rows,
-  not large personal cards; session status must also be conveyed with text,
-  not color alone. Use Inter for UI/conversation and JetBrains Mono only for
-  code, commands, file paths, terminal output and technical identifiers.
-  Avoid decorative gradients, glowing buttons, glassmorphism, heavy shadows,
-  oversized headings, marketing slogans in the working UI, nested cards,
-  decorative illustrations, excessive badges/avatars and unnecessary
-  animation. Use lucide-react with consistent sizes/strokes. Mobile uses
-  bottom sheets; desktop uses centered dialogs/anchored menus. Interactive
-  touch targets are at least 44px on mobile, focus is always visible, safe-area
-  insets and mobile keyboard resizing are respected, and transitions are
-  lightweight (~120–180ms, reduced-motion aware). Keep toast stacks readable on
-  both mobile and desktop. Match the regenerated screenshots in
-  `docs/screens/`.
+  without clutter. Consolidate CSS around the approved semantic tokens
+  (`--bg #101113`, `--sidebar #15171A`, `--surface #1B1D22`,
+  `--surface-interactive #24272E`, `--border`, `--border-strong`, `--text`,
+  `--text-secondary`, `--text-muted`, `--accent #A99AFB` only for primary
+  actions/selected/links/focus/running, amber `--warning` only for
+  attention/action-required states, `--success`/`--danger`/`--info`, radii and
+  spacing scales) instead of duplicating legacy variables. Build hierarchy with
+  typography, spacing, alignment and 1px separators instead of wrapping
+  everything in cards. Use compact list rows, not large personal cards; session
+  status must also be conveyed with text, not color alone. Use Inter for
+  UI/conversation and JetBrains Mono only for code, commands, file paths,
+  terminal output and technical identifiers. Avoid decorative gradients, glowing
+  buttons, glassmorphism, heavy shadows, oversized headings, marketing slogans
+  in the working UI, nested cards, decorative illustrations, excessive
+  badges/avatars and unnecessary animation. Use lucide-react with consistent
+  sizes/strokes. Mobile uses bottom sheets; desktop uses centered dialogs/
+  anchored menus. Agent approval requests use a distinct amber "Action
+  required" hierarchy, show real request context, are never auto-approved and
+  never fabricate command previews; Session details must derive only from real
+  session/transcript data. Interactive touch targets are at least 44px on
+  mobile, focus is always visible, safe-area insets and mobile keyboard
+  resizing are respected, and transitions are lightweight (~120–180ms,
+  reduced-motion aware). Keep toast stacks readable on both mobile and desktop.
+  Match the regenerated screenshots in `docs/screens/`.
 - **Extension/CLI/hub:** plain JavaScript/TypeScript matching existing style,
   small helper functions, no new runtime dependencies in the hub. Keep error
   messages actionable and in English.

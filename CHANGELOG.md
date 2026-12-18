@@ -7,10 +7,46 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
-- Animated app tour GIF (`docs/screens/pi-mobile-tour.gif`) covering pairing, sessions, chat, tools, commands, pickers, dialogs, Android and desktop screens, embedded in `README.md` and `web/README.md`.
+- **Session details**: a new `SessionDetails` component derives real transcript
+  data — project path, session type, status, duration, last activity, model/
+  provider/id, thinking level, message count, token usage, files involved and
+  recent tool activity. It renders as a collapsible right panel on desktop
+  (auto-opens at ~1400px, toggles from the chat header, collapses when space is
+  limited) and as a mobile bottom sheet from the chat header.
+- **Connected tool timeline checks**: visual fixtures now include parallel/
+  consecutive tool calls to verify the connected timeline rail and the
+  collapsible completed-group control (`Collapse tool calls` / `Show N tool
+  calls`).
+- Animated app tour GIF (`docs/screens/pi-mobile-tour.gif`) regenerated from the
+  current screenshots — pairing, sessions, connected tool timeline, session
+  details, chat, tools, commands, pickers, approvals, Android and desktop
+  screens — embedded in `README.md` and `web/README.md`.
+
+### Changed
+- **Developer Workspace V2 polish**: consolidated the remaining legacy CSS
+  aliases across `web/src/app.css` into the approved semantic tokens
+  (`--sidebar`, `--surface-interactive`, `--text-secondary`, `--text-muted`,
+  `--accent-hover`, `--success`/`--warning`/`--danger`/`--info`), tightened
+  workspace typography, touch targets and focus states, and refined the desktop
+  chat layout to a ~840px centered column with a 300px persistent sessions
+  sidebar plus the collapsible Session details panel.
+- **Agent approval hierarchy**: mobile bottom sheet / desktop dialog now uses an
+  amber "Action required" badge and top accent, displays project and session
+  context, restores focus, cancels with Escape, and never auto-approves or
+  fabricates command previews.
+- **Sessions drawer**: status badges are hidden in compact drawer rows (status
+  icons, summary pills and text remain), and the workspace connection footer
+  opens connection settings on tap.
+- **Visual test coverage**: `npm run test:visual` grew from 49 to 54 checks,
+  adding mobile Session details sheet, connected tool timeline/collapse and wide
+  desktop three-panel workspace/collapse assertions, with new screenshots
+  `docs/screens/37-desktop-workspace.png`, `38-mobile-details.png` and
+  `39-tool-timeline.png`.
 
 ### Fixed
 - More spacing between the Reasoning panel header and its body text.
+- "Jump to latest" no longer overlaps the taller V2 composer; it is positioned
+  inside the message region just above the composer.
 
 ## [0.7.0] - 2026-12-17
 

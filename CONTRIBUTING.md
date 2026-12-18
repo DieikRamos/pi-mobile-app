@@ -79,7 +79,7 @@ pi    # inside pi: /mobile
 
 | Script | Coverage | Requirements |
 | --- | --- | --- |
-| `npm run test:visual` | Deterministic UI + screenshots in `docs/screens/` (49 checks) | Chrome/Chromium |
+| `npm run test:visual` | Deterministic UI + screenshots in `docs/screens/` (54 checks) | Chrome/Chromium |
 | `npm run test:e2e` | Real `pi` + real model over RPC (61 checks) | authenticated `pi` |
 | `npm run test:browser` | Real mobile Chrome + hub + real `pi` (23 checks) | Chrome + authenticated `pi` |
 | `npm run test:native` | Simulated Capacitor origin + native plugin (7 checks) | Chrome/Chromium |
