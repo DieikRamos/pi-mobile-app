@@ -1,9 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Hand, Loader2 } from "lucide-react";
 import type { SessionDetail } from "../types";
 import { formatElapsed } from "../lib/format";
 import { collectToolState, renderMessage } from "./MessageItem";
 import { LogoGlyph, LogoMark } from "./Logo";
+import { InlineReplyBox } from "./SelectionQuote";
+
+export type InlineReplyTarget = {
+  messageIndex: number;
+  quote: string;
+  label: string;
+  onCancel: () => void;
+  onSend: (text: string) => Promise<{ ok: boolean; error?: string }>;
+};
 
 function WorkingIndicator({ status, startedAt }: { status: "running" | "waiting"; startedAt: number }) {
   const [now, setNow] = useState(Date.now());
@@ -25,7 +34,13 @@ function WorkingIndicator({ status, startedAt }: { status: "running" | "waiting"
   );
 }
 
-export function MessageList({ detail }: { detail: SessionDetail }) {
+export function MessageList({
+  detail,
+  inlineReply = null,
+}: {
+  detail: SessionDetail;
+  inlineReply?: InlineReplyTarget | null;
+}) {
   const { toolCalls, toolResults } = collectToolState(detail);
   const toolRuns = detail.toolRuns || {};
   const runningStartRef = useRef<number>(Date.now());
@@ -56,7 +71,24 @@ export function MessageList({ detail }: { detail: SessionDetail }) {
 
   return (
     <>
-      {visible.map((message, index) => renderMessage(message, index, toolResults, toolRuns))}
+      {visible.map((message, index) => {
+        const reply = inlineReply && inlineReply.messageIndex === index ? inlineReply : null;
+        return (
+          <Fragment key={`msg-row-${index}-${message.timestamp ?? ""}`}>
+            <div className="msg-row" data-message-index={index} data-message-role={message.role}>
+              {renderMessage(message, index, toolResults, toolRuns)}
+            </div>
+            {reply && (
+              <InlineReplyBox
+                quote={reply.quote}
+                label={reply.label}
+                onCancel={reply.onCancel}
+                onSend={reply.onSend}
+              />
+            )}
+          </Fragment>
+        );
+      })}
 
       {detail.status === "waiting" && detail.uiPrompt && !detail.uiPrompt.requestId && (
         <div className="notice notice-waiting">

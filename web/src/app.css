@@ -7125,3 +7125,284 @@ code,
     max-width: 520px;
   }
 }
+
+/* ==========================================================================
+   Selected-text quote + inline reply
+   ========================================================================== */
+
+.msg-row {
+  min-width: 0;
+}
+
+.selection-toolbar {
+  position: fixed;
+  z-index: 55;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--sidebar);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  user-select: none;
+  -webkit-user-select: none;
+  animation: fade-up 120ms ease both;
+}
+
+.selection-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.selection-action:hover {
+  background: var(--surface-interactive);
+  color: var(--text);
+}
+
+.selection-action.accent {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+
+.selection-action.accent:hover {
+  background: rgba(169, 154, 251, 0.18);
+  color: var(--accent-hover);
+}
+
+.selection-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.selection-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--border);
+}
+
+@media (pointer: coarse) {
+  .selection-action {
+    min-height: 44px;
+  }
+}
+
+.composer-quote {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  margin: 8px 8px 0;
+  padding: 7px 8px 7px 9px;
+  border-left: 2px solid var(--accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface-interactive);
+}
+
+.composer-quote-icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent-hover);
+}
+
+.composer-quote-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.composer-quote-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.composer-quote-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.composer-quote-remove {
+  position: relative;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.composer-quote-remove::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
+
+.composer-quote-remove:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.composer-quote-remove:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.composer-quote-remove:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.composer-quote-text {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 3.9em;
+  overflow-y: auto;
+}
+
+.inline-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  animation: fade-up 140ms ease both;
+}
+
+.inline-reply-quote {
+  min-width: 0;
+  padding: 2px 0 2px 10px;
+  border-left: 2px solid var(--accent);
+}
+
+.inline-reply-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 3px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-hover);
+}
+
+.inline-reply-quote blockquote {
+  margin: 0;
+  max-height: 96px;
+  overflow-y: auto;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.inline-reply-input {
+  width: 100%;
+  min-height: 64px;
+  max-height: 120px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: none;
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.inline-reply-input::placeholder {
+  color: var(--text-muted);
+}
+
+.inline-reply-input:focus {
+  border-color: rgba(169, 154, 251, 0.5);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.inline-reply-error {
+  color: var(--danger);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.inline-reply-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.inline-reply-hint {
+  margin-right: auto;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+@media (max-width: 600px) {
+  .inline-reply-hint {
+    display: none;
+  }
+}
+
+.inline-reply-actions .ghost-btn,
+.inline-reply-actions .primary-btn {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+.inline-reply-actions .primary-btn {
+  gap: 6px;
+}
+
+.inline-reply-actions .ghost-btn {
+  gap: 5px;
+}
+
+@media (min-width: 1000px) {
+  .inline-reply {
+    padding: 10px 12px 11px;
+  }
+}

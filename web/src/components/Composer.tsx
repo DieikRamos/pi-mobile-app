@@ -7,11 +7,13 @@ import {
   FileText,
   Loader2,
   Paperclip,
+  Quote,
   Square,
   X,
 } from "lucide-react";
 import type { CommandInfo, FileSuggestion, PromptImage, SessionStatus } from "../types";
 import { MAX_ATTACHMENTS, prepareImageFile, type PreparedImage } from "../lib/images";
+import { formatQuotedPrompt } from "../lib/quote";
 
 type SendResult = { ok: boolean; error?: string };
 
@@ -32,6 +34,9 @@ export function Composer({
   thinkingLevel,
   onPickModel,
   onPickThinking,
+  quote = null,
+  onClearQuote,
+  focusRequest = 0,
 }: {
   status: SessionStatus;
   onSend: (text: string, images: PromptImage[]) => Promise<SendResult>;
@@ -42,6 +47,9 @@ export function Composer({
   thinkingLevel?: string;
   onPickModel?: () => void;
   onPickThinking?: () => void;
+  quote?: { text: string; label: string } | null;
+  onClearQuote?: () => void;
+  focusRequest?: number;
 }) {
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(0);
@@ -99,6 +107,17 @@ export function Composer({
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
   }, [text]);
+
+  useEffect(() => {
+    if (!focusRequest) return;
+    const el = textareaRef.current;
+    if (!el) return;
+    el.focus();
+    window.requestAnimationFrame(() => {
+      const end = el.value.length;
+      el.setSelectionRange(end, end);
+    });
+  }, [focusRequest]);
 
   useEffect(() => {
     if (!atOpen || !onFiles) {
@@ -251,8 +270,9 @@ export function Composer({
   };
 
   const submit = async () => {
-    const value = text.trim();
-    if ((!value && attachments.length === 0) || sending || preparing > 0) return;
+    const rawValue = text.trim();
+    if ((!rawValue && attachments.length === 0) || sending || preparing > 0) return;
+    const value = quote ? formatQuotedPrompt(quote.text, rawValue) : rawValue;
     setSending(true);
     setError(null);
     setDismissed(true);
@@ -272,9 +292,10 @@ export function Composer({
     setSending(false);
     if (!result.ok) {
       showError(result.error || "Could not send");
-      setText((current) => current || value);
+      setText((current) => current || rawValue);
       return;
     }
+    onClearQuote?.();
     setAttachments([]);
     const el = textareaRef.current;
     if (el) {
@@ -471,12 +492,41 @@ export function Composer({
               void addImages(picked);
             }}
           />
+          {quote && (
+            <div className="composer-quote" role="group" aria-label="Quoted selected text">
+              <span className="composer-quote-icon" aria-hidden="true">
+                <Quote size={13} />
+              </span>
+              <div className="composer-quote-body">
+                <div className="composer-quote-head">
+                  <span className="composer-quote-label">Quoted {quote.label}</span>
+                  <button
+                    type="button"
+                    className="composer-quote-remove"
+                    onClick={() => onClearQuote?.()}
+                    aria-label="Remove quoted text"
+                    title="Remove quote"
+                    disabled={sending}
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+                <p className="composer-quote-text">{quote.text}</p>
+              </div>
+            </div>
+          )}
           <textarea
             ref={textareaRef}
             className="composer-input"
             value={text}
             rows={1}
-            placeholder={busy ? "Steer the agent…" : "Message or steer the agent..."}
+            placeholder={
+              quote
+                ? "Write a reply to the quoted text…"
+                : busy
+                  ? "Steer the agent…"
+                  : "Message or steer the agent..."
+            }
             aria-label="Message"
             onChange={(event) => {
               setText(event.target.value);

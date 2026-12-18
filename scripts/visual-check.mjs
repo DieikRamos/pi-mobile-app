@@ -156,7 +156,7 @@ const baseMessages = [
     role: "toolResult",
     toolCallId: "call_demo_1b",
     toolName: "read",
-    content: [{ type: "text", text: "{\n  \"name\": \"pi-mobile-app\",\n  \"version\": \"0.9.0\",\n  \"scripts\": {\n    \"test:visual\": \"node scripts/visual-check.mjs\"\n  }\n}" }],
+    content: [{ type: "text", text: "{\n  \"name\": \"pi-mobile-app\",\n  \"version\": \"0.10.0\",\n  \"scripts\": {\n    \"test:visual\": \"node scripts/visual-check.mjs\"\n  }\n}" }],
     isError: false,
     timestamp: now - 178500,
   },
@@ -1478,6 +1478,149 @@ check(
   "another session finishing shows an in-app toast while the app is visible",
   (await page.locator(".toast", { hasText: 'Session "refactor auth v2" finished' }).count()) === 1,
 );
+
+// 16. Select text in a chat message to quote it into the prompt or reply inline.
+const quoteContext = await browser.newContext({
+  viewport: { width: 412, height: 915 },
+  deviceScaleFactor: 2,
+  isMobile: true,
+  hasTouch: true,
+  locale: "en-US",
+  colorScheme: "dark",
+});
+const quotePage = await quoteContext.newPage();
+quotePage.on("console", (msg) => {
+  if (msg.type() === "error") consoleErrors.push(msg.text());
+});
+quotePage.on("pageerror", (err) => consoleErrors.push(String(err)));
+const shotQuote = async (name) => {
+  await quotePage.screenshot({ path: path.join(SHOTS, name) });
+  console.log("📸", name);
+};
+const selectTextInMessage = async (p, needle) =>
+  p.evaluate((text) => {
+    const rows = Array.from(document.querySelectorAll(".messages-region .msg-row")).reverse();
+    for (const row of rows) {
+      const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      let node;
+      while ((node = walker.nextNode())) nodes.push(node);
+      for (let n = nodes.length - 1; n >= 0; n--) {
+        const value = nodes[n].nodeValue || "";
+        const index = value.lastIndexOf(text);
+        if (index >= 0) {
+          row.scrollIntoView({ block: "center" });
+          const range = document.createRange();
+          range.setStart(nodes[n], index);
+          range.setEnd(nodes[n], index + text.length);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          document.dispatchEvent(new Event("selectionchange"));
+          return true;
+        }
+      }
+    }
+    return false;
+  }, needle);
+const waitReplyIdle = async (p) => {
+  for (let i = 0; i < 80; i++) {
+    if ((await p.locator(".working").count()) > 0) break;
+    await sleep(50);
+  }
+  await p.waitForFunction(() => !document.querySelector(".working"), null, { timeout: 15000 });
+  await sleep(200);
+};
+await quotePage.goto(`${BASE}/#pair=${PAIR}`, { waitUntil: "networkidle" });
+await quotePage.waitForSelector(".session-card");
+await quotePage.locator(".session-card", { hasText: "refactor auth" }).click();
+await quotePage.waitForSelector(".chat-shell");
+await quotePage.waitForSelector(".msg-assistant");
+await sleep(350);
+
+const excerpt = "Let me know if you have any questions.";
+check(
+  "selecting chat text opens reply and quote actions",
+  (await selectTextInMessage(quotePage, excerpt)) === true &&
+    (await quotePage.locator(".selection-toolbar").count()) === 1 &&
+    (await quotePage.locator('.selection-toolbar button[aria-label="Reply to selected text"]').count()) === 1 &&
+    (await quotePage.locator('.selection-toolbar button[aria-label="Quote selected text in the prompt"]').count()) === 1,
+);
+await sleep(250);
+await shotQuote("51-selection-toolbar.png");
+await quotePage.locator('.selection-toolbar button[aria-label="Quote selected text in the prompt"]').click();
+await quotePage.waitForSelector(".composer-quote", { timeout: 5000 });
+await sleep(200);
+check(
+  "Quote puts the selected text in a composer quote block and focuses the prompt",
+  (await quotePage.locator(".composer-quote").innerText()).includes(excerpt) &&
+    (await quotePage.evaluate(() => document.activeElement?.classList.contains("composer-input"))) === true,
+);
+await quotePage.locator(".composer-input").fill("Why is this important?");
+await sleep(200);
+await shotQuote("52-quote-prompt.png");
+const quotedExpected = `> ${excerpt}\n\nWhy is this important?`;
+receivedPrompt = null;
+await quotePage.locator(".send-btn.ready").click();
+for (let i = 0; i < 80 && receivedPrompt !== quotedExpected; i++) await sleep(100);
+await quotePage.waitForSelector(".msg-user .bubble blockquote", { timeout: 5000 });
+const quotedBubble = await quotePage
+  .locator(".msg-user .bubble", { hasText: "Why is this important?" })
+  .last()
+  .innerText();
+await quotePage.waitForFunction(() => !document.querySelector(".composer-quote"), null, { timeout: 5000 });
+check(
+  "quoted prompt sends the selection and reply with a visible quote in chat",
+  receivedPrompt === quotedExpected &&
+    quotedBubble.includes("Let me know if you have any questions.") &&
+    quotedBubble.includes("Why is this important?"),
+  JSON.stringify(receivedPrompt),
+);
+await waitReplyIdle(quotePage);
+
+const inlineExcerpt = "Want me to add a refresh token test?";
+check("selecting follow-up text shows the selection toolbar again", (await selectTextInMessage(quotePage, inlineExcerpt)) === true);
+await quotePage.waitForSelector(".selection-toolbar", { timeout: 5000 });
+await quotePage.locator('.selection-toolbar button[aria-label="Reply to selected text"]').click();
+await quotePage.waitForSelector(".inline-reply", { timeout: 5000 });
+await sleep(200);
+check(
+  "Reply opens an inline reply block under the message with the excerpt",
+  (await quotePage.locator(".inline-reply").innerText()).includes(inlineExcerpt) &&
+    (await quotePage.evaluate(() => document.activeElement?.classList.contains("inline-reply-input"))) === true,
+);
+await quotePage.locator(".inline-reply-input").fill("Yes, please add one.");
+await sleep(200);
+await shotQuote("53-inline-reply.png");
+const inlineExpected = `> ${inlineExcerpt}\n\nYes, please add one.`;
+receivedPrompt = null;
+await quotePage.locator(".inline-reply-send").click();
+for (let i = 0; i < 80 && receivedPrompt !== inlineExpected; i++) await sleep(100);
+await quotePage.waitForSelector(".inline-reply", { state: "detached", timeout: 5000 });
+await quotePage.waitForSelector(".msg-user .bubble blockquote", { timeout: 5000 });
+const inlineBubble = await quotePage
+  .locator(".msg-user .bubble", { hasText: "Yes, please add one." })
+  .last()
+  .innerText();
+check(
+  "inline reply sends the quoted excerpt with the reply and closes the block",
+  receivedPrompt === inlineExpected &&
+    inlineBubble.includes(inlineExcerpt) &&
+    inlineBubble.includes("Yes, please add one."),
+  JSON.stringify(receivedPrompt),
+);
+await waitReplyIdle(quotePage);
+
+await selectTextInMessage(quotePage, inlineExcerpt);
+await quotePage.waitForSelector(".selection-toolbar", { timeout: 5000 });
+await quotePage.keyboard.press("Escape");
+await quotePage.waitForSelector(".selection-toolbar", { state: "detached", timeout: 5000 });
+check(
+  "Escape dismisses the selection toolbar and clears the selection",
+  (await quotePage.locator(".selection-toolbar").count()) === 0 &&
+    (await quotePage.evaluate(() => Boolean(window.getSelection()?.isCollapsed))) === true,
+);
+await quoteContext.close();
 
 check("no browser console errors", consoleErrors.length === 0);
 if (consoleErrors.length) console.log("console errors:", consoleErrors);

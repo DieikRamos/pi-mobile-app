@@ -4,11 +4,13 @@ import type { CommandInfo, Connection, PromptImage, SessionSummary } from "../ty
 import type { useBridge } from "../lib/useBridge";
 import { BUILTIN_COMMANDS, THINKING_DESCRIPTIONS, THINKING_LEVELS, mergeCommands } from "../lib/commands";
 import { baseName, homeShorten, modelLabel } from "../lib/format";
+import { formatQuotedPrompt, normalizeSelectedText } from "../lib/quote";
 import { ChoiceSheet } from "./ChoiceSheet";
 import { Composer } from "./Composer";
 import { DialogPrompt } from "./DialogPrompt";
 import { Drawer } from "./Drawer";
 import { MessageList } from "./MessageList";
+import { SelectionToolbar } from "./SelectionQuote";
 import { NewSessionSheet } from "./NewSessionSheet";
 import { SavedSessionsSheet } from "./SavedSessions";
 import { sessionTitle } from "./SessionList";
@@ -20,6 +22,34 @@ import { SessionPane, SplitViewSheet } from "./SplitView";
 import { SessionToolsSheet } from "./SessionToolsSheet";
 
 type ModelOption = { provider: string; id: string; name: string; reasoning?: boolean };
+
+type ChatSelection = {
+  text: string;
+  rowIndex: number;
+  role: string;
+  top: number;
+  left: number;
+};
+
+type InlineReplyState = {
+  messageIndex: number;
+  quote: string;
+  label: string;
+};
+
+function clearBrowserTextSelection() {
+  try {
+    window.getSelection()?.removeAllRanges();
+  } catch {
+    /* ignore */
+  }
+}
+
+function selectionLabel(role: string): string {
+  if (role === "user") return "You";
+  if (role === "assistant") return "Pi";
+  return "Session";
+}
 
 // Slash commands handled by the app itself; they never carry image attachments.
 const APP_COMMANDS = new Set(["resume", "new", "model", "thinking", "compact", "name", "abort", "stop"]);
@@ -98,6 +128,10 @@ export function ChatScreen({
   const [modelsError, setModelsError] = useState<string | null>(null);
   const [thinkingError, setThinkingError] = useState<string | null>(null);
   const [pickBusy, setPickBusy] = useState<string | null>(null);
+  const [selection, setSelection] = useState<ChatSelection | null>(null);
+  const [composerQuote, setComposerQuote] = useState<{ text: string; label: string } | null>(null);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const [inlineReply, setInlineReply] = useState<InlineReplyState | null>(null);
   const [nearBottom, setNearBottom] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
@@ -136,6 +170,10 @@ export function ChatScreen({
     const near = distance < 90;
     nearBottomRef.current = near;
     setNearBottom(near);
+    if (selection) {
+      setSelection(null);
+      clearBrowserTextSelection();
+    }
   };
 
   useEffect(() => {
@@ -149,11 +187,127 @@ export function ChatScreen({
     nearBottomRef.current = true;
     setNearBottom(true);
     setDetailsSheetOpen(false);
+    setSelection(null);
+    setComposerQuote(null);
+    setInlineReply(null);
   }, [state.activeId]);
 
   useEffect(() => {
     setDetailsOpen(isWide);
   }, [isWide]);
+
+  useEffect(() => {
+    if (!splitOpen) return;
+    setSelection(null);
+    setInlineReply(null);
+  }, [splitOpen]);
+
+  const readChatSelection = useCallback((): ChatSelection | null => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
+    const range = sel.getRangeAt(0);
+    const startEl =
+      range.startContainer.nodeType === Node.ELEMENT_NODE
+        ? (range.startContainer as Element)
+        : range.startContainer.parentElement;
+    const endEl =
+      range.endContainer.nodeType === Node.ELEMENT_NODE
+        ? (range.endContainer as Element)
+        : range.endContainer.parentElement;
+    if (!startEl || !endEl) return null;
+    const startRow = startEl.closest(".messages-region .msg-row");
+    const endRow = endEl.closest(".messages-region .msg-row");
+    if (!startRow || !endRow || startRow !== endRow) return null;
+    if (startEl.closest(".msg-meta, .inline-reply, button, input, textarea")) return null;
+    const text = normalizeSelectedText(sel.toString());
+    if (!text) return null;
+    const rowIndex = Number(startRow.getAttribute("data-message-index"));
+    if (!Number.isInteger(rowIndex)) return null;
+    const bounds = range.getBoundingClientRect();
+    const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0 && rect.height > 0);
+    const anchor = rects.length > 0 ? rects[rects.length - 1] : bounds;
+    if (!anchor || !bounds || (bounds.width === 0 && bounds.height === 0)) return null;
+    const toolbarHeight = 54;
+    const gap = 10;
+    const top = bounds.top > toolbarHeight + gap
+      ? bounds.top - toolbarHeight - 8
+      : Math.min(window.innerHeight - toolbarHeight - 8, bounds.bottom + gap);
+    const half = 86;
+    const left = Math.max(half, Math.min(window.innerWidth - half, anchor.left + anchor.width / 2));
+    const role = startRow.getAttribute("data-message-role") || "";
+    return { text, rowIndex, role, top: Math.max(8, top), left };
+  }, []);
+
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const next = readChatSelection();
+        setSelection((prev) => {
+          if (!next) return prev ? null : prev;
+          if (
+            prev &&
+            prev.text === next.text &&
+            prev.rowIndex === next.rowIndex &&
+            prev.top === next.top &&
+            prev.left === next.left
+          ) {
+            return prev;
+          }
+          return next;
+        });
+      });
+    };
+    document.addEventListener("selectionchange", update);
+    document.addEventListener("pointerup", update);
+    document.addEventListener("touchend", update, { passive: true });
+    document.addEventListener("keyup", update);
+    window.addEventListener("resize", update);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("selectionchange", update);
+      document.removeEventListener("pointerup", update);
+      document.removeEventListener("touchend", update);
+      document.removeEventListener("keyup", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [readChatSelection]);
+
+  useEffect(() => {
+    if (!selection && !inlineReply) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (selection) {
+        setSelection(null);
+        clearBrowserTextSelection();
+        return;
+      }
+      if (inlineReply) setInlineReply(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selection, inlineReply]);
+
+  const quoteSelectedText = () => {
+    if (!selection) return;
+    setComposerQuote({ text: selection.text, label: selectionLabel(selection.role) });
+    setInlineReply(null);
+    setFocusRequest((value) => value + 1);
+    setSelection(null);
+    clearBrowserTextSelection();
+  };
+
+  const replyToSelectedText = () => {
+    if (!selection) return;
+    setInlineReply({
+      messageIndex: selection.rowIndex,
+      quote: selection.text,
+      label: selectionLabel(selection.role),
+    });
+    setSelection(null);
+    clearBrowserTextSelection();
+  };
 
   useEffect(() => {
     if (isDesktop) setDetailsSheetOpen(false);
@@ -353,6 +507,17 @@ export function ChatScreen({
     [abort, compact, createSession, detail?.cwd, selectSession, sendPrompt, setSessionName, setThinkingLevel, summary?.cwd],
   );
 
+  const sendInlineReply = useCallback(
+    async (reply: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!inlineReply) return { ok: false, error: "Nothing to reply to." };
+      const prompt = formatQuotedPrompt(inlineReply.quote, reply);
+      const result = await handleSend(prompt, []);
+      if (result.ok) setInlineReply(null);
+      return result;
+    },
+    [handleSend, inlineReply],
+  );
+
   const modelItems = models.map((item) => ({
     key: `${item.provider}/${item.id}`,
     label: item.name,
@@ -513,7 +678,18 @@ export function ChatScreen({
           <div className="messages" ref={scrollRef} onScroll={handleScroll}>
             <div className="messages-inner">
               {detail ? (
-                <MessageList detail={detail} />
+                <MessageList
+                  detail={detail}
+                  inlineReply={
+                    inlineReply
+                      ? {
+                          ...inlineReply,
+                          onCancel: () => setInlineReply(null),
+                          onSend: sendInlineReply,
+                        }
+                      : null
+                  }
+                />
               ) : (
                 <div className="session-loading">
                   <LogoGlyph size={24} />
@@ -523,7 +699,7 @@ export function ChatScreen({
             </div>
           </div>
 
-          {!nearBottom && (
+          {!nearBottom && !inlineReply && (
             <button type="button" className="jump-btn" onClick={() => scrollToBottom(true)}>
               <ArrowDown size={15} /> Jump to latest
             </button>
@@ -547,7 +723,19 @@ export function ChatScreen({
           setThinkingError(null);
           setThinkingOpen(true);
         }}
+        quote={composerQuote}
+        onClearQuote={() => setComposerQuote(null)}
+        focusRequest={focusRequest}
       />
+
+      {selection && (
+        <SelectionToolbar
+          top={selection.top}
+          left={selection.left}
+          onQuote={quoteSelectedText}
+          onReply={replyToSelectedText}
+        />
+      )}
 
       {state.toasts.length > 0 && (
         <div className="toast-stack" aria-live="polite">
