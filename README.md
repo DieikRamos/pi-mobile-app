@@ -28,9 +28,15 @@ Watch replies stream, inspect thinking and tool calls live, answer `pi` dialogs 
 
 ## Watch the commercial
 
-<p align="center">
-  <video src="https://github.com/user-attachments/assets/f42bad92-7d45-49c7-ad08-9236f4e082d3" width="360" controls></video>
-</p>
+<table align="center" width="380">
+<tr>
+<td>
+
+https://github.com/user-attachments/assets/f42bad92-7d45-49c7-ad08-9236f4e082d3
+
+</td>
+</tr>
+</table>
 
 <p align="center">
   <sub><strong>Pi Mobile commercial</strong> — 24 seconds, with sound (unmute in the player) · <a href="docs/media/Pi-Mobile-EN.mp4">direct MP4</a></sub>
