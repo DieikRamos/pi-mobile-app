@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-18
+
+### Changed
+- **Per-file attachment limit raised to 20 MB** (from 10 MB) and total
+  attachment limit raised to 22 MB per message. The hub now accepts up to
+  20 MB per file (28 MiB base64 cap) and 30 MiB of base64 data per prompt;
+  client validation, error messages and documentation match the new limits.
+- **Visual test coverage**: `npm run test:visual` grew from 92 to 93 checks,
+  adding an end-to-end upload of a 10.5 MB binary file to prove files above the
+  old 10 MB limit are accepted up to 20 MB and saved with exact bytes.
+- **PWA shell cache** bumped to `pi-mobile-v6`.
+- Version **0.11.1** (`versionCode 20` / `versionName "0.11.1"`); rebuilt
+  `web/dist` and the Android debug APK.
+
 ## [0.11.0] - 2026-12-18
 
 ### Added
@@ -553,7 +567,8 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.8.0...v0.9.0
