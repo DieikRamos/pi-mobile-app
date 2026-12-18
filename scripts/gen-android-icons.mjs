@@ -32,8 +32,16 @@ function legacySvg(round) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">${bg}${GLYPH}</svg>`;
 }
 
+// Adaptive icon foreground layers are 108dp, of which launchers show only the
+// central 72dp and guarantee 66dp for safe content. Keep the glyph comfortably
+// inside that visible tile instead of filling the tile edge to edge.
+const FOREGROUND_SCALE = 0.7;
+const GLYPH_CENTER = { x: 259.6, y: 243 };
+
 function foregroundSvg() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">${GLYPH}</svg>`;
+  const tx = 256 - GLYPH_CENTER.x * FOREGROUND_SCALE;
+  const ty = 256 - GLYPH_CENTER.y * FOREGROUND_SCALE;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><g transform="translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${FOREGROUND_SCALE})">${GLYPH}</g></svg>`;
 }
 
 const densities = [

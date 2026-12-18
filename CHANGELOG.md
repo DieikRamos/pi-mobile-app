@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Android adaptive launcher icon sizing**: scaled and centered the
+  foreground glyph inside Android's 66dp safe zone (`0.7×`) so One UI / stock
+  launchers no longer render the Pi glyph almost edge-to-edge on the tile.
+  `npm run test:native` now checks the drawn foreground bounds and centering
+  (7 → 8 checks).
+
 ### Changed
 - **Organization move to `offclocklabs`**: repository links, package metadata,
   release/APK URLs, documentation commands and tests now point to

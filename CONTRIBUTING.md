@@ -82,7 +82,7 @@ pi    # inside pi: /mobile
 | `npm run test:visual` | Deterministic UI + screenshots in `docs/screens/` (93 checks) | Chrome/Chromium |
 | `npm run test:e2e` | Real `pi` + real model over RPC (61 checks) | authenticated `pi` |
 | `npm run test:browser` | Real mobile Chrome + hub + real `pi` (23 checks) | Chrome + authenticated `pi` |
-| `npm run test:native` | Simulated Capacitor origin + native plugin (7 checks) | Chrome/Chromium |
+| `npm run test:native` | Simulated Capacitor origin + native plugin + adaptive icon safe zone (8 checks) | Chrome/Chromium |
 | `npm run test:cli` | Standalone `pi-mobile` CLI start/status/stop + `/mobile-server` slash commands + extension stop marker (23 checks) | authenticated `pi` |
 | `npm run test:idle` | Hub-managed pi idle sleep + auto-resume lifecycle (14 checks) | authenticated `pi` |
 

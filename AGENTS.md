@@ -81,7 +81,7 @@ behavior, run the full matrix.
 | `npm run test:visual` | 93 | Chrome/Chromium only | UI/CSS changes, pairing/QR, sessions/chat, pinned and archived sessions, project filter and visible-project controls, drawer grouping (by project, manual folders, flat list) with folder create/move/rename/delete, selected-text quote in prompt and inline reply, any-file attachment uploads up to 20 MB, approval inbox, Git changes, multi-session view (mobile + desktop), multiple computers, connected tool timeline, Session details sheet and wide desktop three-panel layout, notification routing, Android CTA. Also regenerates `docs/screens/`. Fast visual gate. |
 | `npm run test:e2e` | 61 | Authenticated real `pi` + configured model | End-to-end extension RPC, hub recovery, managed sessions, dialogs, commands, notifications. |
 | `npm run test:browser` | 23 | Chrome + real `pi` + model | Real mobile browser flow against real hub/pi. |
-| `npm run test:native` | 7 | Chrome/Chromium | Capacitor native origin, CORS, `PiBackground` plugin, hidden notification path. |
+| `npm run test:native` | 8 | Chrome/Chromium | Capacitor native origin, CORS, `PiBackground` plugin, hidden notification path, adaptive launcher foreground safe zone. |
 | `npm run test:cli` | 23 | Real `pi` binary | `pi-mobile` CLI + real `/mobile-server status\|stop\|start` slash commands through pi RPC. |
 | `npm run test:idle` | 14 | Real `pi` binary | Hub-managed session idle shutdown, sleeping state, auto-resume, process cleanup. |
 

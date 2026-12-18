@@ -234,6 +234,47 @@ try {
   );
   const cursorCalls = await page.evaluate(() => (window.__nativeCalls || []).filter((call) => call.method === "setCursor"));
   check("notification cursor is shared with the background watcher", cursorCalls.some((call) => Number(call.options.seq) >= 1), JSON.stringify(cursorCalls));
+  const foregroundPng = fs
+    .readFileSync(path.join(ROOT, "native", "android", "app", "src", "main", "res", "mipmap-xxxhdpi", "ic_launcher_foreground.png"))
+    .toString("base64");
+  const foreground = await page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let minX = canvas.width, minY = canvas.height, maxX = -1, maxY = -1;
+    for (let y = 0; y < canvas.height; y++) {
+      for (let x = 0; x < canvas.width; x++) {
+        if (data[(y * canvas.width + x) * 4 + 3] > 16) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    return {
+      canvas: canvas.width,
+      width: maxX - minX + 1,
+      height: maxY - minY + 1,
+      centerX: (minX + maxX + 1) / 2,
+      centerY: (minY + maxY + 1) / 2,
+    };
+  }, foregroundPng);
+  const safeZone = (foreground.canvas * 66) / 108;
+  check(
+    "adaptive launcher foreground sits centered inside Android's 66dp safe zone",
+    foreground.width <= safeZone &&
+      foreground.height <= safeZone &&
+      Math.abs(foreground.centerX - foreground.canvas / 2) <= 1.5 &&
+      Math.abs(foreground.centerY - foreground.canvas / 2) <= 1.5,
+    JSON.stringify({ ...foreground, safeZone }),
+  );
   check("no CORS/console errors in the native-origin flow", errors.length === 0, errors.join(" | "));
 } finally {
   await browser.close();

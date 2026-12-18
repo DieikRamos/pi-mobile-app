@@ -202,7 +202,7 @@ npm --prefix web run preview
 ```bash
 npm run test:visual    # 93 checks — mobile UI, desktop layout, QR scanner/code, pinned/archived sessions, project filter and visible projects, drawer project grouping and manual folders (create, move, rename, delete), selected-text quote in prompt and inline reply, any-file attachment upload, approval inbox, Git changes, multi-session view, multiple computers, tool timeline grouping/collapse, Session details sheet and wide three-panel workspace, foreground notification routing, GitHub APK redirect/link, Android install popup and Android APK CTA (docs/screens/31-web-*.png … 54-file-attachment.png)
 npm run test:browser   # 23 checks — real mobile Chrome against hub + real pi
-npm run test:native    # 7 checks  — Capacitor native origin + PiBackground plugin
+npm run test:native    # 8 checks  — Capacitor native origin + PiBackground plugin + launcher icon safe zone
 npm run test:cli       # 23 checks — standalone pi-mobile server CLI + /mobile-server slash commands
 npm run test:idle      # 14 checks — idle hub-managed session shutdown/resume
 ```
