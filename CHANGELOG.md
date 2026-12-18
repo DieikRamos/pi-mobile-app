@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Commercial video in the README**: added the 24-second vertical
+  commercial (`docs/media/Pi-Mobile-EN.mp4`, 1080×1920 H.264/AAC with sound,
+  10.6 MB) plus a generated poster (`docs/media/Pi-Mobile-EN-poster.jpg`) to
+  the README hero with a **Watch the commercial** section and clickable play
+  card (also linked from `web/README.md`). Shown on the GitHub README via the
+  poster → MP4 link because GitHub's Markdown sanitizer strips relative
+  `<video>` tags.
+
 ## [0.11.1] - 2026-12-18
 
 ### Changed
