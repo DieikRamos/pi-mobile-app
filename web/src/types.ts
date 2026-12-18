@@ -118,7 +118,15 @@ export type ConnectionProfile = Connection & {
   lastConnectedAt?: number;
 };
 
-export type WorkspacePrefs = { pinned: string[] };
+export type WorkspaceFolder = { id: string; name: string };
+
+export type WorkspacePrefs = {
+  pinned: string[];
+  archived: string[];
+  hiddenProjects: string[];
+  folders: WorkspaceFolder[];
+  sessionFolders: Record<string, string>;
+};
 
 export type GitFileChange = {
   path: string;

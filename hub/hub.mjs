@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const WEB_DIST = path.join(ROOT, "web", "dist");
-const VERSION = "0.8.0";
+const VERSION = "0.9.0";
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_FRAME = 32 * 1024 * 1024;
 const APK_URL =
@@ -74,15 +74,63 @@ function loadOrCreateToken() {
 const TOKEN = loadOrCreateToken();
 const PAIR_CODE = TOKEN.slice(0, 6).toUpperCase();
 
+function cleanPrefList(value, max = 200) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((key) => typeof key === "string" && key.trim()).map((key) => key.trim()))].slice(
+    -max,
+  );
+}
+
+function cleanFolders(value) {
+  if (!Array.isArray(value)) return [];
+  const seenIds = new Set();
+  const seenNames = new Set();
+  const out = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const id = typeof item.id === "string" ? item.id.trim() : "";
+    const name =
+      typeof item.name === "string" ? item.name.trim().replace(/\s+/g, " ") : "";
+    if (!id || id.length > 64 || !name || name.length > 60) continue;
+    const nameKey = name.toLowerCase();
+    if (seenIds.has(id) || seenNames.has(nameKey)) continue;
+    seenIds.add(id);
+    seenNames.add(nameKey);
+    out.push({ id, name });
+    if (out.length >= 50) break;
+  }
+  return out;
+}
+
+function cleanSessionFolders(value, folders) {
+  const out = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return out;
+  const validIds = new Set(folders.map((folder) => folder.id));
+  let count = 0;
+  for (const [rawKey, rawFolderId] of Object.entries(value)) {
+    if (count >= 500) break;
+    const key = rawKey.trim();
+    if (!key || key.length > 300) continue;
+    if (typeof rawFolderId !== "string" || !validIds.has(rawFolderId)) continue;
+    out[key] = rawFolderId;
+    count += 1;
+  }
+  return out;
+}
+
 function loadPrefs() {
   try {
     const raw = JSON.parse(fs.readFileSync(PREFS_FILE, "utf8"));
-    const pinned = Array.isArray(raw?.pinned)
-      ? [...new Set(raw.pinned.filter((key) => typeof key === "string" && key.trim()).map((key) => key.trim()))].slice(0, 200)
-      : [];
-    return { pinned };
+    const folders = cleanFolders(raw?.folders);
+    return {
+      pinned: cleanPrefList(raw?.pinned),
+      archived: cleanPrefList(raw?.archived),
+      hiddenProjects: cleanPrefList(raw?.hiddenProjects),
+      folders,
+      sessionFolders: cleanSessionFolders(raw?.sessionFolders, folders),
+    };
   } catch {
-    return { pinned: [] };
+    return { pinned: [], archived: [], hiddenProjects: [], folders: [], sessionFolders: {} };
   }
 }
 
@@ -2097,10 +2145,105 @@ function handleAppMessage(conn, msg) {
         if (requestId) sendJson(conn, { type: "prefs_result", id: requestId, ok: false, error: "Invalid session key" });
         break;
       }
-      const next = new Set(prefs.pinned);
-      if (msg.pinned) next.add(key);
-      else next.delete(key);
-      prefs = { pinned: [...next].slice(-200) };
+      if (msg.pinned) {
+        const nextPinned = new Set(prefs.pinned);
+        nextPinned.add(key);
+        prefs = {
+          ...prefs,
+          pinned: [...nextPinned].slice(-200),
+          archived: prefs.archived.filter((item) => item !== key),
+        };
+      } else {
+        prefs = { ...prefs, pinned: prefs.pinned.filter((item) => item !== key) };
+      }
+      savePrefs();
+      broadcastPrefs();
+      if (requestId) sendJson(conn, { type: "prefs_result", id: requestId, ok: true, prefs });
+      break;
+    }
+    case "set_archived": {
+      const requestId = typeof msg.id === "string" ? msg.id : null;
+      const key = typeof msg.key === "string" ? msg.key.trim() : "";
+      if (!key || key.length > 300) {
+        if (requestId) sendJson(conn, { type: "prefs_result", id: requestId, ok: false, error: "Invalid session key" });
+        break;
+      }
+      if (msg.archived) {
+        const nextArchived = new Set(prefs.archived);
+        nextArchived.add(key);
+        prefs = {
+          ...prefs,
+          archived: [...nextArchived].slice(-200),
+          pinned: prefs.pinned.filter((item) => item !== key),
+        };
+      } else {
+        prefs = { ...prefs, archived: prefs.archived.filter((item) => item !== key) };
+      }
+      savePrefs();
+      broadcastPrefs();
+      if (requestId) sendJson(conn, { type: "prefs_result", id: requestId, ok: true, prefs });
+      break;
+    }
+    case "set_project_hidden": {
+      const requestId = typeof msg.id === "string" ? msg.id : null;
+      const projectPath = typeof msg.path === "string" ? msg.path.trim() : "";
+      if (!projectPath || projectPath.length > 1024) {
+        if (requestId) sendJson(conn, { type: "prefs_result", id: requestId, ok: false, error: "Invalid project path" });
+        break;
+      }
+      if (msg.hidden) {
+        const nextHidden = new Set(prefs.hiddenProjects);
+        nextHidden.add(projectPath);
+        prefs = { ...prefs, hiddenProjects: [...nextHidden].slice(-200) };
+      } else {
+        prefs = { ...prefs, hiddenProjects: prefs.hiddenProjects.filter((item) => item !== projectPath) };
+      }
+      savePrefs();
+      broadcastPrefs();
+      if (requestId) sendJson(conn, { type: "prefs_result", id: requestId, ok: true, prefs });
+      break;
+    }
+    case "set_folders": {
+      const requestId = typeof msg.id === "string" ? msg.id : null;
+      if (!Array.isArray(msg.folders)) {
+        if (requestId) sendJson(conn, { type: "prefs_result", id: requestId, ok: false, error: "Invalid folders list" });
+        break;
+      }
+      const folders = cleanFolders(msg.folders);
+      prefs = {
+        ...prefs,
+        folders,
+        sessionFolders: cleanSessionFolders(prefs.sessionFolders, folders),
+      };
+      savePrefs();
+      broadcastPrefs();
+      if (requestId) sendJson(conn, { type: "prefs_result", id: requestId, ok: true, prefs });
+      break;
+    }
+    case "set_session_folder": {
+      const requestId = typeof msg.id === "string" ? msg.id : null;
+      const key = typeof msg.key === "string" ? msg.key.trim() : "";
+      if (!key || key.length > 300) {
+        if (requestId) sendJson(conn, { type: "prefs_result", id: requestId, ok: false, error: "Invalid session key" });
+        break;
+      }
+      const rawFolderId = typeof msg.folderId === "string" ? msg.folderId.trim() : "";
+      const folderId = rawFolderId || null;
+      if (folderId && !prefs.folders.some((folder) => folder.id === folderId)) {
+        if (requestId) sendJson(conn, { type: "prefs_result", id: requestId, ok: false, error: "Unknown folder" });
+        break;
+      }
+      const nextSessionFolders = { ...prefs.sessionFolders };
+      if (folderId) {
+        if (!Object.prototype.hasOwnProperty.call(nextSessionFolders, key) && Object.keys(nextSessionFolders).length >= 500) {
+          if (requestId) sendJson(conn, { type: "prefs_result", id: requestId, ok: false, error: "Too many organized sessions" });
+          break;
+        }
+        nextSessionFolders[key] = folderId;
+      } else {
+        delete nextSessionFolders[key];
+      }
+      prefs = { ...prefs, sessionFolders: nextSessionFolders };
       savePrefs();
       broadcastPrefs();
       if (requestId) sendJson(conn, { type: "prefs_result", id: requestId, ok: true, prefs });

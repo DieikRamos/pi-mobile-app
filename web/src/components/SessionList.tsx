@@ -1,8 +1,11 @@
 import {
+  Archive,
+  ArchiveRestore,
   CheckCircle2,
   ChevronRight,
   CircleAlert,
   Cpu,
+  FolderInput,
   FolderOpen,
   Loader2,
   Monitor,
@@ -52,6 +55,9 @@ export function SessionCard({
   grouped = false,
   pinned = false,
   onTogglePin,
+  archived = false,
+  onToggleArchive,
+  onMoveToFolder,
 }: {
   session: SessionSummary;
   active?: boolean;
@@ -59,6 +65,9 @@ export function SessionCard({
   grouped?: boolean;
   pinned?: boolean;
   onTogglePin?: () => void;
+  archived?: boolean;
+  onToggleArchive?: () => void;
+  onMoveToFolder?: () => void;
 }) {
   const title = sessionTitle(session);
   const model = modelLabel(session.model);
@@ -148,6 +157,29 @@ export function SessionCard({
             <Star size={14} fill={pinned ? "currentColor" : "none"} />
           </button>
         )}
+        {onToggleArchive && (
+          <button
+            type="button"
+            className={`session-archive-btn ${archived ? "active" : ""}`.trim()}
+            onClick={onToggleArchive}
+            aria-label={archived ? "Restore session" : "Archive session"}
+            aria-pressed={archived}
+            title={archived ? "Restore session" : "Archive session"}
+          >
+            {archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+          </button>
+        )}
+        {onMoveToFolder && (
+          <button
+            type="button"
+            className="session-move-btn"
+            onClick={onMoveToFolder}
+            aria-label="Move session to folder"
+            title="Move to folder"
+          >
+            <FolderInput size={14} />
+          </button>
+        )}
         <ChevronRight size={15} className="session-chev" aria-hidden="true" />
       </span>
     </div>
@@ -169,6 +201,10 @@ export function SessionList({
   grouped = false,
   pinnedIds = [],
   onTogglePin,
+  archivedIds = [],
+  onToggleArchive,
+  archivedView = false,
+  onMoveToFolder,
 }: {
   sessions: SessionSummary[];
   activeId?: string | null;
@@ -176,9 +212,14 @@ export function SessionList({
   grouped?: boolean;
   pinnedIds?: string[];
   onTogglePin?: (id: string) => void;
+  archivedIds?: string[];
+  onToggleArchive?: (id: string) => void;
+  archivedView?: boolean;
+  onMoveToFolder?: (id: string) => void;
 }) {
   if (sessions.length === 0) return null;
   const pinnedSet = new Set(pinnedIds);
+  const archivedSet = new Set(archivedIds);
   const ordered = sessions.slice().sort((a, b) => {
     const pinnedDiff = Number(pinnedSet.has(b.id)) - Number(pinnedSet.has(a.id));
     if (pinnedDiff !== 0) return pinnedDiff;
@@ -197,6 +238,9 @@ export function SessionList({
           grouped={grouped}
           pinned={pinnedSet.has(session.id)}
           onTogglePin={onTogglePin ? () => onTogglePin(session.id) : undefined}
+          archived={archivedView || archivedSet.has(session.id)}
+          onToggleArchive={onToggleArchive ? () => onToggleArchive(session.id) : undefined}
+          onMoveToFolder={onMoveToFolder ? () => onMoveToFolder(session.id) : undefined}
         />
       ))}
     </div>

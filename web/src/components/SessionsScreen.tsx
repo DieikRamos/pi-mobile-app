@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  Archive,
   ChevronDown,
   Download,
   FolderOpen,
@@ -8,6 +9,7 @@ import {
   Plus,
   Search,
   Settings,
+  SlidersHorizontal,
   Smartphone,
   Star,
   Terminal,
@@ -21,6 +23,8 @@ import { HostCard } from "./HostCard";
 import { NewSessionSheet } from "./NewSessionSheet";
 import { SavedSessionCard } from "./SavedSessions";
 import { ApprovalInbox, ApprovalInboxButton, pendingApprovalCount } from "./ApprovalInbox";
+import { ArchivedSessionsSheet } from "./ArchivedSessions";
+import { ProjectsSheet, type ProjectVisibilityItem } from "./ProjectsSheet";
 import type { useBridge } from "../lib/useBridge";
 import { baseName, homeShorten } from "../lib/format";
 import { ANDROID_APK_URL, RELEASES_URL } from "../lib/release";
@@ -125,6 +129,8 @@ export function SessionsScreen({
     listSavedSessions,
     resumeSession,
     togglePin,
+    toggleArchive,
+    setProjectHidden,
     respondDialog,
   } = bridge;
   const online = state.phase === "online";
@@ -133,6 +139,8 @@ export function SessionsScreen({
   const [newOpen, setNewOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
+  const [archivedOpen, setArchivedOpen] = useState(false);
+  const [projectsOpen, setProjectsOpen] = useState(false);
   const [projectFilter, setProjectFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [saved, setSaved] = useState<SavedSession[]>([]);
@@ -141,6 +149,10 @@ export function SessionsScreen({
   const [resumingPath, setResumingPath] = useState<string | null>(null);
   const pinned = state.prefs.pinned;
   const pinnedSet = useMemo(() => new Set(pinned), [pinned]);
+  const archived = state.prefs.archived;
+  const archivedSet = useMemo(() => new Set(archived), [archived]);
+  const hiddenProjects = state.prefs.hiddenProjects;
+  const hiddenSet = useMemo(() => new Set(hiddenProjects), [hiddenProjects]);
 
   const liveKey = sessions
     .map((session) => session.id)
@@ -175,26 +187,58 @@ export function SessionsScreen({
     });
   }, [saved, sessions]);
 
-  const projects = useMemo(() => {
-    const map = new Map<string, { path: string; name: string }>();
-    for (const session of [...sessions, ...saved]) {
-      if (!session.cwd || map.has(session.cwd)) continue;
-      map.set(session.cwd, { path: session.cwd, name: baseName(session.cwd) || session.cwd });
+  const allProjects = useMemo<ProjectVisibilityItem[]>(() => {
+    const map = new Map<string, ProjectVisibilityItem>();
+    for (const session of sessions) {
+      if (!session.cwd) continue;
+      const item = map.get(session.cwd);
+      if (item) item.count += 1;
+      else map.set(session.cwd, { path: session.cwd, name: baseName(session.cwd) || session.cwd, count: 1 });
+    }
+    for (const session of dedupedSaved) {
+      if (!session.cwd) continue;
+      const item = map.get(session.cwd);
+      if (item) item.count += 1;
+      else map.set(session.cwd, { path: session.cwd, name: baseName(session.cwd) || session.cwd, count: 1 });
     }
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [sessions, saved]);
+  }, [sessions, dedupedSaved]);
+
+  const visibleProjects = useMemo(
+    () => allProjects.filter((project) => !hiddenSet.has(project.path)),
+    [allProjects, hiddenSet],
+  );
 
   const selectedProject =
-    projectFilter !== "all" && projects.some((project) => project.path === projectFilter) ? projectFilter : "all";
-  const selectedProjectName = projects.find((project) => project.path === selectedProject)?.name || "";
+    projectFilter !== "all" && visibleProjects.some((project) => project.path === projectFilter)
+      ? projectFilter
+      : "all";
+  const selectedProjectName = visibleProjects.find((project) => project.path === selectedProject)?.name || "";
   const normalizedQuery = query.trim().toLowerCase();
   const hasQuery = normalizedQuery.length > 0;
   const hasProjectFilter = selectedProject !== "all";
 
   const matchesProject = (cwd?: string) => selectedProject === "all" || cwd === selectedProject;
 
+  const archivedLive = useMemo(
+    () => sessions.filter((session) => archivedSet.has(session.id) && !hiddenSet.has(session.cwd)),
+    [sessions, archivedSet, hiddenSet],
+  );
+
+  const archivedSaved = useMemo(
+    () =>
+      dedupedSaved.filter(
+        (session) => archivedSet.has(session.liveSessionId || session.id) && !hiddenSet.has(session.cwd),
+      ),
+    [dedupedSaved, archivedSet, hiddenSet],
+  );
+
+  const archivedCount = archivedLive.length + archivedSaved.length;
+  const hasHiddenOrArchived = archivedCount > 0 || hiddenProjects.length > 0;
+
   const visibleSessions = useMemo(() => {
     const list = sessions.filter((session) => {
+      if (archivedSet.has(session.id) || hiddenSet.has(session.cwd)) return false;
       const title = session.name?.trim() || baseName(session.cwd) || "Pi session";
       return matchesProject(session.cwd) && sessionMatches(session, normalizedQuery, title);
     });
@@ -205,7 +249,7 @@ export function SessionsScreen({
       if (diff !== 0) return diff;
       return b.updatedAt - a.updatedAt;
     });
-  }, [sessions, normalizedQuery, selectedProject]);
+  }, [sessions, archivedSet, hiddenSet, normalizedQuery, selectedProject]);
 
   const pinnedLive = useMemo(
     () => visibleSessions.filter((session) => pinnedSet.has(session.id)),
@@ -221,10 +265,12 @@ export function SessionsScreen({
 
   const visibleSaved = useMemo(
     () =>
-      dedupedSaved.filter(
-        (session) => savedMatches(session, normalizedQuery) && matchesProject(session.cwd),
-      ),
-    [dedupedSaved, normalizedQuery, selectedProject],
+      dedupedSaved.filter((session) => {
+        const key = session.liveSessionId || session.id;
+        if (archivedSet.has(key) || hiddenSet.has(session.cwd)) return false;
+        return savedMatches(session, normalizedQuery) && matchesProject(session.cwd);
+      }),
+    [dedupedSaved, archivedSet, hiddenSet, normalizedQuery, selectedProject],
   );
 
   const pinnedSaved = useMemo(
@@ -259,6 +305,10 @@ export function SessionsScreen({
     [groups],
   );
   const pendingCount = pendingApprovalCount(sessions);
+  const hasFilteredSavedOut = dedupedSaved.some((session) => {
+    const key = session.liveSessionId || session.id;
+    return archivedSet.has(key) || hiddenSet.has(session.cwd);
+  });
 
   const openSaved = async (session: SavedSession) => {
     if (resumingPath) return;
@@ -275,6 +325,10 @@ export function SessionsScreen({
     } else {
       setSavedError(result.error || "Could not open the session.");
     }
+  };
+
+  const archiveSession = (key: string) => {
+    void toggleArchive(key, !archivedSet.has(key));
   };
 
   return (
@@ -295,6 +349,20 @@ export function SessionsScreen({
             <Monitor size={14} aria-hidden="true" />
             <span className="computer-switch-name">{hostname || "Computer"}</span>
             <ChevronDown size={13} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="icon-btn archive-trigger"
+            onClick={() => setArchivedOpen(true)}
+            aria-label={archivedCount > 0 ? `Archived sessions, ${archivedCount}` : "Archived sessions"}
+            title={archivedCount > 0 ? `Archived sessions · ${archivedCount}` : "Archived sessions"}
+          >
+            <Archive size={17} />
+            {archivedCount > 0 && (
+              <span className="inbox-badge archive-badge" aria-hidden="true">
+                {archivedCount > 9 ? "9+" : archivedCount}
+              </span>
+            )}
           </button>
           <ApprovalInboxButton count={pendingCount} onClick={() => setInboxOpen(true)} />
           <button
@@ -358,23 +426,43 @@ export function SessionsScreen({
               )}
             </label>
 
-            <label className="project-filter">
-              <FolderOpen size={14} aria-hidden="true" />
-              <select
-                className="project-select"
-                value={selectedProject}
-                onChange={(event) => setProjectFilter(event.target.value)}
-                aria-label="Filter by project"
+            <div className="project-controls">
+              <label className="project-filter">
+                <FolderOpen size={14} aria-hidden="true" />
+                <select
+                  className="project-select"
+                  value={selectedProject}
+                  onChange={(event) => setProjectFilter(event.target.value)}
+                  aria-label="Filter by project"
+                >
+                  <option value="all">All projects</option>
+                  {visibleProjects.map((project) => (
+                    <option key={project.path} value={project.path}>
+                      {project.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={13} className="project-filter-chev" aria-hidden="true" />
+              </label>
+              <button
+                type="button"
+                className="icon-btn project-visibility-btn"
+                onClick={() => setProjectsOpen(true)}
+                aria-label={
+                  hiddenProjects.length > 0
+                    ? `Choose visible projects, ${hiddenProjects.length} hidden`
+                    : "Choose visible projects"
+                }
+                title="Choose visible projects"
               >
-                <option value="all">All projects</option>
-                {projects.map((project) => (
-                  <option key={project.path} value={project.path}>
-                    {project.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={13} className="project-filter-chev" aria-hidden="true" />
-            </label>
+                <SlidersHorizontal size={16} />
+                {hiddenProjects.length > 0 && (
+                  <span className="inbox-badge project-hidden-badge" aria-hidden="true">
+                    {hiddenProjects.length > 9 ? "9+" : hiddenProjects.length}
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
 
           <div className="aside-connection">
@@ -413,9 +501,13 @@ export function SessionsScreen({
               <EmptySessions />
             ) : pinnedLive.length === 0 && pinnedSaved.length === 0 && categoryGroups.length === 0 ? (
               <div className="saved-state">
-                {hasProjectFilter
-                  ? `No sessions in ${selectedProjectName}.`
-                  : `No sessions match “${query.trim()}”.`}
+                {hasQuery
+                  ? `No sessions match “${query.trim()}”.`
+                  : hasProjectFilter
+                    ? `No sessions in ${selectedProjectName}.`
+                    : hasHiddenOrArchived
+                      ? "No visible sessions. Restore archived sessions or adjust project visibility."
+                      : "No active sessions."}
               </div>
             ) : (
               <>
@@ -435,6 +527,8 @@ export function SessionsScreen({
                           grouped
                           pinnedIds={pinned}
                           onTogglePin={(id) => void togglePin(id, !pinnedSet.has(id))}
+                          archivedIds={archived}
+                          onToggleArchive={archiveSession}
                         />
                       )}
                       {pinnedSaved.map((session) => {
@@ -448,6 +542,7 @@ export function SessionsScreen({
                             disabled={Boolean(resumingPath) && resumingPath !== session.path}
                             pinned
                             onTogglePin={() => void togglePin(pinKey, !pinnedSet.has(pinKey))}
+                            onToggleArchive={() => archiveSession(pinKey)}
                             onOpen={() => void openSaved(session)}
                           />
                         );
@@ -469,6 +564,8 @@ export function SessionsScreen({
                       grouped
                       pinnedIds={pinned}
                       onTogglePin={(id) => void togglePin(id, !pinnedSet.has(id))}
+                      archivedIds={archived}
+                      onToggleArchive={archiveSession}
                     />
                   </div>
                 ))}
@@ -479,7 +576,7 @@ export function SessionsScreen({
           <section className="sessions-section saved-section">
             <div className="section-head">
               <h2>Recent sessions</h2>
-              <span className="count-chip">{hasQuery || hasProjectFilter ? visibleSavedCount : dedupedSaved.length}</span>
+              <span className="count-chip">{visibleSavedCount}</span>
             </div>
 
             {savedError && (
@@ -498,7 +595,11 @@ export function SessionsScreen({
                   ? `No saved sessions in ${selectedProjectName}.`
                   : hasQuery
                     ? `No saved sessions match “${query.trim()}”.`
-                    : "No saved sessions yet. Your pi conversations show up here, grouped by folder."}
+                    : pinnedSaved.length > 0
+                      ? "All saved sessions are pinned above."
+                      : hasFilteredSavedOut
+                        ? "No saved sessions to show. Restore archived sessions or adjust project visibility."
+                        : "No saved sessions yet. Your pi conversations show up here, grouped by folder."}
               </div>
             ) : (
               groups.map((group) => (
@@ -525,6 +626,7 @@ export function SessionsScreen({
                           disabled={Boolean(resumingPath) && resumingPath !== session.path}
                           pinned={pinnedSet.has(pinKey)}
                           onTogglePin={() => void togglePin(pinKey, !pinnedSet.has(pinKey))}
+                          onToggleArchive={() => archiveSession(pinKey)}
                           onOpen={() => void openSaved(session)}
                         />
                       );
@@ -576,6 +678,33 @@ export function SessionsScreen({
           setInboxOpen(false);
           selectSession(sessionId);
         }}
+      />
+
+      <ArchivedSessionsSheet
+        open={archivedOpen}
+        onClose={() => setArchivedOpen(false)}
+        live={archivedLive}
+        saved={archivedSaved}
+        archivedIds={archived}
+        onRestore={(key) => void toggleArchive(key, false)}
+        onOpenLive={(sessionId) => {
+          setArchivedOpen(false);
+          selectSession(sessionId);
+        }}
+        onOpenSaved={(session) => {
+          setArchivedOpen(false);
+          void openSaved(session);
+        }}
+        activeId={state.activeId}
+        resumingPath={resumingPath}
+      />
+
+      <ProjectsSheet
+        open={projectsOpen}
+        onClose={() => setProjectsOpen(false)}
+        projects={allProjects}
+        hiddenProjects={hiddenProjects}
+        onSetHidden={(path, hidden) => setProjectHidden(path, hidden)}
       />
     </div>
   );

@@ -11,6 +11,7 @@ import type {
   SessionDetail,
   SessionSummary,
   ToastItem,
+  WorkspaceFolder,
   WorkspacePrefs,
 } from "../types";
 import { applyEvent } from "./events";
@@ -63,7 +64,7 @@ const initialState: State = {
   phase: "connecting",
   authFailed: false,
   hostname: "",
-  prefs: { pinned: [] },
+  prefs: { pinned: [], archived: [], hiddenProjects: [], folders: [], sessionFolders: {} },
   sessions: [],
   activeId: null,
   detail: null,
@@ -75,6 +76,47 @@ const initialState: State = {
 
 type PendingRequest = { resolve: (msg: any) => void; timer: number };
 
+function parsePrefs(raw: any): WorkspacePrefs {
+  const list = (value: unknown): string[] =>
+    Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
+      : [];
+  const folders: WorkspaceFolder[] = [];
+  if (Array.isArray(raw?.folders)) {
+    const seenIds = new Set<string>();
+    const seenNames = new Set<string>();
+    for (const item of raw.folders) {
+      if (!item || typeof item !== "object") continue;
+      const id = typeof item.id === "string" ? item.id.trim() : "";
+      const name = typeof item.name === "string" ? item.name.trim() : "";
+      if (!id || !name || seenIds.has(id) || seenNames.has(name.toLowerCase())) continue;
+      seenIds.add(id);
+      seenNames.add(name.toLowerCase());
+      folders.push({ id, name });
+      if (folders.length >= 50) break;
+    }
+  }
+  const folderIds = new Set(folders.map((folder) => folder.id));
+  const sessionFolders: Record<string, string> = {};
+  if (raw?.sessionFolders && typeof raw.sessionFolders === "object" && !Array.isArray(raw.sessionFolders)) {
+    let count = 0;
+    for (const [key, folderId] of Object.entries(raw.sessionFolders)) {
+      if (count >= 500) break;
+      const trimmed = key.trim();
+      if (!trimmed || typeof folderId !== "string" || !folderIds.has(folderId)) continue;
+      sessionFolders[trimmed] = folderId;
+      count += 1;
+    }
+  }
+  return {
+    pinned: list(raw?.pinned),
+    archived: list(raw?.archived),
+    hiddenProjects: list(raw?.hiddenProjects),
+    folders,
+    sessionFolders,
+  };
+}
+
 function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "hello":
@@ -83,7 +125,7 @@ function reducer(state: State, action: Action): State {
         phase: "online",
         authFailed: false,
         hostname: action.hostname || "",
-        prefs: action.prefs || { pinned: [] },
+        prefs: action.prefs || parsePrefs(null),
         watchedDetails: {},
         sessions: action.sessions,
         loadingSession: Boolean(state.activeId),
@@ -394,11 +436,7 @@ export function useBridge(conn: Connection) {
               type: "hello",
               sessions: msg.sessions || [],
               hostname: typeof msg.hostname === "string" ? msg.hostname : "",
-              prefs: {
-                pinned: Array.isArray(msg.prefs?.pinned)
-                  ? msg.prefs.pinned.filter((key: unknown): key is string => typeof key === "string")
-                  : [],
-              },
+              prefs: parsePrefs(msg.prefs),
             });
             if (activeIdRef.current) subscribe(activeIdRef.current);
             if (watchIdsRef.current.length > 0) {
@@ -440,11 +478,7 @@ export function useBridge(conn: Connection) {
           case "prefs_updated":
             dispatch({
               type: "prefs",
-              prefs: {
-                pinned: Array.isArray(msg.prefs?.pinned)
-                  ? msg.prefs.pinned.filter((key: unknown): key is string => typeof key === "string")
-                  : [],
-              },
+              prefs: parsePrefs(msg.prefs),
             });
             break;
           case "watched_session":
@@ -737,14 +771,51 @@ export function useBridge(conn: Connection) {
     async (key: string, pinned: boolean): Promise<{ ok: boolean; error?: string }> => {
       const msg = await request((id) => ({ type: "set_pinned", id, key, pinned }), 8000);
       if (msg.ok && msg.prefs) {
-        dispatch({
-          type: "prefs",
-          prefs: {
-            pinned: Array.isArray(msg.prefs.pinned)
-              ? msg.prefs.pinned.filter((value: unknown): value is string => typeof value === "string")
-              : [],
-          },
-        });
+        dispatch({ type: "prefs", prefs: parsePrefs(msg.prefs) });
+      }
+      return { ok: Boolean(msg.ok), error: msg.error };
+    },
+    [request],
+  );
+
+  const toggleArchive = useCallback(
+    async (key: string, archived: boolean): Promise<{ ok: boolean; error?: string }> => {
+      const msg = await request((id) => ({ type: "set_archived", id, key, archived }), 8000);
+      if (msg.ok && msg.prefs) {
+        dispatch({ type: "prefs", prefs: parsePrefs(msg.prefs) });
+      }
+      return { ok: Boolean(msg.ok), error: msg.error };
+    },
+    [request],
+  );
+
+  const setProjectHidden = useCallback(
+    async (path: string, hidden: boolean): Promise<{ ok: boolean; error?: string }> => {
+      const msg = await request((id) => ({ type: "set_project_hidden", id, path, hidden }), 8000);
+      if (msg.ok && msg.prefs) {
+        dispatch({ type: "prefs", prefs: parsePrefs(msg.prefs) });
+      }
+      return { ok: Boolean(msg.ok), error: msg.error };
+    },
+    [request],
+  );
+
+  const saveFolders = useCallback(
+    async (folders: WorkspaceFolder[]): Promise<{ ok: boolean; error?: string }> => {
+      const msg = await request((id) => ({ type: "set_folders", id, folders }), 8000);
+      if (msg.ok && msg.prefs) {
+        dispatch({ type: "prefs", prefs: parsePrefs(msg.prefs) });
+      }
+      return { ok: Boolean(msg.ok), error: msg.error };
+    },
+    [request],
+  );
+
+  const moveSessionToFolder = useCallback(
+    async (key: string, folderId: string | null): Promise<{ ok: boolean; error?: string }> => {
+      const msg = await request((id) => ({ type: "set_session_folder", id, key, folderId }), 8000);
+      if (msg.ok && msg.prefs) {
+        dispatch({ type: "prefs", prefs: parsePrefs(msg.prefs) });
       }
       return { ok: Boolean(msg.ok), error: msg.error };
     },
@@ -798,6 +869,10 @@ export function useBridge(conn: Connection) {
       listSavedSessions,
       resumeSession,
       togglePin,
+      toggleArchive,
+      setProjectHidden,
+      saveFolders,
+      moveSessionToFolder,
       getGitDiff,
       watchSessions,
     }),
@@ -822,6 +897,10 @@ export function useBridge(conn: Connection) {
       listSavedSessions,
       resumeSession,
       togglePin,
+      toggleArchive,
+      setProjectHidden,
+      saveFolders,
+      moveSessionToFolder,
       getGitDiff,
       watchSessions,
     ],

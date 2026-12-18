@@ -625,6 +625,7 @@ export function ChatScreen({
         selectSession={selectSession}
         pinnedIds={state.prefs.pinned}
         onTogglePin={(key) => void togglePin(key, !state.prefs.pinned.includes(key))}
+        archivedIds={state.prefs.archived}
       />
 
       <ChoiceSheet

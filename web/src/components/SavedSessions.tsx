@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, ChevronRight, History, Loader2, Radio, Search, Star, X } from "lucide-react";
+import { AlertCircle, Archive, ArchiveRestore, ChevronRight, History, Loader2, Radio, Search, Star, X } from "lucide-react";
 import type { SavedSession } from "../types";
 import { baseName, homeShorten, relativeTime } from "../lib/format";
 
@@ -14,6 +14,8 @@ export function SavedSessionCard({
   disabled,
   pinned = false,
   onTogglePin,
+  archived = false,
+  onToggleArchive,
   onOpen,
 }: {
   session: SavedSession;
@@ -22,6 +24,8 @@ export function SavedSessionCard({
   disabled?: boolean;
   pinned?: boolean;
   onTogglePin?: () => void;
+  archived?: boolean;
+  onToggleArchive?: () => void;
   onOpen: () => void;
 }) {
   return (
@@ -64,6 +68,18 @@ export function SavedSessionCard({
             <Star size={14} fill={pinned ? "currentColor" : "none"} />
           </button>
         )}
+        {onToggleArchive && (
+          <button
+            type="button"
+            className={`session-archive-btn ${archived ? "active" : ""}`.trim()}
+            onClick={onToggleArchive}
+            aria-label={archived ? "Restore session" : "Archive session"}
+            aria-pressed={archived}
+            title={archived ? "Restore session" : "Archive session"}
+          >
+            {archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+          </button>
+        )}
         <ChevronRight size={15} className="session-chev" aria-hidden="true" />
       </span>
     </div>
@@ -79,6 +95,7 @@ export function SavedSessionsSheet({
   selectSession,
   pinnedIds = [],
   onTogglePin,
+  archivedIds = [],
 }: {
   open: boolean;
   onClose: () => void;
@@ -88,6 +105,7 @@ export function SavedSessionsSheet({
   selectSession: (id: string) => void;
   pinnedIds?: string[];
   onTogglePin?: (key: string) => void;
+  archivedIds?: string[];
 }) {
   const [sessions, setSessions] = useState<SavedSession[]>([]);
   const [loading, setLoading] = useState(false);
@@ -122,17 +140,22 @@ export function SavedSessionsSheet({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, busyPath, onClose]);
 
+  const available = useMemo(() => {
+    const archivedSet = new Set(archivedIds);
+    return sessions.filter((session) => !archivedSet.has(session.liveSessionId || session.id));
+  }, [sessions, archivedIds]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return sessions;
-    return sessions.filter((session) =>
+    if (!q) return available;
+    return available.filter((session) =>
       [savedSessionTitle(session), session.cwd, session.preview, session.model?.name, session.model?.id]
         .filter(Boolean)
         .join(" ")
         .toLowerCase()
         .includes(q),
     );
-  }, [sessions, query]);
+  }, [available, query]);
 
   if (!open) return null;
 
@@ -171,7 +194,7 @@ export function SavedSessionsSheet({
         </header>
 
         <div className="sheet-body">
-          {sessions.length > 0 && (
+          {available.length > 0 && (
             <div className="picker-search">
               <Search size={15} />
               <input
@@ -197,6 +220,8 @@ export function SavedSessionsSheet({
             </div>
           ) : sessions.length === 0 ? (
             <div className="picker-state">No saved sessions in this folder yet.</div>
+          ) : available.length === 0 ? (
+            <div className="picker-state">All saved sessions here are archived. Restore them from the Sessions workspace.</div>
           ) : filtered.length === 0 ? (
             <div className="picker-state">No saved sessions match “{query.trim()}”.</div>
           ) : (

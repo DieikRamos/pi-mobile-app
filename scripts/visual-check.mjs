@@ -156,7 +156,7 @@ const baseMessages = [
     role: "toolResult",
     toolCallId: "call_demo_1b",
     toolName: "read",
-    content: [{ type: "text", text: "{\n  \"name\": \"pi-mobile-app\",\n  \"version\": \"0.8.0\",\n  \"scripts\": {\n    \"test:visual\": \"node scripts/visual-check.mjs\"\n  }\n}" }],
+    content: [{ type: "text", text: "{\n  \"name\": \"pi-mobile-app\",\n  \"version\": \"0.9.0\",\n  \"scripts\": {\n    \"test:visual\": \"node scripts/visual-check.mjs\"\n  }\n}" }],
     isError: false,
     timestamp: now - 178500,
   },
@@ -680,6 +680,104 @@ check(
 await page.locator('.inbox-sheet button[aria-label="Close"]').click();
 await page.waitForSelector(".inbox-sheet", { state: "detached" });
 
+// 2d. Archive live and saved sessions without ending them, then restore them.
+await page.locator(".saved-section .saved-card", { hasText: "export json" }).locator('button[aria-label="Archive session"]').click();
+await page.waitForFunction(() => document.querySelectorAll(".saved-section .saved-card").length === 0, null, { timeout: 5000 });
+await page.locator(".active-section .session-card", { hasText: "api-keys" }).locator('button[aria-label="Archive session"]').click();
+await page.waitForFunction(
+  () => !Array.from(document.querySelectorAll(".active-section .session-card")).some((el) => (el.textContent || "").includes("api-keys")),
+  null,
+  { timeout: 5000 },
+);
+await page.waitForFunction(
+  () => document.querySelector(".archive-trigger")?.getAttribute("aria-label") === "Archived sessions, 2",
+  null,
+  { timeout: 5000 },
+);
+check(
+  "archiving live and saved sessions hides them from the workspace",
+  (await page.locator(".active-section .session-card", { hasText: "api-keys" }).count()) === 0 &&
+    (await page.locator(".saved-section .saved-card", { hasText: "export json" }).count()) === 0 &&
+    (await page.locator(".archive-trigger").getAttribute("aria-label")) === "Archived sessions, 2",
+);
+await page.locator(".archive-trigger").click();
+await page.waitForSelector(".archived-sheet", { timeout: 5000 });
+await page.waitForSelector(".archived-sheet .session-card", { timeout: 5000 });
+await sleep(300);
+await shot("47-archived-sessions.png");
+const archivedText = await page.locator(".archived-sheet").innerText();
+check(
+  "archived sheet lists archived live and saved sessions with restore controls",
+  archivedText.includes("api-keys") &&
+    archivedText.includes("export json") &&
+    (await page.locator('.archived-sheet button[aria-label="Restore session"]').count()) === 2,
+);
+await page.locator(".archived-sheet .session-card", { hasText: "api-keys" }).locator('button[aria-label="Restore session"]').click();
+await page.waitForFunction(
+  () => !Array.from(document.querySelectorAll(".archived-sheet .session-card")).some((el) => (el.textContent || "").includes("api-keys")),
+  null,
+  { timeout: 5000 },
+);
+await page.locator(".archived-sheet .saved-card", { hasText: "export json" }).locator('button[aria-label="Restore session"]').click();
+await page.waitForSelector(".archived-sheet .archived-empty", { timeout: 5000 });
+check(
+  "restoring archived sessions brings them back to the workspace",
+  (await page.locator(".archived-sheet .archived-empty").innerText()).includes("No archived sessions"),
+);
+await page.locator('.archived-sheet button[aria-label="Close"]').click();
+await page.waitForSelector(".archived-sheet", { state: "detached" });
+await page.waitForSelector(".active-section .session-card");
+check(
+  "restored sessions return to the active and recent lists",
+  (await page.locator(".active-section .session-card", { hasText: "api-keys" }).count()) === 1 &&
+    (await page.locator(".saved-section .saved-card", { hasText: "export json" }).count()) === 1 &&
+    (await page.locator(".archive-trigger").getAttribute("aria-label")) === "Archived sessions",
+);
+
+// 2e. Project visibility sheet chooses which project folders appear in the workspace.
+await page.locator(".project-visibility-btn").click();
+await page.waitForSelector(".projects-sheet", { timeout: 5000 });
+await page.waitForSelector(".projects-sheet .project-visibility-row", { timeout: 5000 });
+check("project visibility sheet lists every project folder", (await page.locator(".projects-sheet .project-visibility-row").count()) === 3);
+await page.locator('.projects-sheet .project-visibility-row[aria-label="Hide api-gateway"]').click();
+await page.waitForSelector('.projects-sheet .project-visibility-row[aria-label="Show api-gateway"]', { timeout: 5000 });
+await sleep(300);
+await shot("48-visible-projects.png");
+const hiddenSheetText = await page.locator(".projects-sheet").innerText();
+check(
+  "hiding a project marks it Hidden in the visibility sheet",
+  hiddenSheetText.includes("Hidden") &&
+    hiddenSheetText.includes("1 hidden") &&
+    (await page.locator('.projects-sheet .project-visibility-row[aria-label="Show api-gateway"]').getAttribute("aria-pressed")) === "false",
+);
+await page.locator('.projects-sheet button[aria-label="Close"]').click();
+await page.waitForSelector(".projects-sheet", { state: "detached" });
+await page.waitForFunction(
+  () => !Array.from(document.querySelectorAll(".active-section .session-card")).some((el) => (el.textContent || "").includes("api-keys")),
+  null,
+  { timeout: 5000 },
+);
+check(
+  "hidden projects disappear from the workspace and project filter",
+  (await page.locator(".active-section .session-card", { hasText: "api-keys" }).count()) === 0 &&
+    (await page.locator('select[aria-label="Filter by project"] option').count()) === 3 &&
+    (await page.locator(".project-visibility-btn").getAttribute("aria-label")) === "Choose visible projects, 1 hidden",
+);
+await page.locator(".project-visibility-btn").click();
+await page.waitForSelector(".projects-sheet", { timeout: 5000 });
+await page.locator(".projects-sheet .projects-sheet-foot .ghost-btn").click();
+await page.waitForSelector('.projects-sheet .project-visibility-row[aria-label="Hide api-gateway"]', { timeout: 5000 });
+await sleep(200);
+await page.locator('.projects-sheet button[aria-label="Close"]').click();
+await page.waitForSelector(".projects-sheet", { state: "detached" });
+await page.waitForSelector(".active-section .session-card");
+check(
+  "Show all projects restores hidden projects and filter options",
+  (await page.locator(".active-section .session-card", { hasText: "api-keys" }).count()) === 1 &&
+    (await page.locator('select[aria-label="Filter by project"] option').count()) === 4 &&
+    (await page.locator(".project-visibility-btn").getAttribute("aria-label")) === "Choose visible projects",
+);
+
 // 3. Open the first session → chat snapshot
 await page.locator(".session-card", { hasText: "refactor auth" }).click();
 await page.waitForSelector(".chat-shell");
@@ -846,9 +944,88 @@ await sleep(200);
 // 4. Drawer
 await page.locator('button[aria-label="Open sessions"]').click();
 await page.waitForSelector(".drawer");
-await sleep(350);
+await page.waitForSelector(".drawer .drawer-project-group", { timeout: 5000 });
+const drawerGroupText = await page.locator(".drawer-project-groups").innerText();
+check(
+  "drawer groups sessions by project folder",
+  (await page.locator(".drawer .drawer-project-group").count()) === 3 &&
+    (await page.locator(".drawer .drawer-project-head").count()) === 3 &&
+    drawerGroupText.includes("api-gateway") &&
+    drawerGroupText.includes("my-app") &&
+    drawerGroupText.includes("pi-mobile-app"),
+);
+await page.locator('.drawer select[aria-label="Group sessions"]').selectOption("flat");
+await page.waitForFunction(() => !document.querySelector(".drawer .drawer-project-group"), null, { timeout: 5000 });
+check(
+  "drawer switches to a flat session list and back to projects",
+  (await page.locator(".drawer .session-card").count()) === 3 &&
+    (await page.locator('.drawer select[aria-label="Group sessions"]').inputValue()) === "flat",
+);
+await page.locator('.drawer select[aria-label="Group sessions"]').selectOption("project");
+await page.waitForSelector(".drawer .drawer-project-group", { timeout: 5000 });
+await sleep(300);
 await shot("04-drawer.png");
 check("drawer lists sessions", (await page.locator(".drawer .session-card").count()) === 3);
+
+// 4b. Manual folders: create a folder, move a session into it, rename and delete it.
+await page.locator('.drawer select[aria-label="Group sessions"]').selectOption("folders");
+await page.waitForSelector(".drawer .drawer-folder-new-btn", { timeout: 5000 });
+await page.locator(".drawer .drawer-folder-new-btn").click();
+await page.waitForSelector('.drawer input[aria-label="New folder name"]', { timeout: 5000 });
+await page.locator('.drawer input[aria-label="New folder name"]').fill("Focus");
+await page.locator('.drawer button[aria-label="Create folder"]').click();
+await page.waitForSelector('.drawer-folder-action[aria-label="Rename folder Focus"]', { timeout: 5000 });
+await page.locator(".drawer-folder-group .session-card", { hasText: "deploy" }).locator('button[aria-label="Move session to folder"]').click();
+await page.waitForSelector(".folder-picker-sheet", { timeout: 5000 });
+await sleep(250);
+await shot("50-move-folder.png");
+await page.locator(".folder-picker-sheet .folder-picker-row", { hasText: "Focus" }).click();
+await page.waitForFunction(
+  () => {
+    const focus = Array.from(document.querySelectorAll(".drawer-folder-group")).find(
+      (group) => (group.querySelector(".drawer-project-name")?.textContent || "").trim() === "Focus",
+    );
+    return Boolean(
+      focus &&
+        Array.from(focus.querySelectorAll(".session-card")).some((card) => (card.textContent || "").includes("deploy")),
+    );
+  },
+  null,
+  { timeout: 5000 },
+);
+const unfiledText = await page.locator(".drawer-unfiled-group").innerText();
+check(
+  "drawer creates a manual folder and moves a session into it",
+  unfiledText.includes("api-keys") && unfiledText.includes("refactor auth") && !unfiledText.includes("deploy"),
+);
+await sleep(250);
+await shot("49-manual-folders.png");
+await page.locator('.drawer-folder-action[aria-label="Rename folder Focus"]').click();
+await page.waitForSelector('.drawer input[aria-label="Folder name for Focus"]', { timeout: 5000 });
+await page.locator('.drawer input[aria-label="Folder name for Focus"]').fill("Priority");
+await page.locator('.drawer button[aria-label="Save folder name"]').click();
+await page.waitForSelector('.drawer-folder-action[aria-label="Rename folder Priority"]', { timeout: 5000 });
+check(
+  "manual folders can be renamed and deleted, unfiling their sessions",
+  (await page.locator('.drawer-folder-action[aria-label="Delete folder Priority"]').count()) === 1,
+);
+await page.locator('.drawer-folder-action[aria-label="Delete folder Priority"]').click();
+await page.waitForFunction(
+  () => {
+    const unfiled = document.querySelector(".drawer-unfiled-group");
+    return Boolean(
+      !document.querySelector(".drawer-folder-action") &&
+        unfiled &&
+        Array.from(unfiled.querySelectorAll(".session-card")).some((card) =>
+          (card.textContent || "").includes("deploy"),
+        ),
+    );
+  },
+  null,
+  { timeout: 5000 },
+);
+await page.locator('.drawer select[aria-label="Group sessions"]').selectOption("project");
+await page.waitForSelector(".drawer .drawer-project-group", { timeout: 5000 });
 await page.locator('.drawer button[aria-label="Close"]').click();
 await sleep(200);
 
