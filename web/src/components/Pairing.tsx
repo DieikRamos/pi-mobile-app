@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertCircle, ArrowRight, Loader2, ScanLine, Smartphone, Terminal } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Loader2, ScanLine, Smartphone, Terminal } from "lucide-react";
 import type { Connection } from "../types";
 import { LogoMark } from "./Logo";
 import { QrCode } from "./QrCode";
@@ -50,11 +50,13 @@ export function Pairing({
   initialToken,
   error,
   onConnect,
+  onCancel,
 }: {
   initialHost?: string;
   initialToken?: string;
   error?: string | null;
   onConnect: (conn: Connection) => void;
+  onCancel?: () => void;
 }) {
   const [host, setHost] = useState(initialHost || defaultHost());
   const [token, setToken] = useState(initialToken || "");
@@ -119,6 +121,11 @@ export function Pairing({
               <h1 className="pairing-title">Pi Mobile</h1>
               <div className="pairing-kicker">Local developer workspace</div>
             </div>
+            {onCancel && (
+              <button type="button" className="ghost-btn pairing-back-btn" onClick={onCancel}>
+                <ArrowLeft size={14} /> Back
+              </button>
+            )}
           </header>
 
           <div className="pairing-intro">

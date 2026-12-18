@@ -12,7 +12,7 @@ export function Drawer({
   onClose,
   bridge,
   conn,
-  onUnpair,
+  onOpenComputers,
   onNewSession,
   onEndSession,
   variant = "overlay",
@@ -21,12 +21,13 @@ export function Drawer({
   onClose: () => void;
   bridge: ReturnType<typeof useBridge>;
   conn: Connection;
-  onUnpair: () => void;
+  onOpenComputers: () => void;
   onNewSession: () => void;
   onEndSession: () => void;
   variant?: "overlay" | "sidebar";
 }) {
-  const { state, sessions, detail, selectSession, closeSession } = bridge;
+  const { state, sessions, detail, selectSession, closeSession, togglePin } = bridge;
+  const pinned = state.prefs.pinned;
   const sidebar = variant === "sidebar";
   const [query, setQuery] = useState("");
 
@@ -85,7 +86,7 @@ export function Drawer({
           conn={conn}
           hostname={sessions[0]?.hostname}
           online={state.phase === "online"}
-          onUnpair={onUnpair}
+          onOpenComputers={onOpenComputers}
           compact
         />
 
@@ -132,6 +133,8 @@ export function Drawer({
               sessions={filtered}
               activeId={state.activeId}
               grouped
+              pinnedIds={pinned}
+              onTogglePin={(id) => void togglePin(id, !pinned.includes(id))}
               onSelect={(id) => {
                 selectSession(id);
                 onClose();

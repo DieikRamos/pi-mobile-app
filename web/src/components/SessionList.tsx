@@ -7,6 +7,7 @@ import {
   Loader2,
   Monitor,
   Moon,
+  Star,
   Terminal,
   WifiOff,
 } from "lucide-react";
@@ -49,11 +50,15 @@ export function SessionCard({
   active,
   onSelect,
   grouped = false,
+  pinned = false,
+  onTogglePin,
 }: {
   session: SessionSummary;
   active?: boolean;
   onSelect: () => void;
   grouped?: boolean;
+  pinned?: boolean;
+  onTogglePin?: () => void;
 }) {
   const title = sessionTitle(session);
   const model = modelLabel(session.model);
@@ -71,62 +76,81 @@ export function SessionCard({
             : "ready";
 
   return (
-    <button
-      type="button"
-      className={`session-card ${active ? "active" : ""} session-state-${state}`}
-      onClick={onSelect}
-      aria-current={active ? "true" : undefined}
+    <div
+      className={`session-card ${active ? "active" : ""} ${pinned ? "pinned" : ""} session-state-${state}`.trim()}
+      data-session-id={session.id}
     >
-      <span className={`session-status-icon state-${state}`} title={stateLabel}>
-        <StatusIcon state={state} />
-        <span className="sr-only">{stateLabel}</span>
-      </span>
-      <span className="session-main">
-        <span className="session-top">
-          <span className="session-title">{title}</span>
-          <span className="session-time">{relativeTime(session.updatedAt)}</span>
+      <button
+        type="button"
+        className="session-open"
+        onClick={onSelect}
+        aria-current={active ? "true" : undefined}
+      >
+        <span className={`session-status-icon state-${state}`} title={stateLabel}>
+          <StatusIcon state={state} />
+          <span className="sr-only">{stateLabel}</span>
         </span>
-        <span className="session-preview">{session.preview || "No messages yet"}</span>
-        <span className="session-meta">
-          {folder && (
-            <span className="meta-item">
-              <FolderOpen size={11} />
-              {folder}
-            </span>
-          )}
-          {model && (
-            <span className="meta-item">
-              <Cpu size={11} />
-              {model}
-            </span>
-          )}
-          <span
-            className="meta-item session-kind"
-            title={session.managed ? "Hub-managed session" : "Terminal session"}
-          >
-            {session.managed ? <Monitor size={11} /> : <Terminal size={11} />}
-            {session.managed ? "Hub" : "Terminal"}
+        <span className="session-main">
+          <span className="session-top">
+            <span className="session-title">{title}</span>
+            <span className="session-time">{relativeTime(session.updatedAt)}</span>
           </span>
-          {state === "waiting" && (
-            <span className={`meta-badge waiting ${grouped ? "sr-only" : ""}`.trim()} title={stateLabel}>
-              waiting for you
+          <span className="session-preview">{session.preview || "No messages yet"}</span>
+          <span className="session-meta">
+            {folder && (
+              <span className="meta-item">
+                <FolderOpen size={11} />
+                {folder}
+              </span>
+            )}
+            {model && (
+              <span className="meta-item">
+                <Cpu size={11} />
+                {model}
+              </span>
+            )}
+            <span
+              className="meta-item session-kind"
+              title={session.managed ? "Hub-managed session" : "Terminal session"}
+            >
+              {session.managed ? <Monitor size={11} /> : <Terminal size={11} />}
+              {session.managed ? "Hub" : "Terminal"}
             </span>
-          )}
-          {state === "running" && (
-            <span className={`meta-badge running ${grouped ? "sr-only" : ""}`.trim()} title={stateLabel}>
-              running
-            </span>
-          )}
-          {state === "sleeping" && (
-            <span className={`meta-badge sleeping ${grouped ? "sr-only" : ""}`.trim()}>sleeping</span>
-          )}
-          {state === "offline" && (
-            <span className={`meta-badge offline ${grouped ? "sr-only" : ""}`.trim()}>offline</span>
-          )}
+            {state === "waiting" && (
+              <span className={`meta-badge waiting ${grouped ? "sr-only" : ""}`.trim()} title={stateLabel}>
+                waiting for you
+              </span>
+            )}
+            {state === "running" && (
+              <span className={`meta-badge running ${grouped ? "sr-only" : ""}`.trim()} title={stateLabel}>
+                running
+              </span>
+            )}
+            {state === "sleeping" && (
+              <span className={`meta-badge sleeping ${grouped ? "sr-only" : ""}`.trim()}>sleeping</span>
+            )}
+            {state === "offline" && (
+              <span className={`meta-badge offline ${grouped ? "sr-only" : ""}`.trim()}>offline</span>
+            )}
+          </span>
         </span>
+      </button>
+      <span className="session-actions">
+        {onTogglePin && (
+          <button
+            type="button"
+            className={`session-pin-btn ${pinned ? "active" : ""}`.trim()}
+            onClick={onTogglePin}
+            aria-label={pinned ? "Unpin session" : "Pin session"}
+            aria-pressed={pinned}
+            title={pinned ? "Unpin session" : "Pin session"}
+          >
+            <Star size={14} fill={pinned ? "currentColor" : "none"} />
+          </button>
+        )}
+        <ChevronRight size={15} className="session-chev" aria-hidden="true" />
       </span>
-      <ChevronRight size={15} className="session-chev" aria-hidden="true" />
-    </button>
+    </div>
   );
 }
 
@@ -143,14 +167,21 @@ export function SessionList({
   activeId,
   onSelect,
   grouped = false,
+  pinnedIds = [],
+  onTogglePin,
 }: {
   sessions: SessionSummary[];
   activeId?: string | null;
   onSelect: (id: string) => void;
   grouped?: boolean;
+  pinnedIds?: string[];
+  onTogglePin?: (id: string) => void;
 }) {
   if (sessions.length === 0) return null;
+  const pinnedSet = new Set(pinnedIds);
   const ordered = sessions.slice().sort((a, b) => {
+    const pinnedDiff = Number(pinnedSet.has(b.id)) - Number(pinnedSet.has(a.id));
+    if (pinnedDiff !== 0) return pinnedDiff;
     const diff = priority(a) - priority(b);
     if (diff !== 0) return diff;
     return b.updatedAt - a.updatedAt;
@@ -164,6 +195,8 @@ export function SessionList({
           active={session.id === activeId}
           onSelect={() => onSelect(session.id)}
           grouped={grouped}
+          pinned={pinnedSet.has(session.id)}
+          onTogglePin={onTogglePin ? () => onTogglePin(session.id) : undefined}
         />
       ))}
     </div>

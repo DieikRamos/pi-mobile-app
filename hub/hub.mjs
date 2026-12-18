@@ -17,13 +17,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
-import { spawn, execFileSync } from "node:child_process";
+import { spawn, execFileSync, execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const WEB_DIST = path.join(ROOT, "web", "dist");
-const VERSION = "0.7.0";
+const VERSION = "0.8.0";
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_FRAME = 32 * 1024 * 1024;
 const APK_URL =
@@ -33,6 +34,7 @@ const APK_URL =
 const STATE_DIR = process.env.PI_MOBILE_STATE_DIR || path.join(os.homedir(), ".pi", "agent", "mobile-bridge");
 const TOKEN_FILE = path.join(STATE_DIR, "token");
 const STATE_FILE = path.join(STATE_DIR, "state.json");
+const PREFS_FILE = path.join(STATE_DIR, "prefs.json");
 const STOP_FILE = path.join(STATE_DIR, "stopped");
 const LOG_FILE = path.join(STATE_DIR, "hub.log");
 const SESSIONS_ROOT =
@@ -71,6 +73,31 @@ function loadOrCreateToken() {
 
 const TOKEN = loadOrCreateToken();
 const PAIR_CODE = TOKEN.slice(0, 6).toUpperCase();
+
+function loadPrefs() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(PREFS_FILE, "utf8"));
+    const pinned = Array.isArray(raw?.pinned)
+      ? [...new Set(raw.pinned.filter((key) => typeof key === "string" && key.trim()).map((key) => key.trim()))].slice(0, 200)
+      : [];
+    return { pinned };
+  } catch {
+    return { pinned: [] };
+  }
+}
+
+function savePrefs() {
+  ensureStateDir();
+  try {
+    const tmp = PREFS_FILE + ".tmp";
+    fs.writeFileSync(tmp, JSON.stringify(prefs, null, 2) + "\n", { mode: 0o600 });
+    fs.renameSync(tmp, PREFS_FILE);
+  } catch {
+    /* best-effort persistence */
+  }
+}
+
+let prefs = loadPrefs();
 
 function tokenMatches(value) {
   if (typeof value !== "string" || !value) return false;
@@ -219,6 +246,17 @@ function broadcastSessions() {
   for (const app of apps) app.sendText(payload);
 }
 
+function broadcastPrefs() {
+  const payload = JSON.stringify({ type: "prefs_updated", prefs });
+  for (const app of apps) {
+    try {
+      app.sendText(payload);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 function sendToSubscribers(sessionId, payload) {
   const rec = sessions.get(sessionId);
   if (!rec) return;
@@ -234,6 +272,11 @@ function sendToSubscribers(sessionId, payload) {
 
 function sendSessionDetail(app, rec) {
   sendJson(app, { type: "session", session: detailOf(rec) });
+}
+
+function sendDetailToSubscriber(app, rec) {
+  if (app.sessionId === rec.info.id) sendJson(app, { type: "session", session: detailOf(rec) });
+  else if (app.watched?.has(rec.info.id)) sendJson(app, { type: "watched_session", session: detailOf(rec) });
 }
 
 function messageKey(m) {
@@ -458,6 +501,8 @@ class AppConn {
     this.sessionId = null;
     /** @type {Set<SessionRecord>} */
     this.subscriptions = new Set();
+    /** @type {Map<string, SessionRecord>} */
+    this.watched = new Map();
   }
   sendText(text) {
     this.ws.sendText(text);
@@ -507,7 +552,7 @@ function handleExtMessage(conn, msg) {
         if (!apps.has(sub)) rec.subscribers.delete(sub);
       }
       broadcastSessions();
-      for (const app of rec.subscribers) sendSessionDetail(app, rec);
+      for (const app of rec.subscribers) sendDetailToSubscriber(app, rec);
       break;
     }
     case "event": {
@@ -632,8 +677,11 @@ function detachExtSession(conn, sessionId) {
       sessions.delete(sessionId);
       broadcastSessions();
       for (const app of apps) {
-        if (app.subscriptions.has(current)) app.subscriptions.delete(current);
-        if (app.sessionId === sessionId) {
+        app.subscriptions.delete(current);
+        const wasWatched = app.watched.has(sessionId);
+        app.watched.delete(sessionId);
+        current.subscribers.delete(app);
+        if (app.sessionId === sessionId || wasWatched) {
           sendJson(app, { type: "session_removed", sessionId });
         }
       }
@@ -1027,8 +1075,11 @@ function removeManagedSession(rec) {
   if (sessions.get(rec.info.id) === rec) sessions.delete(rec.info.id);
   broadcastSessions();
   for (const app of apps) {
-    if (app.subscriptions.has(rec)) app.subscriptions.delete(rec);
-    if (app.sessionId === rec.info.id) {
+    app.subscriptions.delete(rec);
+    const wasWatched = app.watched.has(rec.info.id);
+    app.watched.delete(rec.info.id);
+    rec.subscribers.delete(app);
+    if (app.sessionId === rec.info.id || wasWatched) {
       sendJson(app, { type: "session_removed", sessionId: rec.info.id, managed: true });
     }
   }
@@ -1155,7 +1206,7 @@ async function wakeManagedSession(rec) {
         sessionFile: state.sessionFile || rec.info.sessionFile,
       };
       broadcastSessions();
-      for (const app of rec.subscribers) sendSessionDetail(app, rec);
+      for (const app of rec.subscribers) sendDetailToSubscriber(app, rec);
       sendToSubscribers(rec.info.id, { type: "session_state", sessionId: rec.info.id, state: summaryOf(rec) });
       touchIdleTimer(rec);
       return managed;
@@ -1875,13 +1926,113 @@ function listProjects() {
   return [...projects, ...extras].slice(0, 12);
 }
 
+const execFileAsync = promisify(execFile);
+
+async function runGit(cwd, args, timeout = 2500) {
+  try {
+    const { stdout, stderr } = await execFileAsync("git", args, {
+      cwd,
+      encoding: "utf8",
+      timeout,
+      maxBuffer: 2 * 1024 * 1024,
+      windowsHide: true,
+    });
+    return { ok: true, stdout: String(stdout || ""), stderr: String(stderr || "") };
+  } catch (err) {
+    if (err && err.code === "ENOENT") return { ok: false, error: "Git is not installed on the computer." };
+    const detail = String((err && (err.stderr || err.message)) || "").trim();
+    return { ok: false, error: detail || "Git command failed." };
+  }
+}
+
+async function collectGitDiff(cwd) {
+  if (!cwd) return { ok: false, error: "Session has no working folder." };
+  try {
+    if (!fs.statSync(cwd).isDirectory()) return { ok: false, error: "Session folder is not a directory." };
+  } catch {
+    return { ok: false, error: "Session folder no longer exists." };
+  }
+  const inside = await runGit(cwd, ["rev-parse", "--is-inside-work-tree"]);
+  if (!inside.ok || inside.stdout.trim() !== "true") {
+    const notRepo = /not a git repository/i.test(inside.error || "");
+    return { ok: false, error: notRepo ? "This project is not a Git repository." : inside.error || "Not a Git repository." };
+  }
+  const top = await runGit(cwd, ["rev-parse", "--show-toplevel"]);
+  const repo = top.ok && top.stdout.trim() ? top.stdout.trim() : cwd;
+  const branchRes = await runGit(repo, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  let branch = branchRes.ok ? branchRes.stdout.trim() : "HEAD";
+  if (branch === "HEAD") {
+    const short = await runGit(repo, ["rev-parse", "--short", "HEAD"]);
+    branch = short.ok && short.stdout.trim() ? `detached@${short.stdout.trim()}` : "HEAD";
+  }
+  const statusRes = await runGit(repo, ["status", "--porcelain=v1", "-b", "--untracked-files=all"]);
+  const files = [];
+  let tracking = "";
+  if (statusRes.ok) {
+    for (const rawLine of statusRes.stdout.split("\n")) {
+      const line = rawLine.replace(/\r$/, "");
+      if (!line) continue;
+      if (line.startsWith("## ")) {
+        const header = line.slice(3).trim();
+        const dot = header.indexOf("...");
+        if (dot >= 0) tracking = header.slice(dot + 3).trim();
+        else if (branch === "HEAD") branch = header.split(/\s/)[0] || branch;
+        continue;
+      }
+      const code = line.slice(0, 2);
+      const rawPath = line.slice(3).trim();
+      if (!rawPath) continue;
+      const pathPart = rawPath.includes(" -> ") ? rawPath.split(" -> ").pop() : rawPath;
+      const cleanPath = pathPart.replace(/^"|"$/g, "");
+      const staged = code !== "??" && code[0] !== " ";
+      const unstaged = code === "??" || code[1] !== " ";
+      files.push({ path: cleanPath, status: code === "??" ? "??" : code.trim() || "?", staged, unstaged });
+      if (files.length >= 400) break;
+    }
+  }
+  let diff = "";
+  let diffError = "";
+  const headDiff = await runGit(repo, ["diff", "HEAD", "--no-color", "--no-ext-diff", "--unified=3", "--find-renames"]);
+  if (headDiff.ok) {
+    diff = headDiff.stdout;
+  } else {
+    const cached = await runGit(repo, ["diff", "--cached", "--no-color", "--no-ext-diff", "--unified=3", "--find-renames"]);
+    const work = await runGit(repo, ["diff", "--no-color", "--no-ext-diff", "--unified=3", "--find-renames"]);
+    if (!cached.ok && !work.ok) diffError = headDiff.error || "Could not read git diff.";
+    else diff = [cached.ok ? cached.stdout : "", work.ok ? work.stdout : ""].filter(Boolean).join("\n");
+  }
+  const MAX_DIFF = 140000;
+  const truncated = diff.length > MAX_DIFF;
+  if (truncated) diff = diff.slice(0, MAX_DIFF);
+  return {
+    ok: true,
+    git: {
+      branch,
+      tracking,
+      files,
+      diff,
+      truncated,
+      clean: files.length === 0 && !diff.trim(),
+      error: diffError || undefined,
+      root: homeShortenPath(repo),
+    },
+  };
+}
+
+function homeShortenPath(value) {
+  const home = os.homedir();
+  if (home && value === home) return "~";
+  if (home && value.startsWith(home + path.sep)) return "~" + value.slice(home.length);
+  return value;
+}
+
 function handleAppMessage(conn, msg) {
   switch (msg.type) {
     case "subscribe": {
       const id = msg.sessionId;
       if (conn.sessionId) {
         const prev = sessions.get(conn.sessionId);
-        prev?.subscribers.delete(conn);
+        if (prev && !conn.watched.has(prev.info.id)) prev.subscribers.delete(conn);
       }
       conn.sessionId = typeof id === "string" ? id : null;
       conn.subscriptions = new Set();
@@ -1912,10 +2063,59 @@ function handleAppMessage(conn, msg) {
     }
     case "unsubscribe": {
       if (conn.sessionId) {
-        sessions.get(conn.sessionId)?.subscribers.delete(conn);
+        const prev = sessions.get(conn.sessionId);
+        if (prev && !conn.watched.has(prev.info.id)) prev.subscribers.delete(conn);
       }
       conn.sessionId = null;
       conn.subscriptions = new Set();
+      break;
+    }
+    case "watch_sessions": {
+      const ids = Array.isArray(msg.sessionIds)
+        ? [...new Set(msg.sessionIds.filter((id) => typeof id === "string" && id.trim()))].slice(0, 6)
+        : [];
+      const wanted = new Set(ids);
+      for (const [oldId, oldRec] of conn.watched) {
+        if (wanted.has(oldId)) continue;
+        if (conn.sessionId !== oldId) oldRec.subscribers.delete(conn);
+        conn.watched.delete(oldId);
+      }
+      for (const id of ids) {
+        if (conn.watched.has(id)) continue;
+        const rec = sessions.get(id);
+        if (!rec) continue;
+        conn.watched.set(id, rec);
+        rec.subscribers.add(conn);
+        sendJson(conn, { type: "watched_session", session: detailOf(rec) });
+      }
+      break;
+    }
+    case "set_pinned": {
+      const requestId = typeof msg.id === "string" ? msg.id : null;
+      const key = typeof msg.key === "string" ? msg.key.trim() : "";
+      if (!key || key.length > 300) {
+        if (requestId) sendJson(conn, { type: "prefs_result", id: requestId, ok: false, error: "Invalid session key" });
+        break;
+      }
+      const next = new Set(prefs.pinned);
+      if (msg.pinned) next.add(key);
+      else next.delete(key);
+      prefs = { pinned: [...next].slice(-200) };
+      savePrefs();
+      broadcastPrefs();
+      if (requestId) sendJson(conn, { type: "prefs_result", id: requestId, ok: true, prefs });
+      break;
+    }
+    case "git_diff": {
+      const requestId = typeof msg.id === "string" ? msg.id : null;
+      const rec = msg.sessionId ? sessions.get(msg.sessionId) : null;
+      if (!rec) {
+        if (requestId) sendJson(conn, { type: "git_diff_result", id: requestId, ok: false, error: "Session unavailable" });
+        break;
+      }
+      void collectGitDiff(rec.info.cwd).then((result) => {
+        if (requestId) sendJson(conn, { type: "git_diff_result", id: requestId, ...result });
+      });
       break;
     }
     case "cmd": {
@@ -2040,6 +2240,8 @@ function handleExtClose(conn) {
 function handleAppClose(conn) {
   apps.delete(conn);
   for (const rec of conn.subscriptions) rec.subscribers.delete(conn);
+  for (const rec of conn.watched.values()) rec.subscribers.delete(conn);
+  conn.watched.clear();
   for (const [id, pending] of pendingCommands) {
     if (pending.app === conn) {
       clearTimeout(pending.timer);
@@ -2308,6 +2510,7 @@ server.on("upgrade", (req, socket, head) => {
       hostname: os.hostname(),
       sessions: list,
       notificationCursor: notificationSeq,
+      prefs,
     });
   }
 });

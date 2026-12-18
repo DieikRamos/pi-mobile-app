@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, Loader2, PanelLeft, PanelRight } from "lucide-react";
-import type { CommandInfo, Connection, PromptImage } from "../types";
+import { ArrowDown, Columns2, GitBranch, LayoutGrid, Loader2, MoreHorizontal, PanelLeft, PanelRight, X } from "lucide-react";
+import type { CommandInfo, Connection, PromptImage, SessionSummary } from "../types";
 import type { useBridge } from "../lib/useBridge";
 import { BUILTIN_COMMANDS, THINKING_DESCRIPTIONS, THINKING_LEVELS, mergeCommands } from "../lib/commands";
 import { baseName, homeShorten, modelLabel } from "../lib/format";
@@ -14,6 +14,10 @@ import { SavedSessionsSheet } from "./SavedSessions";
 import { sessionTitle } from "./SessionList";
 import { SessionDetailsPanel, SessionDetailsSheet } from "./SessionDetails";
 import { LogoGlyph } from "./Logo";
+import { ApprovalInbox, ApprovalInboxButton, pendingApprovalCount } from "./ApprovalInbox";
+import { GitChangesSheet } from "./GitChanges";
+import { SessionPane, SplitViewSheet } from "./SplitView";
+import { SessionToolsSheet } from "./SessionToolsSheet";
 
 type ModelOption = { provider: string; id: string; name: string; reasoning?: boolean };
 
@@ -42,16 +46,17 @@ function useIsDesktop(): boolean {
 export function ChatScreen({
   bridge,
   conn,
-  onUnpair,
+  onOpenComputers,
 }: {
   bridge: ReturnType<typeof useBridge>;
   conn: Connection;
-  onUnpair: () => void;
+  onOpenComputers: () => void;
 }) {
   const {
     state,
     sessions,
     detail,
+    watchedDetails,
     sendPrompt,
     abort,
     endSession,
@@ -68,6 +73,9 @@ export function ChatScreen({
     listFiles,
     listSavedSessions,
     resumeSession,
+    togglePin,
+    getGitDiff,
+    watchSessions,
   } = bridge;
   const isDesktop = useIsDesktop();
   const isWide = useMediaQuery("(min-width: 1400px)");
@@ -78,6 +86,12 @@ export function ChatScreen({
   const [savedOpen, setSavedOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [thinkingOpen, setThinkingOpen] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [gitOpen, setGitOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [splitPickerOpen, setSplitPickerOpen] = useState(false);
+  const [splitIds, setSplitIds] = useState<string[]>([]);
   const [commands, setCommands] = useState<CommandInfo[]>(BUILTIN_COMMANDS);
   const [models, setModels] = useState<ModelOption[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
@@ -144,6 +158,85 @@ export function ChatScreen({
   useEffect(() => {
     if (isDesktop) setDetailsSheetOpen(false);
   }, [isDesktop]);
+
+  const sessionIdsKey = sessions.map((session) => session.id).sort().join("|");
+  const inboxCount = pendingApprovalCount(sessions);
+  const paneSessions = splitOpen
+    ? (splitIds
+        .map((id) => sessions.find((session) => session.id === id))
+        .filter(Boolean) as SessionSummary[])
+    : [];
+
+  useEffect(() => {
+    if (!splitOpen || !state.activeId) return;
+    setSplitIds((prev) => {
+      const active = state.activeId!;
+      if (prev[0] === active && prev.includes(active)) return prev;
+      return [active, ...prev.filter((id) => id !== active)].slice(0, 3);
+    });
+  }, [splitOpen, state.activeId]);
+
+  useEffect(() => {
+    if (!splitOpen || sessions.length === 0) return;
+    const valid = splitIds.filter((id) => sessions.some((session) => session.id === id));
+    if (valid.length === splitIds.length) return;
+    if (valid.length < 2) {
+      setSplitIds([]);
+      setSplitOpen(false);
+      return;
+    }
+    setSplitIds(valid);
+  }, [splitOpen, sessionIdsKey, splitIds]);
+
+  useEffect(() => {
+    if (!splitOpen) {
+      watchSessions([]);
+      return;
+    }
+    const ids = splitIds.filter(
+      (id) => id !== state.activeId && sessions.some((session) => session.id === id),
+    );
+    watchSessions(ids);
+  }, [splitOpen, splitIds.join("|"), state.activeId, sessionIdsKey, watchSessions]);
+
+  useEffect(() => {
+    return () => {
+      watchSessions([]);
+    };
+  }, [watchSessions]);
+
+  const openSplitPicker = () => {
+    if (sessions.length < 2) return;
+    setSplitPickerOpen(true);
+  };
+
+  const applySplit = (ids: string[]) => {
+    const active = state.activeId;
+    const unique = [...new Set(([active, ...ids].filter(Boolean) as string[]))].slice(0, 3);
+    setSplitPickerOpen(false);
+    if (unique.length < 2) return;
+    setSplitIds(unique);
+    setSplitOpen(true);
+  };
+
+  const exitSplit = () => {
+    setSplitOpen(false);
+    setSplitIds([]);
+  };
+
+  const removePane = (id: string) => {
+    const next = splitIds.filter((value) => value !== id);
+    if (next.length < 2) {
+      exitSplit();
+      return;
+    }
+    setSplitIds(next);
+    if (id === state.activeId && next[0]) selectSession(next[0]);
+  };
+
+  const focusPane = (id: string) => {
+    if (id !== state.activeId) selectSession(id);
+  };
 
   // Command catalog for the current session (pi commands + built-in app shortcuts).
   useEffect(() => {
@@ -283,7 +376,7 @@ export function ChatScreen({
           onClose={() => setDrawerOpen(false)}
           bridge={bridge}
           conn={conn}
-          onUnpair={onUnpair}
+          onOpenComputers={onOpenComputers}
           onNewSession={() => setNewOpen(true)}
           onEndSession={async () => {
             if (!state.activeId) return;
@@ -309,15 +402,62 @@ export function ChatScreen({
               <span className={`status-dot status-${statusClass}`} aria-hidden="true" />
               <span>{statusLabel}</span>
             </div>
+            {isDesktop ? (
+              <>
+                <ApprovalInboxButton count={inboxCount} onClick={() => setInboxOpen(true)} />
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="Git changes"
+                  title="Git changes"
+                  onClick={() => setGitOpen(true)}
+                  disabled={!summary}
+                >
+                  <GitBranch size={17} />
+                </button>
+                <button
+                  type="button"
+                  className={`icon-btn ${splitOpen ? "active" : ""}`.trim()}
+                  aria-label="Multi-session view"
+                  aria-pressed={splitOpen}
+                  title={splitOpen ? "Exit multi-session view" : "Multi-session view"}
+                  disabled={sessions.length < 2 && !splitOpen}
+                  onClick={() => {
+                    if (splitOpen) exitSplit();
+                    else openSplitPicker();
+                  }}
+                >
+                  <Columns2 size={17} />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Session tools"
+                title="Session tools"
+                onClick={() => setToolsOpen(true)}
+              >
+                <MoreHorizontal size={18} />
+              </button>
+            )}
             <button
               type="button"
-              className="icon-btn topbar-details-btn"
+              className={`icon-btn topbar-details-btn ${isDesktop && detailsOpen && !splitOpen ? "active" : ""}`.trim()}
               aria-label="Session details"
-              aria-pressed={isDesktop ? detailsOpen : detailsSheetOpen}
+              aria-pressed={isDesktop ? detailsOpen && !splitOpen : detailsSheetOpen}
               title="Session details"
               onClick={() => {
-                if (isDesktop) setDetailsOpen((value) => !value);
-                else setDetailsSheetOpen(true);
+                if (isDesktop) {
+                  if (splitOpen) {
+                    exitSplit();
+                    setDetailsOpen(true);
+                  } else {
+                    setDetailsOpen((value) => !value);
+                  }
+                } else {
+                  setDetailsSheetOpen(true);
+                }
               }}
             >
               <PanelRight size={17} />
@@ -332,26 +472,64 @@ export function ChatScreen({
         </div>
       )}
 
-      <div className="messages-region">
-        <div className="messages" ref={scrollRef} onScroll={handleScroll}>
-          <div className="messages-inner">
-            {detail ? (
-              <MessageList detail={detail} />
-            ) : (
-              <div className="session-loading">
-                <LogoGlyph size={24} />
-                <span><Loader2 className="spin" size={13} /> Loading session…</span>
-              </div>
-            )}
+      {splitOpen ? (
+        <div className="split-board">
+          <div className="split-bar">
+            <span className="split-bar-title">
+              <Columns2 size={14} /> <span>Multi-session view</span>
+              <span className="count-chip">{paneSessions.length}</span>
+            </span>
+            <div className="split-bar-actions">
+              <button type="button" className="ghost-btn split-choose-btn" onClick={openSplitPicker}>
+                <LayoutGrid size={14} /> Choose sessions
+              </button>
+              <button
+                type="button"
+                className="icon-btn split-exit-btn"
+                onClick={exitSplit}
+                aria-label="Exit multi-session view"
+                title="Exit multi-session view"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+          <div className={`split-panes count-${Math.max(2, paneSessions.length)}`}>
+            {paneSessions.map((session) => (
+              <SessionPane
+                key={session.id}
+                summary={session}
+                detail={session.id === state.activeId ? detail : watchedDetails[session.id] || null}
+                focused={session.id === state.activeId}
+                canClose={paneSessions.length > 1}
+                onFocus={() => focusPane(session.id)}
+                onClose={() => removePane(session.id)}
+              />
+            ))}
           </div>
         </div>
+      ) : (
+        <div className="messages-region">
+          <div className="messages" ref={scrollRef} onScroll={handleScroll}>
+            <div className="messages-inner">
+              {detail ? (
+                <MessageList detail={detail} />
+              ) : (
+                <div className="session-loading">
+                  <LogoGlyph size={24} />
+                  <span><Loader2 className="spin" size={13} /> Loading session…</span>
+                </div>
+              )}
+            </div>
+          </div>
 
-        {!nearBottom && (
-          <button type="button" className="jump-btn" onClick={() => scrollToBottom(true)}>
-            <ArrowDown size={15} /> Jump to latest
-          </button>
-        )}
-      </div>
+          {!nearBottom && (
+            <button type="button" className="jump-btn" onClick={() => scrollToBottom(true)}>
+              <ArrowDown size={15} /> Jump to latest
+            </button>
+          )}
+        </div>
+      )}
 
       <Composer
         status={status}
@@ -386,13 +564,13 @@ export function ChatScreen({
           prompt={detail.uiPrompt as NonNullable<typeof detail.uiPrompt> & { requestId: string }}
           sessionName={title}
           cwd={cwd}
-          onRespond={(response) => respondDialog(detail.uiPrompt!.requestId!, response)}
+          onRespond={(response) => respondDialog(detail.id, detail.uiPrompt!.requestId!, response)}
         />
       )}
 
       </main>
 
-      {isDesktop && detailsOpen && (
+      {isDesktop && detailsOpen && !splitOpen && (
         <SessionDetailsPanel
           detail={detail}
           summary={summary}
@@ -417,7 +595,7 @@ export function ChatScreen({
           onClose={() => setDrawerOpen(false)}
           bridge={bridge}
           conn={conn}
-          onUnpair={onUnpair}
+          onOpenComputers={onOpenComputers}
           onNewSession={() => setNewOpen(true)}
           onEndSession={async () => {
             if (!state.activeId) return;
@@ -445,6 +623,8 @@ export function ChatScreen({
         listSavedSessions={listSavedSessions}
         resumeSession={resumeSession}
         selectSession={selectSession}
+        pinnedIds={state.prefs.pinned}
+        onTogglePin={(key) => void togglePin(key, !state.prefs.pinned.includes(key))}
       />
 
       <ChoiceSheet
@@ -472,6 +652,46 @@ export function ChatScreen({
         busyKey={pickBusy}
         onPick={(key) => void pickThinking(key)}
         onClose={() => setThinkingOpen(false)}
+      />
+
+      <SessionToolsSheet
+        open={toolsOpen}
+        onClose={() => setToolsOpen(false)}
+        onInbox={() => setInboxOpen(true)}
+        onGit={() => setGitOpen(true)}
+        onSplit={() => {
+          if (splitOpen) exitSplit();
+          else openSplitPicker();
+        }}
+        inboxCount={inboxCount}
+        splitOpen={splitOpen}
+      />
+
+      <SplitViewSheet
+        open={splitPickerOpen}
+        sessions={sessions}
+        activeId={state.activeId}
+        selectedIds={splitOpen ? splitIds : state.activeId ? [state.activeId] : []}
+        onApply={applySplit}
+        onClose={() => setSplitPickerOpen(false)}
+      />
+
+      <GitChangesSheet
+        open={gitOpen}
+        session={summary}
+        getGitDiff={getGitDiff}
+        onClose={() => setGitOpen(false)}
+      />
+
+      <ApprovalInbox
+        open={inboxOpen}
+        onClose={() => setInboxOpen(false)}
+        sessions={sessions}
+        respondDialog={respondDialog}
+        onOpenSession={(sessionId) => {
+          setInboxOpen(false);
+          selectSession(sessionId);
+        }}
       />
     </div>
   );

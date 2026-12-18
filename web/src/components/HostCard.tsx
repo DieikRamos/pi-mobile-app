@@ -5,13 +5,13 @@ export function HostCard({
   conn,
   hostname,
   online,
-  onUnpair,
+  onOpenComputers,
   compact,
 }: {
   conn: Connection;
   hostname?: string;
   online: boolean;
-  onUnpair: () => void;
+  onOpenComputers: () => void;
   compact?: boolean;
 }) {
   const display = conn.baseUrl.replace(/^https?:\/\//, "").replace(/\/+$/, "");
@@ -22,8 +22,14 @@ export function HostCard({
         <div className="host-name">{online ? `Connected to ${hostname || "your pi"}` : "Reconnecting to pi"}</div>
         <div className="host-url">{display}</div>
       </div>
-      <button type="button" className="host-action" onClick={onUnpair}>
-        Change
+      <button
+        type="button"
+        className="host-action"
+        onClick={onOpenComputers}
+        aria-label="Switch computer"
+        title="Switch computer"
+      >
+        Switch
       </button>
     </div>
   );

@@ -112,4 +112,30 @@ export type SessionDetail = SessionSummary & {
 
 export type Connection = { baseUrl: string; token: string };
 
+export type ConnectionProfile = Connection & {
+  hostname?: string;
+  label?: string;
+  lastConnectedAt?: number;
+};
+
+export type WorkspacePrefs = { pinned: string[] };
+
+export type GitFileChange = {
+  path: string;
+  status: string;
+  staged: boolean;
+  unstaged: boolean;
+};
+
+export type GitDiffData = {
+  branch: string;
+  tracking?: string;
+  files: GitFileChange[];
+  diff: string;
+  truncated: boolean;
+  clean: boolean;
+  error?: string;
+  root?: string;
+};
+
 export type HubEvent = Record<string, any> & { type: string };

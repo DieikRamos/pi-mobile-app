@@ -4,12 +4,14 @@ import type {
   Connection,
   DialogResponse,
   FileSuggestion,
+  GitDiffData,
   ProjectSuggestion,
   PromptImage,
   SavedSession,
   SessionDetail,
   SessionSummary,
   ToastItem,
+  WorkspacePrefs,
 } from "../types";
 import { applyEvent } from "./events";
 import {
@@ -26,16 +28,22 @@ export type Phase = "connecting" | "online" | "offline";
 type State = {
   phase: Phase;
   authFailed: boolean;
+  hostname: string;
+  prefs: WorkspacePrefs;
   sessions: SessionSummary[];
   activeId: string | null;
   detail: SessionDetail | null;
+  watchedDetails: Record<string, SessionDetail>;
   loadingSession: boolean;
   endedNotice: string | null;
   toasts: ToastItem[];
 };
 
 type Action =
-  | { type: "hello"; sessions: SessionSummary[] }
+  | { type: "hello"; sessions: SessionSummary[]; hostname?: string; prefs?: WorkspacePrefs }
+  | { type: "prefs"; prefs: WorkspacePrefs }
+  | { type: "watched_session"; session: SessionDetail }
+  | { type: "watch_set"; ids: string[] }
   | { type: "sessions"; sessions: SessionSummary[] }
   | { type: "session"; session: SessionDetail }
   | { type: "session_state"; sessionId: string; state: Partial<SessionSummary> }
@@ -44,7 +52,7 @@ type Action =
   | { type: "select"; id: string }
   | { type: "clear_active" }
   | { type: "event"; sessionId: string; event: any }
-  | { type: "dialog_answered"; requestId?: string }
+  | { type: "dialog_answered"; sessionId?: string; requestId?: string }
   | { type: "offline" }
   | { type: "auth_failed" }
   | { type: "dismiss_notice" }
@@ -54,9 +62,12 @@ type Action =
 const initialState: State = {
   phase: "connecting",
   authFailed: false,
+  hostname: "",
+  prefs: { pinned: [] },
   sessions: [],
   activeId: null,
   detail: null,
+  watchedDetails: {},
   loadingSession: false,
   endedNotice: null,
   toasts: [],
@@ -71,9 +82,42 @@ function reducer(state: State, action: Action): State {
         ...state,
         phase: "online",
         authFailed: false,
+        hostname: action.hostname || "",
+        prefs: action.prefs || { pinned: [] },
+        watchedDetails: {},
         sessions: action.sessions,
         loadingSession: Boolean(state.activeId),
       };
+    case "prefs":
+      return { ...state, prefs: action.prefs };
+    case "watch_set": {
+      const ids = action.ids;
+      const current = Object.keys(state.watchedDetails);
+      if (current.length === ids.length && current.every((id) => ids.includes(id))) return state;
+      const next: Record<string, SessionDetail> = {};
+      for (const id of ids) {
+        if (state.watchedDetails[id]) next[id] = state.watchedDetails[id];
+      }
+      return { ...state, watchedDetails: next };
+    }
+    case "watched_session": {
+      const id = action.session.id;
+      const prev = state.watchedDetails[id];
+      const base = state.detail?.id === id ? state.detail : prev;
+      return {
+        ...state,
+        watchedDetails: {
+          ...state.watchedDetails,
+          [id]: {
+            ...action.session,
+            toolRuns: {
+              ...(base?.toolRuns || {}),
+              ...(action.session.toolRuns || {}),
+            },
+          },
+        },
+      };
+    }
     case "sessions":
       return { ...state, sessions: action.sessions };
     case "session":
@@ -100,20 +144,35 @@ function reducer(state: State, action: Action): State {
       if (detail && detail.id === action.sessionId) {
         detail = { ...detail, ...patch };
       }
-      return { ...state, sessions: nextSessions, detail };
+      let watchedDetails = state.watchedDetails;
+      if (watchedDetails[action.sessionId]) {
+        watchedDetails = {
+          ...watchedDetails,
+          [action.sessionId]: { ...watchedDetails[action.sessionId], ...patch },
+        };
+      }
+      return { ...state, sessions: nextSessions, detail, watchedDetails };
     }
-    case "session_removed":
+    case "session_removed": {
+      const watchedDetails = { ...state.watchedDetails };
+      delete watchedDetails[action.sessionId];
       if (state.activeId !== action.sessionId) {
-        return { ...state, sessions: state.sessions.filter((s) => s.id !== action.sessionId) };
+        return {
+          ...state,
+          sessions: state.sessions.filter((s) => s.id !== action.sessionId),
+          watchedDetails,
+        };
       }
       return {
         ...state,
         sessions: state.sessions.filter((s) => s.id !== action.sessionId),
+        watchedDetails,
         activeId: null,
         detail: null,
         loadingSession: false,
         endedNotice: "The session was ended on the computer.",
       };
+    }
     case "session_missing":
       return {
         ...state,
@@ -132,20 +191,50 @@ function reducer(state: State, action: Action): State {
       };
     case "clear_active":
       return { ...state, activeId: null, detail: null, loadingSession: false, endedNotice: null };
-    case "event":
-      if (!state.detail || state.detail.id !== action.sessionId) return state;
-      return { ...state, detail: applyEvent(state.detail, action.event) };
+    case "event": {
+      let changed = false;
+      let detail = state.detail;
+      if (detail && detail.id === action.sessionId) {
+        detail = applyEvent(detail, action.event);
+        changed = true;
+      }
+      let watchedDetails = state.watchedDetails;
+      const watched = watchedDetails[action.sessionId];
+      if (watched) {
+        watchedDetails = { ...watchedDetails, [action.sessionId]: applyEvent(watched, action.event) };
+        changed = true;
+      }
+      if (!changed) return state;
+      return { ...state, detail, watchedDetails };
+    }
     case "dialog_answered": {
-      if (!state.detail || !state.detail.uiPrompt) return state;
-      if (state.detail.uiPrompt.requestId && state.detail.uiPrompt.requestId !== action.requestId) return state;
-      return {
-        ...state,
-        detail: {
-          ...state.detail,
+      const targetId = action.sessionId || state.detail?.id;
+      if (!targetId) return state;
+      const matches = (prompt: SessionSummary["uiPrompt"]) =>
+        Boolean(prompt) && (!action.requestId || prompt?.requestId === action.requestId);
+      let changed = false;
+      const sessions = state.sessions.map((session) => {
+        if (session.id !== targetId || !matches(session.uiPrompt)) return session;
+        changed = true;
+        return { ...session, uiPrompt: null };
+      });
+      const clearPrompt = <T extends SessionDetail>(detail: T | null): T | null => {
+        if (!detail || detail.id !== targetId || !matches(detail.uiPrompt)) return detail;
+        changed = true;
+        return {
+          ...detail,
           uiPrompt: null,
-          status: state.detail.status === "waiting" ? "running" : state.detail.status,
-        },
+          status: detail.status === "waiting" ? ("running" as const) : detail.status,
+        };
       };
+      const detail = clearPrompt(state.detail);
+      let watchedDetails = state.watchedDetails;
+      if (watchedDetails[targetId]) {
+        const nextWatched = clearPrompt(watchedDetails[targetId]);
+        if (nextWatched) watchedDetails = { ...watchedDetails, [targetId]: nextWatched };
+      }
+      if (!changed) return state;
+      return { ...state, sessions, detail, watchedDetails };
     }
     case "offline":
       return { ...state, phase: "offline" };
@@ -188,6 +277,7 @@ export function useBridge(conn: Connection) {
   const wsRef = useRef<WebSocket | null>(null);
   const activeIdRef = useRef<string | null>(state.activeId);
   const pendingRef = useRef(new Map<string, PendingRequest>());
+  const watchIdsRef = useRef<string[]>([]);
   const toastSeqRef = useRef(0);
   const toastTimersRef = useRef(new Set<number>());
 
@@ -300,8 +390,20 @@ export function useBridge(conn: Connection) {
           case "hello": {
             gotHello = true;
             fastFailures = 0;
-            dispatch({ type: "hello", sessions: msg.sessions || [] });
+            dispatch({
+              type: "hello",
+              sessions: msg.sessions || [],
+              hostname: typeof msg.hostname === "string" ? msg.hostname : "",
+              prefs: {
+                pinned: Array.isArray(msg.prefs?.pinned)
+                  ? msg.prefs.pinned.filter((key: unknown): key is string => typeof key === "string")
+                  : [],
+              },
+            });
             if (activeIdRef.current) subscribe(activeIdRef.current);
+            if (watchIdsRef.current.length > 0) {
+              send({ type: "watch_sessions", sessionIds: watchIdsRef.current });
+            }
             void requestNotificationPermissionOnce();
             const helloCursor = typeof msg.notificationCursor === "number" ? msg.notificationCursor : 0;
             const socket = ws;
@@ -335,6 +437,19 @@ export function useBridge(conn: Connection) {
           case "sessions":
             dispatch({ type: "sessions", sessions: msg.sessions || [] });
             break;
+          case "prefs_updated":
+            dispatch({
+              type: "prefs",
+              prefs: {
+                pinned: Array.isArray(msg.prefs?.pinned)
+                  ? msg.prefs.pinned.filter((key: unknown): key is string => typeof key === "string")
+                  : [],
+              },
+            });
+            break;
+          case "watched_session":
+            if (msg.session?.id) dispatch({ type: "watched_session", session: msg.session });
+            break;
           case "session":
             dispatch({ type: "session", session: msg.session });
             break;
@@ -364,7 +479,9 @@ export function useBridge(conn: Connection) {
           case "dialog_result":
           case "projects":
           case "sessions_list":
-          case "files": {
+          case "files":
+          case "git_diff_result":
+          case "prefs_result": {
             const key = msg.id ?? msg.requestId;
             const pending = key ? pendingRef.current.get(key) : undefined;
             if (pending) {
@@ -517,13 +634,17 @@ export function useBridge(conn: Connection) {
   }, [request]);
 
   const respondDialog = useCallback(
-    async (requestId: string, response: DialogResponse): Promise<{ ok: boolean; error?: string }> => {
-      dispatch({ type: "dialog_answered", requestId });
+    async (
+      sessionId: string,
+      requestId: string,
+      response: DialogResponse,
+    ): Promise<{ ok: boolean; error?: string }> => {
+      dispatch({ type: "dialog_answered", sessionId, requestId });
       const msg = await request(
         (id) => ({
           type: "dialog_response",
           id,
-          sessionId: activeIdRef.current,
+          sessionId,
           requestId: id,
           response,
         }),
@@ -612,6 +733,42 @@ export function useBridge(conn: Connection) {
     [request],
   );
 
+  const togglePin = useCallback(
+    async (key: string, pinned: boolean): Promise<{ ok: boolean; error?: string }> => {
+      const msg = await request((id) => ({ type: "set_pinned", id, key, pinned }), 8000);
+      if (msg.ok && msg.prefs) {
+        dispatch({
+          type: "prefs",
+          prefs: {
+            pinned: Array.isArray(msg.prefs.pinned)
+              ? msg.prefs.pinned.filter((value: unknown): value is string => typeof value === "string")
+              : [],
+          },
+        });
+      }
+      return { ok: Boolean(msg.ok), error: msg.error };
+    },
+    [request],
+  );
+
+  const getGitDiff = useCallback(
+    async (sessionId: string): Promise<{ ok: boolean; data?: GitDiffData; error?: string }> => {
+      const msg = await request((id) => ({ type: "git_diff", id, sessionId }), 20000);
+      return { ok: Boolean(msg.ok), data: msg.git, error: msg.error };
+    },
+    [request],
+  );
+
+  const watchSessions = useCallback(
+    (sessionIds: string[]) => {
+      const ids = [...new Set(sessionIds.filter((id) => typeof id === "string" && id.trim()))].slice(0, 6);
+      watchIdsRef.current = ids;
+      dispatch({ type: "watch_set", ids });
+      send({ type: "watch_sessions", sessionIds: ids });
+    },
+    [send],
+  );
+
   const dismissNotice = useCallback(() => dispatch({ type: "dismiss_notice" }), []);
 
   return useMemo(
@@ -619,6 +776,9 @@ export function useBridge(conn: Connection) {
       state,
       sessions: state.sessions,
       detail: state.detail,
+      watchedDetails: state.watchedDetails,
+      hostname: state.hostname,
+      prefs: state.prefs,
       selectSession,
       closeSession,
       sendPrompt,
@@ -637,6 +797,9 @@ export function useBridge(conn: Connection) {
       listFiles,
       listSavedSessions,
       resumeSession,
+      togglePin,
+      getGitDiff,
+      watchSessions,
     }),
     [
       state,
@@ -658,6 +821,9 @@ export function useBridge(conn: Connection) {
       listFiles,
       listSavedSessions,
       resumeSession,
+      togglePin,
+      getGitDiff,
+      watchSessions,
     ],
   );
 }

@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  ChevronDown,
   Download,
   FolderOpen,
   Loader2,
+  Monitor,
   Plus,
   Search,
   Settings,
   Smartphone,
+  Star,
   Terminal,
   X,
   Zap,
@@ -17,6 +20,7 @@ import { SessionList } from "./SessionList";
 import { HostCard } from "./HostCard";
 import { NewSessionSheet } from "./NewSessionSheet";
 import { SavedSessionCard } from "./SavedSessions";
+import { ApprovalInbox, ApprovalInboxButton, pendingApprovalCount } from "./ApprovalInbox";
 import type { useBridge } from "../lib/useBridge";
 import { baseName, homeShorten } from "../lib/format";
 import { ANDROID_APK_URL, RELEASES_URL } from "../lib/release";
@@ -105,11 +109,11 @@ const CATEGORY_ORDER: Array<{ key: ReturnType<typeof categoryOf>; label: string 
 export function SessionsScreen({
   bridge,
   conn,
-  onUnpair,
+  onOpenComputers,
 }: {
   bridge: ReturnType<typeof useBridge>;
   conn: Connection;
-  onUnpair: () => void;
+  onOpenComputers: () => void;
 }) {
   const {
     state,
@@ -120,17 +124,23 @@ export function SessionsScreen({
     listProjects,
     listSavedSessions,
     resumeSession,
+    togglePin,
+    respondDialog,
   } = bridge;
   const online = state.phase === "online";
-  const hostname = sessions[0]?.hostname;
+  const hostname = sessions[0]?.hostname || state.hostname;
   const androidBrowser = isAndroidBrowser();
   const [newOpen, setNewOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [projectFilter, setProjectFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [saved, setSaved] = useState<SavedSession[]>([]);
   const [savedLoading, setSavedLoading] = useState(true);
   const [savedError, setSavedError] = useState<string | null>(null);
   const [resumingPath, setResumingPath] = useState<string | null>(null);
+  const pinned = state.prefs.pinned;
+  const pinnedSet = useMemo(() => new Set(pinned), [pinned]);
 
   const liveKey = sessions
     .map((session) => session.id)
@@ -165,12 +175,28 @@ export function SessionsScreen({
     });
   }, [saved, sessions]);
 
+  const projects = useMemo(() => {
+    const map = new Map<string, { path: string; name: string }>();
+    for (const session of [...sessions, ...saved]) {
+      if (!session.cwd || map.has(session.cwd)) continue;
+      map.set(session.cwd, { path: session.cwd, name: baseName(session.cwd) || session.cwd });
+    }
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [sessions, saved]);
+
+  const selectedProject =
+    projectFilter !== "all" && projects.some((project) => project.path === projectFilter) ? projectFilter : "all";
+  const selectedProjectName = projects.find((project) => project.path === selectedProject)?.name || "";
   const normalizedQuery = query.trim().toLowerCase();
+  const hasQuery = normalizedQuery.length > 0;
+  const hasProjectFilter = selectedProject !== "all";
+
+  const matchesProject = (cwd?: string) => selectedProject === "all" || cwd === selectedProject;
 
   const visibleSessions = useMemo(() => {
     const list = sessions.filter((session) => {
       const title = session.name?.trim() || baseName(session.cwd) || "Pi session";
-      return sessionMatches(session, normalizedQuery, title);
+      return matchesProject(session.cwd) && sessionMatches(session, normalizedQuery, title);
     });
     return list.sort((a, b) => {
       const diff =
@@ -179,19 +205,41 @@ export function SessionsScreen({
       if (diff !== 0) return diff;
       return b.updatedAt - a.updatedAt;
     });
-  }, [sessions, normalizedQuery]);
+  }, [sessions, normalizedQuery, selectedProject]);
+
+  const pinnedLive = useMemo(
+    () => visibleSessions.filter((session) => pinnedSet.has(session.id)),
+    [visibleSessions, pinnedSet],
+  );
 
   const categoryGroups = useMemo(() => {
     return CATEGORY_ORDER.map((category) => ({
       ...category,
-      items: visibleSessions.filter((session) => categoryOf(session) === category.key),
+      items: visibleSessions.filter((session) => !pinnedSet.has(session.id) && categoryOf(session) === category.key),
     })).filter((group) => group.items.length > 0);
-  }, [visibleSessions]);
+  }, [visibleSessions, pinnedSet]);
+
+  const visibleSaved = useMemo(
+    () =>
+      dedupedSaved.filter(
+        (session) => savedMatches(session, normalizedQuery) && matchesProject(session.cwd),
+      ),
+    [dedupedSaved, normalizedQuery, selectedProject],
+  );
+
+  const pinnedSaved = useMemo(
+    () => visibleSaved.filter((session) => pinnedSet.has(session.liveSessionId || session.id)),
+    [visibleSaved, pinnedSet],
+  );
+
+  const unpinnedSaved = useMemo(
+    () => visibleSaved.filter((session) => !pinnedSet.has(session.liveSessionId || session.id)),
+    [visibleSaved, pinnedSet],
+  );
 
   const groups = useMemo(() => {
     const map = new Map<string, SavedSession[]>();
-    for (const session of dedupedSaved) {
-      if (!savedMatches(session, normalizedQuery)) continue;
+    for (const session of unpinnedSaved) {
       const key = session.cwd || "";
       const list = map.get(key) || [];
       list.push(session);
@@ -204,12 +252,13 @@ export function SessionsScreen({
         latest: Math.max(...items.map((item) => item.updatedAt)),
       }))
       .sort((a, b) => b.latest - a.latest);
-  }, [dedupedSaved, normalizedQuery]);
+  }, [unpinnedSaved]);
 
   const visibleSavedCount = useMemo(
     () => groups.reduce((total, group) => total + group.items.length, 0),
     [groups],
   );
+  const pendingCount = pendingApprovalCount(sessions);
 
   const openSaved = async (session: SavedSession) => {
     if (resumingPath) return;
@@ -228,8 +277,6 @@ export function SessionsScreen({
     }
   };
 
-  const hasQuery = normalizedQuery.length > 0;
-
   return (
     <div className="sessions-page">
       <header className="workspace-head">
@@ -238,6 +285,18 @@ export function SessionsScreen({
           <Wordmark />
         </div>
         <div className="workspace-head-actions">
+          <button
+            type="button"
+            className="computer-switch-btn"
+            onClick={onOpenComputers}
+            aria-label="Computers"
+            title="Switch computer"
+          >
+            <Monitor size={14} aria-hidden="true" />
+            <span className="computer-switch-name">{hostname || "Computer"}</span>
+            <ChevronDown size={13} aria-hidden="true" />
+          </button>
+          <ApprovalInboxButton count={pendingCount} onClick={() => setInboxOpen(true)} />
           <button
             type="button"
             className="icon-btn"
@@ -252,7 +311,7 @@ export function SessionsScreen({
 
       {settingsOpen && (
         <section className="settings-panel" aria-label="Connection settings">
-          <HostCard conn={conn} hostname={hostname} online={online} onUnpair={onUnpair} compact />
+          <HostCard conn={conn} hostname={hostname} online={online} onOpenComputers={onOpenComputers} compact />
           <div className="settings-panel-note">
             Sessions keep running on your computer even if this device disconnects.
           </div>
@@ -298,6 +357,24 @@ export function SessionsScreen({
                 </button>
               )}
             </label>
+
+            <label className="project-filter">
+              <FolderOpen size={14} aria-hidden="true" />
+              <select
+                className="project-select"
+                value={selectedProject}
+                onChange={(event) => setProjectFilter(event.target.value)}
+                aria-label="Filter by project"
+              >
+                <option value="all">All projects</option>
+                {projects.map((project) => (
+                  <option key={project.path} value={project.path}>
+                    {project.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={13} className="project-filter-chev" aria-hidden="true" />
+            </label>
           </div>
 
           <div className="aside-connection">
@@ -334,30 +411,75 @@ export function SessionsScreen({
 
             {sessions.length === 0 ? (
               <EmptySessions />
-            ) : categoryGroups.length === 0 ? (
-              <div className="saved-state">No sessions match “{query.trim()}”.</div>
+            ) : pinnedLive.length === 0 && pinnedSaved.length === 0 && categoryGroups.length === 0 ? (
+              <div className="saved-state">
+                {hasProjectFilter
+                  ? `No sessions in ${selectedProjectName}.`
+                  : `No sessions match “${query.trim()}”.`}
+              </div>
             ) : (
-              categoryGroups.map((group) => (
-                <div key={group.key} className={`session-group group-${group.key}`}>
-                  <div className="group-head">
-                    <span className="group-label">{group.label}</span>
-                    <span className="group-count">{group.items.length}</span>
+              <>
+                {(pinnedLive.length > 0 || pinnedSaved.length > 0) && (
+                  <div className="session-group group-pinned">
+                    <div className="group-head">
+                      <Star size={11} aria-hidden="true" />
+                      <span className="group-label">Pinned</span>
+                      <span className="group-count">{pinnedLive.length + pinnedSaved.length}</span>
+                    </div>
+                    <div className="pinned-list">
+                      {pinnedLive.length > 0 && (
+                        <SessionList
+                          sessions={pinnedLive}
+                          activeId={state.activeId}
+                          onSelect={selectSession}
+                          grouped
+                          pinnedIds={pinned}
+                          onTogglePin={(id) => void togglePin(id, !pinnedSet.has(id))}
+                        />
+                      )}
+                      {pinnedSaved.map((session) => {
+                        const pinKey = session.liveSessionId || session.id;
+                        return (
+                          <SavedSessionCard
+                            key={session.path}
+                            session={session}
+                            active={state.activeId === session.liveSessionId || state.activeId === session.id}
+                            busy={resumingPath === session.path}
+                            disabled={Boolean(resumingPath) && resumingPath !== session.path}
+                            pinned
+                            onTogglePin={() => void togglePin(pinKey, !pinnedSet.has(pinKey))}
+                            onOpen={() => void openSaved(session)}
+                          />
+                        );
+                      })}
+                    </div>
                   </div>
-                  <SessionList
-                    sessions={group.items}
-                    activeId={state.activeId}
-                    onSelect={selectSession}
-                    grouped
-                  />
-                </div>
-              ))
+                )}
+
+                {categoryGroups.map((group) => (
+                  <div key={group.key} className={`session-group group-${group.key}`}>
+                    <div className="group-head">
+                      <span className="group-label">{group.label}</span>
+                      <span className="group-count">{group.items.length}</span>
+                    </div>
+                    <SessionList
+                      sessions={group.items}
+                      activeId={state.activeId}
+                      onSelect={selectSession}
+                      grouped
+                      pinnedIds={pinned}
+                      onTogglePin={(id) => void togglePin(id, !pinnedSet.has(id))}
+                    />
+                  </div>
+                ))}
+              </>
             )}
           </section>
 
           <section className="sessions-section saved-section">
             <div className="section-head">
               <h2>Recent sessions</h2>
-              <span className="count-chip">{hasQuery ? visibleSavedCount : dedupedSaved.length}</span>
+              <span className="count-chip">{hasQuery || hasProjectFilter ? visibleSavedCount : dedupedSaved.length}</span>
             </div>
 
             {savedError && (
@@ -372,9 +494,11 @@ export function SessionsScreen({
               </div>
             ) : groups.length === 0 ? (
               <div className="saved-state">
-                {hasQuery
-                  ? `No saved sessions match “${query.trim()}”.`
-                  : "No saved sessions yet. Your pi conversations show up here, grouped by folder."}
+                {hasProjectFilter
+                  ? `No saved sessions in ${selectedProjectName}.`
+                  : hasQuery
+                    ? `No saved sessions match “${query.trim()}”.`
+                    : "No saved sessions yet. Your pi conversations show up here, grouped by folder."}
               </div>
             ) : (
               groups.map((group) => (
@@ -390,16 +514,21 @@ export function SessionsScreen({
                     <span className="folder-count">{group.items.length}</span>
                   </div>
                   <div className="saved-list">
-                    {group.items.map((session) => (
-                      <SavedSessionCard
-                        key={session.path}
-                        session={session}
-                        active={state.activeId === session.liveSessionId || state.activeId === session.id}
-                        busy={resumingPath === session.path}
-                        disabled={Boolean(resumingPath) && resumingPath !== session.path}
-                        onOpen={() => void openSaved(session)}
-                      />
-                    ))}
+                    {group.items.map((session) => {
+                      const pinKey = session.liveSessionId || session.id;
+                      return (
+                        <SavedSessionCard
+                          key={session.path}
+                          session={session}
+                          active={state.activeId === session.liveSessionId || state.activeId === session.id}
+                          busy={resumingPath === session.path}
+                          disabled={Boolean(resumingPath) && resumingPath !== session.path}
+                          pinned={pinnedSet.has(pinKey)}
+                          onTogglePin={() => void togglePin(pinKey, !pinnedSet.has(pinKey))}
+                          onOpen={() => void openSaved(session)}
+                        />
+                      );
+                    })}
                   </div>
                 </div>
               ))
@@ -434,6 +563,17 @@ export function SessionsScreen({
         createSession={createSession}
         onCreated={(sessionId) => {
           setNewOpen(false);
+          selectSession(sessionId);
+        }}
+      />
+
+      <ApprovalInbox
+        open={inboxOpen}
+        onClose={() => setInboxOpen(false)}
+        sessions={sessions}
+        respondDialog={respondDialog}
+        onOpenSession={(sessionId) => {
+          setInboxOpen(false);
           selectSession(sessionId);
         }}
       />

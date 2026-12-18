@@ -11,7 +11,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
@@ -38,6 +38,19 @@ fs.rmSync("/tmp/pi-mobile-demo", { recursive: true, force: true });
 fs.mkdirSync(path.join(DEMO_CWD, "src"), { recursive: true });
 fs.writeFileSync(path.join(DEMO_CWD, "README.md"), "# demo project\n");
 fs.writeFileSync(path.join(DEMO_CWD, "src", "auth.ts"), "export const auth = true;\n");
+// Make the demo project a real git repository with a working-tree change so
+// the Git changes sheet reads a genuine diff from the hub.
+const gitEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: "1" };
+execFileSync("git", ["init", "-q", "-b", "main"], { cwd: DEMO_CWD, env: gitEnv });
+execFileSync("git", ["config", "user.email", "demo@example.com"], { cwd: DEMO_CWD, env: gitEnv });
+execFileSync("git", ["config", "user.name", "Pi Mobile Demo"], { cwd: DEMO_CWD, env: gitEnv });
+execFileSync("git", ["add", "-A"], { cwd: DEMO_CWD, env: gitEnv });
+execFileSync("git", ["commit", "-q", "-m", "Initial demo project"], { cwd: DEMO_CWD, env: gitEnv });
+fs.writeFileSync(
+  path.join(DEMO_CWD, "src", "auth.ts"),
+  "export const auth = true;\nexport const verify = (exp: number) => exp > Date.now();\n",
+);
+fs.writeFileSync(path.join(DEMO_CWD, "src", "session.ts"), "export type Session = { id: string };\n");
 const savedDir = path.join(VISUAL_SESSIONS, "--tmp-pi-mobile-demo-projects-pi-mobile-app--");
 fs.mkdirSync(savedDir, { recursive: true });
 const savedFile = path.join(savedDir, "2026-12-17T01-00-00-000Z_saved-demo-1.jsonl");
@@ -143,7 +156,7 @@ const baseMessages = [
     role: "toolResult",
     toolCallId: "call_demo_1b",
     toolName: "read",
-    content: [{ type: "text", text: "{\n  \"name\": \"pi-mobile-app\",\n  \"version\": \"0.7.0\",\n  \"scripts\": {\n    \"test:visual\": \"node scripts/visual-check.mjs\"\n  }\n}" }],
+    content: [{ type: "text", text: "{\n  \"name\": \"pi-mobile-app\",\n  \"version\": \"0.8.0\",\n  \"scripts\": {\n    \"test:visual\": \"node scripts/visual-check.mjs\"\n  }\n}" }],
     isError: false,
     timestamp: now - 178500,
   },
@@ -296,25 +309,26 @@ const dialogSummary = {
     requestId: "dlg-confirm-1",
   },
 };
+const dialogMessages = [
+  { role: "user", content: "Deploy the new version to production.", timestamp: now - 9000 },
+  {
+    role: "assistant",
+    content: [
+      { type: "text", text: "Preparing the production deploy. I need your confirmation before publishing." },
+      { type: "toolCall", id: "call_deploy_1", name: "bash", arguments: { command: "npm run deploy" } },
+    ],
+    stopReason: "toolUse",
+    provider: "anthropic",
+    model: "claude-sonnet-4-5",
+    usage: { input: 900, output: 40, totalTokens: 940 },
+    timestamp: now - 8000,
+  },
+];
 const extDialog = await connectExt();
 sent(extDialog, {
   type: "attach",
   session: dialogSummary,
-  messages: [
-    { role: "user", content: "Deploy the new version to production.", timestamp: now - 9000 },
-    {
-      role: "assistant",
-      content: [
-        { type: "text", text: "Preparing the production deploy. I need your confirmation before publishing." },
-        { type: "toolCall", id: "call_deploy_1", name: "bash", arguments: { command: "npm run deploy" } },
-      ],
-      stopReason: "toolUse",
-      provider: "anthropic",
-      model: "claude-sonnet-4-5",
-      usage: { input: 900, output: 40, totalTokens: 940 },
-      timestamp: now - 8000,
-    },
-  ],
+  messages: dialogMessages,
 });
 extDialog.onmessage = (event) => {
   if (typeof event.data !== "string") return;
@@ -610,6 +624,62 @@ await page.evaluate(() => window.scrollTo(0, 0));
 check("waiting badge visible for dialog session", (await page.locator(".meta-badge.waiting").count()) >= 1);
 check("running badge visible in session list", (await page.locator(".meta-badge.running").count()) >= 1);
 
+// 2a. Pin/favorite live and saved sessions from the workspace list.
+await page.locator(".saved-section .saved-card", { hasText: "export json" }).locator('button[aria-label="Pin session"]').click();
+await page.waitForSelector(".group-pinned .saved-card", { timeout: 5000 });
+check(
+  "saved sessions can be pinned out of the folder history",
+  (await page.locator(".group-pinned .saved-card", { hasText: "export json" }).count()) === 1 &&
+    (await page.locator(".saved-section .saved-card").count()) === 0,
+);
+await page.locator('.group-pinned .saved-card button[aria-label="Unpin session"]').click();
+await page.waitForSelector(".saved-section .saved-card", { timeout: 5000 });
+await page.locator(".session-card", { hasText: "refactor auth" }).locator('button[aria-label="Pin session"]').click();
+await page.waitForSelector(".group-pinned .session-card", { timeout: 5000 });
+await sleep(350);
+await shot("40-pinned-session.png");
+check(
+  "pinning a session moves it to the Pinned group with its active state",
+  (await page.locator(".group-pinned .session-card", { hasText: "refactor auth" }).count()) === 1 &&
+    (await page.locator(".group-pinned .session-pin-btn.active").getAttribute("aria-pressed")) === "true" &&
+    (await page.locator(".sessions-section:not(.saved-section) .session-card").count()) === 3,
+);
+
+// 2b. Project filter narrows active and saved sessions to one project.
+await page.locator('select[aria-label="Filter by project"]').selectOption({ label: "api-gateway" });
+await sleep(300);
+await shot("41-project-filter.png");
+const filteredActive = await page.locator(".sessions-section:not(.saved-section) .session-card").allInnerTexts();
+check(
+  "project filter narrows active and saved sessions to one project",
+  filteredActive.length === 1 &&
+    filteredActive[0].includes("api-keys") &&
+    (await page.locator(".saved-section .saved-state").innerText()).includes("No saved sessions in api-gateway"),
+);
+await page.locator('select[aria-label="Filter by project"]').selectOption("all");
+await page.waitForSelector(".saved-card", { timeout: 5000 });
+await sleep(180);
+
+// 2c. Centralized approval inbox lists requests from other sessions.
+const inboxTrigger = page.locator('.workspace-head-actions [aria-label^="Approval inbox"]');
+check(
+  "sessions header exposes the pending approval inbox count",
+  (await inboxTrigger.getAttribute("aria-label")).includes("1 pending"),
+);
+await inboxTrigger.click();
+await page.waitForSelector(".inbox-sheet", { timeout: 5000 });
+await sleep(300);
+await shot("42-approval-inbox.png");
+const inboxText = await page.locator(".inbox-sheet").innerText();
+check(
+  "approval inbox aggregates pending requests across sessions",
+  inboxText.includes("deploy") &&
+    inboxText.includes("Allow production deploy?") &&
+    (await page.locator(".inbox-sheet .inbox-item").count()) >= 1,
+);
+await page.locator('.inbox-sheet button[aria-label="Close"]').click();
+await page.waitForSelector(".inbox-sheet", { state: "detached" });
+
 // 3. Open the first session → chat snapshot
 await page.locator(".session-card", { hasText: "refactor auth" }).click();
 await page.waitForSelector(".chat-shell");
@@ -706,6 +776,73 @@ check(
   JSON.stringify(thinkingLinks),
 );
 
+// 3c. Git changes sheet reads a real diff from the session working folder.
+await page.locator('button[aria-label="Session tools"]').click();
+await page.waitForSelector(".tools-sheet");
+await page.locator(".tools-sheet .tool-action", { hasText: "Git changes" }).click();
+await page.waitForSelector(".git-sheet", { timeout: 5000 });
+await page.waitForSelector(".git-sheet .git-diff-line.add", { timeout: 8000 });
+await sleep(300);
+await shot("43-git-diff.png");
+const gitText = await page.locator(".git-sheet").innerText();
+check(
+  "Git changes sheet shows the branch, changed files and real diff lines",
+  gitText.includes("main") &&
+    gitText.includes("src/auth.ts") &&
+    gitText.includes("changed file") &&
+    (await page.locator(".git-sheet .git-diff-line.add").count()) >= 1,
+);
+await page.locator('.git-sheet button[aria-label="Close"]').click();
+await page.waitForSelector(".git-sheet", { state: "detached" });
+
+// 3d. Multi-session view shows two live sessions side by side and keeps both updated.
+await page.locator('button[aria-label="Session tools"]').click();
+await page.waitForSelector(".tools-sheet");
+await page.locator(".tools-sheet .tool-action", { hasText: "Multi-session view" }).click();
+await page.waitForSelector(".split-sheet", { timeout: 5000 });
+await sleep(220);
+check(
+  "multi-session picker includes the current session and other live sessions",
+  (await page.locator(".split-pick-item").count()) === 3 &&
+    (await page.locator(".split-pick-item.active").innerText()).includes("refactor auth"),
+);
+await page.locator(".split-pick-item", { hasText: "api-keys" }).click();
+await page.locator(".split-sheet .primary-btn").click();
+await page.waitForSelector(".split-panes .split-pane", { timeout: 5000 });
+await page.waitForFunction(() => document.querySelectorAll(".split-panes .split-pane").length === 2, null, { timeout: 5000 });
+await sleep(350);
+await shot("44-split-view.png");
+const paneLabels = await page.locator(".split-pane .pane-title").allInnerTexts();
+check(
+  "multi-session view renders both live session panes",
+  paneLabels.length === 2 && paneLabels.includes("api-keys") && paneLabels.includes("refactor auth"),
+);
+const liveTs = Date.now();
+sent(extSecond, { type: "event", event: { type: "message_start", message: { role: "user", content: "Which routes still use the legacy key?", timestamp: liveTs } } });
+sent(extSecond, { type: "event", event: { type: "message_end", message: { role: "user", content: "Which routes still use the legacy key?", timestamp: liveTs } } });
+sent(extSecond, { type: "event", event: { type: "message_start", message: { role: "assistant", content: [{ type: "text", text: "Only /v1/legacy still uses the legacy key." }], stopReason: "stop", provider: "opencode-go", model: "deepseek-v4.1-flash", timestamp: liveTs + 1 } } });
+sent(extSecond, { type: "event", event: { type: "message_end", message: { role: "assistant", content: [{ type: "text", text: "Only /v1/legacy still uses the legacy key." }], stopReason: "stop", provider: "opencode-go", model: "deepseek-v4.1-flash", timestamp: liveTs + 1 } } });
+await page.waitForFunction(() => {
+  const panes = Array.from(document.querySelectorAll(".split-pane"));
+  const pane = panes.find((el) => (el.textContent || "").includes("api-keys"));
+  return Boolean(pane && (pane.textContent || "").includes("Only /v1/legacy still uses the legacy key."));
+}, null, { timeout: 5000 });
+check("non-focused split pane receives live updates through multi-session watch", true);
+await page.locator(".split-pane", { hasText: "api-keys" }).locator(".pane-focus-btn").click();
+await page.waitForFunction(() => document.querySelector(".topbar-name")?.textContent === "api-keys", null, { timeout: 5000 });
+await page.waitForFunction(() => {
+  const focused = document.querySelector(".split-pane.focused");
+  return Boolean(focused && (focused.textContent || "").includes("api-keys"));
+}, null, { timeout: 5000 });
+check("focusing a split pane switches the active session", true);
+await page.locator(".split-pane", { hasText: "refactor auth" }).locator(".pane-focus-btn").click();
+await page.waitForFunction(() => document.querySelector(".topbar-name")?.textContent === "refactor auth", null, { timeout: 5000 });
+await page.locator('button[aria-label="Session tools"]').click();
+await page.waitForSelector(".tools-sheet");
+await page.locator(".tools-sheet .tool-action", { hasText: "Exit multi-session view" }).click();
+await page.waitForSelector(".split-board", { state: "detached" });
+await sleep(200);
+
 // 4. Drawer
 await page.locator('button[aria-label="Open sessions"]').click();
 await page.waitForSelector(".drawer");
@@ -767,6 +904,47 @@ await page.locator(".dialog-buttons .ghost-btn").click();
 await page.waitForSelector(".dialog-sheet", { state: "detached" });
 for (let i = 0; i < 20 && !dialogResponse; i++) await sleep(100);
 check("dialog answer reaches the session", dialogResponse?.confirmed === false, JSON.stringify(dialogResponse));
+
+// 10b. Centralized approval inbox answers a request belonging to a non-active session.
+await page.locator('button[aria-label="Open sessions"]').click();
+await page.waitForSelector(".drawer");
+await page.locator(".drawer .session-card", { hasText: "refactor auth" }).click();
+await page.waitForFunction(() => document.querySelector(".topbar-name")?.textContent === "refactor auth", null, { timeout: 8000 });
+await sleep(250);
+sent(extDialog, {
+  type: "attach",
+  session: { ...dialogSummary, uiPrompt: { ...dialogSummary.uiPrompt, requestId: "dlg-confirm-2" } },
+  messages: dialogMessages,
+});
+await sleep(500);
+await page.locator('button[aria-label="Session tools"]').click();
+await page.waitForSelector(".tools-sheet");
+await page.locator(".tools-sheet .tool-action", { hasText: "Approval inbox" }).click();
+await page.waitForSelector(".inbox-sheet", { timeout: 5000 });
+await page.waitForSelector(".inbox-sheet .inbox-item", { timeout: 5000 });
+const inboxText2 = await page.locator(".inbox-sheet").innerText();
+check(
+  "approval inbox lists a new pending request from another session",
+  inboxText2.includes("deploy") && inboxText2.includes("Allow production deploy?"),
+);
+await page.locator(".inbox-sheet .inbox-item", { hasText: "Allow production deploy?" }).click();
+await page.waitForSelector(".dialog-sheet", { timeout: 5000 });
+check(
+  "approval inbox opens the real Agent request dialog",
+  (await page.locator(".dialog-title").innerText()) === "Allow production deploy?",
+);
+await page.locator(".dialog-buttons .primary-btn").click();
+await page.waitForSelector(".dialog-sheet", { state: "detached" });
+await page.waitForSelector(".inbox-empty", { timeout: 5000 });
+for (let i = 0; i < 20 && dialogResponse?.confirmed !== true; i++) await sleep(100);
+check(
+  "approval inbox answers the request for a non-active session",
+  dialogResponse?.confirmed === true,
+  JSON.stringify(dialogResponse),
+);
+await page.locator('.inbox-sheet button[aria-label="Close"]').click();
+await page.waitForSelector(".inbox-sheet", { state: "detached" });
+await sleep(180);
 
 // 11. Start a new session sheet from the drawer
 await page.locator('button[aria-label="Open sessions"]').click();
@@ -873,6 +1051,39 @@ check(
   JSON.stringify(desktopChat),
 );
 
+// 12a. Desktop multi-session split view.
+await page.locator('button[aria-label="Multi-session view"]').click();
+await page.waitForSelector(".split-sheet", { timeout: 5000 });
+await page.locator(".split-pick-item", { hasText: "api-keys" }).click();
+await page.locator(".split-sheet .primary-btn").click();
+await page.waitForSelector(".split-panes .split-pane", { timeout: 5000 });
+await page.waitForFunction(() => document.querySelectorAll(".split-panes .split-pane").length === 2, null, { timeout: 5000 });
+await sleep(350);
+await shot("45-desktop-split.png");
+const desktopSplit = await page.evaluate(() => {
+  const panes = Array.from(document.querySelectorAll(".split-pane")).map((el) => el.getBoundingClientRect());
+  const board = document.querySelector(".split-board")?.getBoundingClientRect();
+  return {
+    paneCount: panes.length,
+    paneWidths: panes.map((rect) => rect.width),
+    paneHeights: panes.map((rect) => rect.height),
+    boardW: board?.width || 0,
+    scrollW: document.documentElement.scrollWidth,
+    innerW: window.innerWidth,
+  };
+});
+check(
+  "desktop split view lays out readable side-by-side panes",
+  desktopSplit.paneCount === 2 &&
+    desktopSplit.paneWidths.every((width) => width >= 280) &&
+    desktopSplit.paneHeights.every((height) => height >= 400) &&
+    desktopSplit.scrollW <= desktopSplit.innerW + 1,
+  JSON.stringify(desktopSplit),
+);
+await page.locator('button[aria-label="Multi-session view"]').click();
+await page.waitForSelector(".split-board", { state: "detached" });
+await sleep(250);
+
 // 13a. Wide desktop workspace adds a collapsible session details panel.
 await page.setViewportSize({ width: 1600, height: 900 });
 await page.waitForSelector(".session-details-panel", { timeout: 5000 });
@@ -938,6 +1149,40 @@ check(
     desktopSessions.sections.every((width) => width >= 300) &&
     desktopSessions.scrollW <= desktopSessions.innerW + 1,
   JSON.stringify(desktopSessions),
+);
+
+// 13a2. Multi-computer support: save a second hub profile and switch between computers.
+await page.locator('button[aria-label="Computers"]').click();
+await page.waitForSelector(".computers-sheet", { timeout: 5000 });
+await page.locator(".computers-sheet .computer-add-btn").click();
+await page.waitForSelector(".pairing-card");
+await page.waitForSelector(".pairing-back-btn");
+await page.locator(".pairing-card input.field-input.mono").first().fill(`http://localhost:${PORT}`);
+await page.locator(".pairing-card .code-input").fill(PAIR);
+await page.locator('.pairing-card button[type="submit"]').click();
+await page.waitForSelector(".sessions-page", { timeout: 8000 });
+await page.waitForSelector(".sessions-section:not(.saved-section) .session-card", { timeout: 8000 });
+await sleep(400);
+await page.locator('button[aria-label="Computers"]').click();
+await page.waitForSelector(".computers-sheet", { timeout: 5000 });
+await sleep(300);
+await shot("46-computers.png");
+const computerText = await page.locator(".computers-sheet").innerText();
+check(
+  "computers sheet lists paired computers and keeps the current one marked",
+  (await page.locator(".computers-sheet .computer-row").count()) === 2 &&
+    computerText.includes("localhost") &&
+    computerText.includes(`127.0.0.1:${PORT}`) &&
+    (await page.locator(".computers-sheet .computer-row.current").innerText()).includes("localhost"),
+);
+await page.locator(".computers-sheet .computer-open", { hasText: `127.0.0.1:${PORT}` }).click();
+await page.waitForSelector(".sessions-page", { timeout: 8000 });
+await sleep(500);
+const activeComputer = await page.evaluate(() => localStorage.getItem("pi-mobile.active-computer.v1"));
+check(
+  "switching to another saved computer reconnects the active hub",
+  activeComputer === `http://127.0.0.1:${PORT}`,
+  JSON.stringify(activeComputer),
 );
 
 // 13b. Desktop pairing screen documents the connect-from-pi flow.

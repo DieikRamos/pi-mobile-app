@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, ChevronRight, History, Loader2, Radio, Search, X } from "lucide-react";
+import { AlertCircle, ChevronRight, History, Loader2, Radio, Search, Star, X } from "lucide-react";
 import type { SavedSession } from "../types";
 import { baseName, homeShorten, relativeTime } from "../lib/format";
 
@@ -12,41 +12,61 @@ export function SavedSessionCard({
   active,
   busy,
   disabled,
+  pinned = false,
+  onTogglePin,
   onOpen,
 }: {
   session: SavedSession;
   active?: boolean;
   busy?: boolean;
   disabled?: boolean;
+  pinned?: boolean;
+  onTogglePin?: () => void;
   onOpen: () => void;
 }) {
   return (
-    <button
-      type="button"
-      className={`session-card saved-card ${active ? "active" : ""} ${busy ? "busy" : ""}`}
-      disabled={disabled}
-      onClick={onOpen}
-      aria-current={active ? "true" : undefined}
-    >
-      <span className={`saved-icon ${session.live ? "live" : ""}`}>
-        {busy ? <Loader2 size={13} className="spin" /> : session.live ? <Radio size={13} /> : <History size={13} />}
-      </span>
-      <span className="session-main">
-        <span className="session-top">
-          <span className="session-title">{savedSessionTitle(session)}</span>
-          <span className="session-time">{relativeTime(session.updatedAt)}</span>
+    <div className={`session-card saved-card ${active ? "active" : ""} ${busy ? "busy" : ""} ${pinned ? "pinned" : ""}`.trim()}>
+      <button
+        type="button"
+        className="session-open"
+        disabled={disabled}
+        onClick={onOpen}
+        aria-current={active ? "true" : undefined}
+      >
+        <span className={`saved-icon ${session.live ? "live" : ""}`}>
+          {busy ? <Loader2 size={13} className="spin" /> : session.live ? <Radio size={13} /> : <History size={13} />}
         </span>
-        {session.preview && <span className="session-preview">{session.preview}</span>}
-        <span className="session-meta">
-          {session.model?.id && <span className="meta-item">{session.model.name || session.model.id}</span>}
-          <span className="meta-item">
-            {session.messageCount} {session.messageCount === 1 ? "message" : "messages"}
+        <span className="session-main">
+          <span className="session-top">
+            <span className="session-title">{savedSessionTitle(session)}</span>
+            <span className="session-time">{relativeTime(session.updatedAt)}</span>
           </span>
-          {session.live && <span className="meta-badge live">live</span>}
+          {session.preview && <span className="session-preview">{session.preview}</span>}
+          <span className="session-meta">
+            {session.model?.id && <span className="meta-item">{session.model.name || session.model.id}</span>}
+            <span className="meta-item">
+              {session.messageCount} {session.messageCount === 1 ? "message" : "messages"}
+            </span>
+            {session.live && <span className="meta-badge live">live</span>}
+          </span>
         </span>
+      </button>
+      <span className="session-actions">
+        {onTogglePin && (
+          <button
+            type="button"
+            className={`session-pin-btn ${pinned ? "active" : ""}`.trim()}
+            onClick={onTogglePin}
+            aria-label={pinned ? "Unpin session" : "Pin session"}
+            aria-pressed={pinned}
+            title={pinned ? "Unpin session" : "Pin session"}
+          >
+            <Star size={14} fill={pinned ? "currentColor" : "none"} />
+          </button>
+        )}
+        <ChevronRight size={15} className="session-chev" aria-hidden="true" />
       </span>
-      <ChevronRight size={15} className="session-chev" aria-hidden="true" />
-    </button>
+    </div>
   );
 }
 
@@ -57,6 +77,8 @@ export function SavedSessionsSheet({
   listSavedSessions,
   resumeSession,
   selectSession,
+  pinnedIds = [],
+  onTogglePin,
 }: {
   open: boolean;
   onClose: () => void;
@@ -64,6 +86,8 @@ export function SavedSessionsSheet({
   listSavedSessions: (cwd?: string) => Promise<{ ok: boolean; sessions: SavedSession[]; error?: string }>;
   resumeSession: (sessionPath: string) => Promise<{ ok: boolean; sessionId?: string; error?: string }>;
   selectSession: (id: string) => void;
+  pinnedIds?: string[];
+  onTogglePin?: (key: string) => void;
 }) {
   const [sessions, setSessions] = useState<SavedSession[]>([]);
   const [loading, setLoading] = useState(false);
@@ -177,15 +201,20 @@ export function SavedSessionsSheet({
             <div className="picker-state">No saved sessions match “{query.trim()}”.</div>
           ) : (
             <div className="saved-list">
-              {filtered.map((session) => (
-                <SavedSessionCard
-                  key={session.path}
-                  session={session}
-                  busy={busyPath === session.path}
-                  disabled={Boolean(busyPath) && busyPath !== session.path}
-                  onOpen={() => void openSession(session)}
-                />
-              ))}
+              {filtered.map((session) => {
+                const pinKey = session.liveSessionId || session.id;
+                return (
+                  <SavedSessionCard
+                    key={session.path}
+                    session={session}
+                    busy={busyPath === session.path}
+                    disabled={Boolean(busyPath) && busyPath !== session.path}
+                    pinned={pinnedIds.includes(pinKey)}
+                    onTogglePin={onTogglePin ? () => onTogglePin(pinKey) : undefined}
+                    onOpen={() => void openSession(session)}
+                  />
+                );
+              })}
             </div>
           )}
         </div>
