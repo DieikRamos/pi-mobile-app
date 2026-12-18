@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versioning follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **Excessive notifications**: dedupe finish notifications by `seq` across
+  live WebSocket events and reconnect catch-up, advance notification cursors
+  monotonically, replace a repeated toast for the same session instead of
+  stacking it, share a session-keyed Android notification ID between the
+  foreground plugin and background watcher (skipping duplicate notification
+  IDs), collapse each session to one tray notification, and clear tray/badge
+  notifications when the app returns to the foreground. Added
+  `notificationEpoch` to `hello` so hub restarts reset notification dedupe.
+
 ## [0.11.2] - 2026-12-18
 
 ### Fixed

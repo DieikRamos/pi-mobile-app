@@ -48,6 +48,7 @@ public class PiBackgroundPlugin extends Plugin {
     public void clear(PluginCall call) {
         prefs().edit().clear().apply();
         BackgroundWatchService.stop(getContext());
+        BackgroundWatchService.clearNotifications(getContext());
         call.resolve();
     }
 
@@ -89,7 +90,16 @@ public class PiBackgroundPlugin extends Plugin {
         String title = call.getString("title", "Pi Mobile");
         String body = call.getString("body", "");
         String id = call.getString("id", null);
-        BackgroundWatchService.postSessionNotification(getContext(), title, body, id);
+        String sessionId = call.getString("sessionId", null);
+        Long seq = call.getLong("seq", -1L);
+        BackgroundWatchService.postSessionNotification(
+            getContext(),
+            title,
+            body,
+            id,
+            sessionId,
+            seq == null ? -1L : seq
+        );
         call.resolve();
     }
 

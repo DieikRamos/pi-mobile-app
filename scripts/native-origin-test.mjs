@@ -228,8 +228,12 @@ try {
     notifyCall = calls.find((call) => call.method === "notify");
   }
   check(
-    "session finish posts a system notification through the native plugin while hidden",
-    Boolean(notifyCall) && String(notifyCall.options.title || "").includes("native-test") && String(notifyCall.options.body || "").includes("Background reply ready"),
+    "session finish posts a grouped system notification through the native plugin while hidden",
+    Boolean(notifyCall) &&
+      String(notifyCall.options.title || "").includes("native-test") &&
+      String(notifyCall.options.body || "").includes("Background reply ready") &&
+      notifyCall.options.sessionId === "native-test-1" &&
+      Number(notifyCall.options.seq) >= 1,
     JSON.stringify(notifyCall),
   );
   const cursorCalls = await page.evaluate(() => (window.__nativeCalls || []).filter((call) => call.method === "setCursor"));

@@ -18,7 +18,13 @@ type PiBackgroundPlugin = {
   getCursor(): Promise<{ seq?: number; hasCursor?: boolean }>;
   setCursor(options: { seq: number }): Promise<void>;
   openUrl(options: { url: string }): Promise<void>;
-  notify(options: { title: string; body: string; id?: string }): Promise<void>;
+  notify(options: {
+    title: string;
+    body: string;
+    id?: string;
+    sessionId?: string;
+    seq?: number;
+  }): Promise<void>;
   notificationPermission(): Promise<{ granted: boolean }>;
   requestNotificationPermission(): Promise<{ granted: boolean }>;
 };
@@ -102,6 +108,16 @@ export async function setNotificationCursor(conn: Connection, seq: number): Prom
   }
 }
 
+/** Advance the shared cursor without ever moving it backwards. */
+export async function advanceNotificationCursor(conn: Connection, seq: number): Promise<void> {
+  const value = Number.isFinite(seq) && seq >= 0 ? Math.floor(seq) : 0;
+  const local = readLocalCursor(conn);
+  const native = await readNativeCursor();
+  const current = Math.max(local ?? 0, native ?? 0);
+  if (value <= current) return;
+  await setNotificationCursor(conn, value);
+}
+
 /**
  * Decide where notification catch-up starts for a fresh WS connection.
  * Shares the cursor with the native background service so notifications
@@ -164,7 +180,13 @@ export async function showSystemNotification(notification: SessionNotification):
   const body = notification.body || "";
   if (isNativeShell()) {
     try {
-      await PiBackground.notify({ title, body, id: notification.id });
+      await PiBackground.notify({
+        title,
+        body,
+        id: notification.id,
+        sessionId: notification.sessionId,
+        seq: notification.seq,
+      });
       return;
     } catch {
       /* fall through to web notification */

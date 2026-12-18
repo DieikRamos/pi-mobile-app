@@ -109,17 +109,40 @@ public class BackgroundWatchService extends Service {
     }
 
     public static void postSessionNotification(Context context, String title, String body, String id) {
-        postSessionNotification(context, title, body, id, -1);
+        postSessionNotification(context, title, body, id, null, -1L);
     }
 
-    private static void postSessionNotification(Context context, String title, String body, String id, long seq) {
+    /**
+     * The foreground WebSocket and the background poller can race on the same
+     * finish. Serialise posting, collapse every session into one notification,
+     * and skip an exact notification id that was already posted.
+     */
+    static synchronized void postSessionNotification(
+        Context context,
+        String title,
+        String body,
+        String id,
+        String sessionId,
+        long seq
+    ) {
         try {
             ensureChannels(context);
             NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (manager == null) return;
             String safeTitle = (title == null || title.isEmpty()) ? "Pi Mobile" : title;
             String safeBody = body == null ? "" : body;
-            int notifyId = seq >= 0 ? notificationIdFor(null, seq) : notificationIdFor(id, System.currentTimeMillis());
+            String notificationKey = (id != null && !id.isEmpty())
+                ? id
+                : (seq >= 0 ? "seq:" + seq : null);
+            String groupKey = (sessionId != null && !sessionId.isEmpty())
+                ? "session:" + sessionId
+                : (notificationKey != null ? notificationKey : Long.toString(System.currentTimeMillis()));
+            int notifyId = notificationIdFor(groupKey, seq >= 0 ? seq : System.currentTimeMillis());
+            SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            String markerKey = "notified_" + notifyId;
+            if (notificationKey != null && notificationKey.equals(prefs.getString(markerKey, ""))) {
+                return;
+            }
             Notification.Builder builder = baseBuilder(context, CHANNEL_SESSIONS);
             builder
                 .setSmallIcon(R.drawable.ic_stat_pi)
@@ -133,8 +156,20 @@ public class BackgroundWatchService extends Service {
                 .setDefaults(Notification.DEFAULT_ALL);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) builder.setColor(0xFF8B7CF6);
             manager.notify(notifyId, builder.build());
+            if (notificationKey != null) {
+                prefs.edit().putString(markerKey, notificationKey).commit();
+            }
         } catch (Exception error) {
             Log.w(TAG, "could not post notification: " + error.getMessage());
+        }
+    }
+
+    static void clearNotifications(Context context) {
+        try {
+            NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager != null) manager.cancelAll();
+        } catch (Exception error) {
+            Log.w(TAG, "could not clear notifications: " + error.getMessage());
         }
     }
 
@@ -221,6 +256,7 @@ public class BackgroundWatchService extends Service {
                                 item.optString("title", "Pi Mobile"),
                                 item.optString("body", ""),
                                 item.optString("id", "n_" + seq),
+                                item.optString("sessionId", ""),
                                 seq
                             );
                         }

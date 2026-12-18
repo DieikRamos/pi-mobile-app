@@ -180,6 +180,7 @@ const pendingCommands = new Map();
 const managedChildren = new Set();
 const notifications = [];
 let notificationSeq = 0;
+const NOTIFICATION_EPOCH = crypto.randomUUID();
 const MAX_NOTIFICATIONS = 200;
 
 /**
@@ -2757,6 +2758,7 @@ server.on("upgrade", (req, socket, head) => {
       hostname: os.hostname(),
       sessions: list,
       notificationCursor: notificationSeq,
+      notificationEpoch: NOTIFICATION_EPOCH,
       prefs,
     });
   }

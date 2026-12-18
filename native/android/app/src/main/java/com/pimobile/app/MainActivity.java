@@ -27,5 +27,7 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         BackgroundWatchService.stop(getApplicationContext());
+        // Opening the app acknowledges the tray/badge; new finishes notify again.
+        BackgroundWatchService.clearNotifications(getApplicationContext());
     }
 }

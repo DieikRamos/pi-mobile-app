@@ -17,10 +17,10 @@ import type {
 } from "../types";
 import { applyEvent } from "./events";
 import {
+  advanceNotificationCursor,
   configureBackground,
   requestNotificationPermissionOnce,
   resolveStartCursor,
-  setNotificationCursor,
   showSystemNotification,
   type SessionNotification,
 } from "./background";
@@ -285,8 +285,12 @@ function reducer(state: State, action: Action): State {
       return { ...state, phase: "offline", authFailed: true };
     case "dismiss_notice":
       return { ...state, endedNotice: null };
-    case "toast":
-      return { ...state, toasts: [...state.toasts.slice(-2), action.toast] };
+    case "toast": {
+      const current = action.toast.sessionId
+        ? state.toasts.filter((toast) => toast.sessionId !== action.toast.sessionId)
+        : state.toasts;
+      return { ...state, toasts: [...current.slice(-2), action.toast] };
+    }
     case "dismiss_toast":
       return { ...state, toasts: state.toasts.filter((toast) => toast.id !== action.id) };
     default:
@@ -323,6 +327,10 @@ export function useBridge(conn: Connection) {
   const watchIdsRef = useRef<string[]>([]);
   const toastSeqRef = useRef(0);
   const toastTimersRef = useRef(new Set<number>());
+  const seenNotificationSeqsRef = useRef(new Set<number>());
+  const maxSeenNotificationSeqRef = useRef(0);
+  const notificationEpochRef = useRef("");
+  const notificationQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   activeIdRef.current = state.activeId;
 
@@ -367,10 +375,10 @@ export function useBridge(conn: Connection) {
       pendingRef.current.clear();
     };
 
-    const pushToast = (message: string, type = "info") => {
+    const pushToast = (message: string, type = "info", sessionId?: string) => {
       if (closedByUs) return;
       const toastId = `t${++toastSeqRef.current}`;
-      dispatch({ type: "toast", toast: { id: toastId, message, type } });
+      dispatch({ type: "toast", toast: { id: toastId, message, type, sessionId } });
       const timer = window.setTimeout(() => {
         timeouts.delete(timer);
         dispatch({ type: "dismiss_toast", id: toastId });
@@ -389,9 +397,37 @@ export function useBridge(conn: Connection) {
         await showSystemNotification(notification);
       } else if (notification.sessionId !== activeIdRef.current) {
         // Visible app: only notify for a session the user is not currently viewing.
-        pushToast(body ? `${title} — ${body}` : title, notification.kind === "error" ? "error" : "info");
+        pushToast(
+          body ? `${title} — ${body}` : title,
+          notification.kind === "error" ? "error" : "info",
+          notification.sessionId,
+        );
       }
-      if (!closedByUs) await setNotificationCursor(conn, notification.seq);
+      if (!closedByUs) await advanceNotificationCursor(conn, notification.seq);
+    };
+
+    const queueNotification = (notification: SessionNotification) => {
+      if (!notification || typeof notification !== "object" || typeof notification.seq !== "number") return;
+      // The live event and the reconnect catch-up response can both carry the
+      // same finish notification; deliver each sequence at most once.
+      if (seenNotificationSeqsRef.current.has(notification.seq)) return;
+      seenNotificationSeqsRef.current.add(notification.seq);
+      maxSeenNotificationSeqRef.current = Math.max(maxSeenNotificationSeqRef.current, notification.seq);
+      notificationQueueRef.current = notificationQueueRef.current
+        .then(() => deliverNotification(notification))
+        .catch(() => {
+          /* keep the queue alive after a failed notification */
+        });
+    };
+
+    const queueCursorAdvance = (seq: number) => {
+      notificationQueueRef.current = notificationQueueRef.current
+        .then(async () => {
+          if (!closedByUs) await advanceNotificationCursor(conn, seq);
+        })
+        .catch(() => {
+          /* ignore */
+        });
     };
 
     const scheduleRetry = () => {
@@ -445,6 +481,15 @@ export function useBridge(conn: Connection) {
             }
             void requestNotificationPermissionOnce();
             const helloCursor = typeof msg.notificationCursor === "number" ? msg.notificationCursor : 0;
+            const helloEpoch = typeof msg.notificationEpoch === "string" ? msg.notificationEpoch : "";
+            if (
+              (helloEpoch && helloEpoch !== notificationEpochRef.current) ||
+              helloCursor < maxSeenNotificationSeqRef.current
+            ) {
+              seenNotificationSeqsRef.current.clear();
+              maxSeenNotificationSeqRef.current = helloCursor;
+            }
+            notificationEpochRef.current = helloEpoch;
             const socket = ws;
             void resolveStartCursor(conn, helloCursor).then((after) => {
               if (closedByUs || !socket || socket.readyState !== WebSocket.OPEN || after === null) return;
@@ -453,24 +498,21 @@ export function useBridge(conn: Connection) {
             break;
           }
           case "notification":
-            void deliverNotification(msg.notification);
+            queueNotification(msg.notification);
             break;
           case "notifications": {
             const list: SessionNotification[] = Array.isArray(msg.notifications) ? msg.notifications : [];
-            void (async () => {
-              for (const item of list) await deliverNotification(item);
-              if (closedByUs) return;
-              const serverCursor = typeof msg.cursor === "number" ? msg.cursor : null;
-              if (serverCursor !== null) {
-                const maxDelivered = list.reduce(
-                  (max, item) => (typeof item?.seq === "number" && item.seq > max ? item.seq : max),
-                  0,
-                );
-                if (list.length === 0 || serverCursor > maxDelivered) {
-                  await setNotificationCursor(conn, serverCursor);
-                }
+            for (const item of list) queueNotification(item);
+            const serverCursor = typeof msg.cursor === "number" ? msg.cursor : null;
+            if (serverCursor !== null) {
+              const maxDelivered = list.reduce(
+                (max, item) => (typeof item?.seq === "number" && item.seq > max ? item.seq : max),
+                0,
+              );
+              if (list.length === 0 || serverCursor > maxDelivered) {
+                queueCursorAdvance(serverCursor);
               }
-            })();
+            }
             break;
           }
           case "sessions":

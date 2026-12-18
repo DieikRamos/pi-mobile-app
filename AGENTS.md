@@ -165,6 +165,11 @@ Rules:
 - `GET /notifications?token=...&after=<seq>&baseline=1` and Android
   `BackgroundWatchService` share a cursor in `SharedPreferences` with the web
   plugin. Do not break the cursor compatibility or duplicate notifications.
+  The native plugin and background service share a session-keyed notification
+  ID, skip an already-posted notification ID, collapse each session to one
+  tray notification, and clear tray notifications when the app resumes; the
+  web app dedupes notification `seq` across live events and `notifications_since`
+  catch-up and keeps cursors monotonic.
 - `/health` is CORS-open; `/notifications` is CORS-open but requires token/code;
   `/pi-mobile.apk` and `/download/pi-mobile.apk` are 302 redirects to the
   GitHub Releases APK — never serve or track the APK in the hub/package.

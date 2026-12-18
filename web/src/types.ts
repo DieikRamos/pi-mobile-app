@@ -76,7 +76,7 @@ export type SavedSession = {
   liveSessionId?: string;
 };
 
-export type ToastItem = { id: string; message: string; type: string };
+export type ToastItem = { id: string; message: string; type: string; sessionId?: string };
 
 export type SessionStatus = "idle" | "running" | "waiting";
 
