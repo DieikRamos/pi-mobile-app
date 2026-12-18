@@ -6,42 +6,82 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-18
+
 ### Added
-- **Session details**: a new `SessionDetails` component derives real transcript
-  data — project path, session type, status, duration, last activity, model/
-  provider/id, thinking level, message count, token usage, files involved and
-  recent tool activity. It renders as a collapsible right panel on desktop
-  (auto-opens at ~1400px, toggles from the chat header, collapses when space is
-  limited) and as a mobile bottom sheet from the chat header.
-- **Connected tool timeline checks**: visual fixtures now include parallel/
-  consecutive tool calls to verify the connected timeline rail and the
-  collapsible completed-group control (`Collapse tool calls` / `Show N tool
-  calls`).
-- Animated app tour GIF (`docs/screens/pi-mobile-tour.gif`) regenerated from the
-  current screenshots — pairing, sessions, connected tool timeline, session
-  details, chat, tools, commands, pickers, approvals, Android and desktop
-  screens — embedded in `README.md` and `web/README.md`.
+- **Pinned / favorite sessions**: star live or saved sessions from the
+  sessions workspace, drawer or `/resume` sheet; pinned sessions render in a
+  dedicated **Pinned** group at the top and first in the drawer. Pins are
+  persisted on the hub in `STATE_DIR/prefs.json` (additive `set_pinned`,
+  `prefs_updated`, `prefs_result` messages and `prefs` in `hello`) and shared
+  with every connected device for that computer.
+- **Project filtering**: a compact project selector beside workspace search
+  narrows active sessions, saved sessions and counts to one working folder,
+  with explicit empty states.
+- **Centralized approval inbox**: a new `ApprovalInbox` collects pending
+  `confirm`/`select`/`input`/`editor` requests across all sessions (sessions
+  header, desktop chat topbar and mobile Session tools sheet). Requests open
+  the real Agent dialog and answer the correct non-active session using the
+  existing `dialog_response` contract; terminal-only waits are shown as passive
+  items. Nothing is auto-approved and previews are never fabricated.
+- **Git changes**: a dedicated `GitChanges` sheet reads the active session
+  project's real Git state through an additive `git_diff` hub request: branch
+  and tracking, changed files (staged/unstaged/untracked), colored real diff
+  lines from `git diff HEAD`, Copy diff, Refresh and friendly non-repository
+  errors. The hub runs only fixed read-only Git commands in the live session's
+  folder with bounded output; the client sends only a session id.
+- **Multi-session view**: split view watches up to three sessions live together
+  using additive `watch_sessions` / `watched_session` messages. A picker selects
+  companion sessions; panes update live even when not focused; focusing a pane
+  switches the active session and shared composer target. Panes stack on mobile
+  and render side by side on desktop; panes can be removed or split view exited.
+- **Multiple computers**: pair and save several local Pi hubs as connection
+  profiles; switch computers from the workspace header, Computers sheet, drawer
+  or settings card, add another computer with a Back action, and remove profiles
+  while each computer keeps its own active session, notification cursor and
+  pinned sessions.
+- **Session details**: a collapsible desktop panel and mobile bottom sheet
+  derived only from real session/transcript data — project path, session type,
+  status, duration, last activity, model/provider/id, thinking level, message
+  count, token usage, files involved and recent tool activity.
+- **Connected tool timeline checks**: visual fixtures include parallel/
+  consecutive tool calls to verify the timeline rail and collapsible completed
+  groups (`Collapse tool calls` / `Show N tool calls`).
+- Animated app tour GIF (`docs/screens/pi-mobile-tour.gif`, 36 frames)
+  regenerated to cover pairing, pinned sessions, project filtering, the approval
+  inbox, chat, tools, session details, Git changes, multi-session view, commands,
+  pickers, Android, multiple computers and desktop screens, embedded in
+  `README.md` and `web/README.md`.
 
 ### Changed
-- **Developer Workspace V2 polish**: consolidated the remaining legacy CSS
-  aliases across `web/src/app.css` into the approved semantic tokens
-  (`--sidebar`, `--surface-interactive`, `--text-secondary`, `--text-muted`,
-  `--accent-hover`, `--success`/`--warning`/`--danger`/`--info`), tightened
-  workspace typography, touch targets and focus states, and refined the desktop
-  chat layout to a ~840px centered column with a 300px persistent sessions
-  sidebar plus the collapsible Session details panel.
-- **Agent approval hierarchy**: mobile bottom sheet / desktop dialog now uses an
+- **Developer Workspace V2 polish**: consolidated remaining legacy CSS aliases
+  into the approved semantic tokens (`--sidebar`, `--surface-interactive`,
+  `--text-secondary`, `--text-muted`, `--accent-hover`, `--success`/`--warning`/
+  `--danger`/`--info`), tightened workspace typography, touch targets and focus
+  states, and refined the desktop chat layout to a ~840px centered column with a
+  300px persistent sessions sidebar, side-by-side split view and collapsible
+  Session details panel.
+- **Workspace header and chat controls**: compact computers switcher, approval
+  inbox badge and session tools sheet on mobile while keeping keyboard/Escape/
+  aria behavior intact.
+- **Agent approval hierarchy**: mobile bottom sheet / desktop dialog uses an
   amber "Action required" badge and top accent, displays project and session
   context, restores focus, cancels with Escape, and never auto-approves or
   fabricates command previews.
 - **Sessions drawer**: status badges are hidden in compact drawer rows (status
-  icons, summary pills and text remain), and the workspace connection footer
-  opens connection settings on tap.
-- **Visual test coverage**: `npm run test:visual` grew from 49 to 54 checks,
-  adding mobile Session details sheet, connected tool timeline/collapse and wide
-  desktop three-panel workspace/collapse assertions, with new screenshots
-  `docs/screens/37-desktop-workspace.png`, `38-mobile-details.png` and
-  `39-tool-timeline.png`.
+  icons, summary pills and text remain), pins are available directly in rows,
+  and the workspace connection footer opens settings on tap.
+- **Visual test coverage**: `npm run test:visual` grew from 54 to 70 checks,
+  adding pinned live/saved sessions, project filtering, approval inbox listing
+  and non-active answering, real Git repository diff, multi-session picker/live
+  watch/focus/exit on mobile and desktop, and multi-computer pairing/listing/
+  switching, with screenshots `docs/screens/40-pinned-session.png` through
+  `46-computers.png`. `README.md`, `web/README.md`, `CONTRIBUTING.md` and
+  `AGENTS.md` document the new protocol messages and limits.
+- **PWA shell cache** bumped to `pi-mobile-v2` and includes the simplified
+  `favicon.svg`.
+- Version **0.8.0** (`versionCode 16` / `versionName "0.8.0"`); rebuilt
+  `web/dist` and the Android debug APK.
 
 ### Fixed
 - More spacing between the Reasoning panel header and its body text.
@@ -373,7 +413,8 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.0...v0.6.1

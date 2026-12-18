@@ -35,9 +35,9 @@ telemetry and no traffic leaving the user's network**.
 | Path | Responsibility |
 | --- | --- |
 | `extension/index.ts` | `pi` extension. Spawns/ensures the detached hub, attaches the current TUI session over `/ext`, streams events, executes app commands, registers `/mobile` and `/mobile-server start\|stop\|status`. Exits early when `PI_MOBILE_MANAGED=1`. |
-| `hub/hub.mjs` | Zero-dependency HTTP + WebSocket hub. Serves `web/dist`, relays terminal sessions, owns hub-managed `pi --mode rpc` sessions (including idle sleep/auto-resume), sessions/saved-session search, notification queue and `/notifications`. |
+| `hub/hub.mjs` | Zero-dependency HTTP + WebSocket hub. Serves `web/dist`, relays terminal sessions, owns hub-managed `pi --mode rpc` sessions (including idle sleep/auto-resume), sessions/saved-session search, notification queue, `/notifications`, persisted workspace `prefs.json` (pinned sessions), multi-session watching (`watch_sessions`), and read-only Git diff queries (`git_diff`). |
 | `bin/pi-mobile.mjs` | Terminal CLI `pi-mobile start\|stop\|restart\|status\|pair`. Starts/stops the hub detached without opening `pi`. |
-| `web/` | React 19 + Vite 6 + strict TypeScript PWA. Components in `web/src/components/`, bridge/state in `web/src/lib/useBridge.ts`, styling in `web/src/app.css`. |
+| `web/` | React 19 + Vite 6 + strict TypeScript PWA. Components in `web/src/components/` (including `SessionDetails`, `ApprovalInbox`, `GitChanges`, `SplitView`, `ComputersSheet`), bridge/state in `web/src/lib/useBridge.ts`, styling in `web/src/app.css`. |
 | `web/dist/` | **Tracked intentionally** prebuilt PWA. Refresh with `npm run build` (also done by `npm run apk`) before committing web changes. |
 | `native/` | Capacitor 7 Android shell around the same web app (`com.pimobile.app`). Java plugins/services in `native/android/app/src/main/java/com/pimobile/app/`. |
 | `scripts/` | Tests (`visual-check`, `e2e-test`, `browser-managed-test`, `native-origin-test`, `cli-test`, `idle-test`), icon generators, extension installer, APK build script. |
@@ -78,7 +78,7 @@ behavior, run the full matrix.
 
 | Script | Checks (v0.6.1) | Needs | Use it for |
 | --- | --- | --- | --- |
-| `npm run test:visual` | 54 | Chrome/Chromium only | UI/CSS changes, pairing/QR, sessions/chat, connected tool timeline, Session details sheet and wide desktop three-panel layout, notification routing, Android CTA. Also regenerates `docs/screens/`. Fast visual gate. |
+| `npm run test:visual` | 70 | Chrome/Chromium only | UI/CSS changes, pairing/QR, sessions/chat, pinned sessions, project filter, approval inbox, Git changes, multi-session view (mobile + desktop), multiple computers, connected tool timeline, Session details sheet and wide desktop three-panel layout, notification routing, Android CTA. Also regenerates `docs/screens/`. Fast visual gate. |
 | `npm run test:e2e` | 61 | Authenticated real `pi` + configured model | End-to-end extension RPC, hub recovery, managed sessions, dialogs, commands, notifications. |
 | `npm run test:browser` | 23 | Chrome + real `pi` + model | Real mobile browser flow against real hub/pi. |
 | `npm run test:native` | 7 | Chrome/Chromium | Capacitor native origin, CORS, `PiBackground` plugin, hidden notification path. |
@@ -178,8 +178,9 @@ Rules:
   mobile-first layout and the `min-width: 1000px` desktop experience
   (persistent ~300px sidebar, centered conversation max ~840px, collapsible
   Session details panel that auto-opens at ~1400px and toggles from the chat
-  header, multi-column sessions, connect-pi guide/QR). Ensure keyboard/Escape/
-  aria behavior stays intact.
+  header, side-by-side multi-session panes, multi-column sessions, Computers
+  switcher, connect-pi guide/QR). Ensure keyboard/Escape/aria behavior stays
+  intact.
 - **Visual identity (Developer Workspace):** a mature, local-first developer
   workspace — professional, minimalist, technical, calm, information-dense
   without clutter. Consolidate CSS around the approved semantic tokens

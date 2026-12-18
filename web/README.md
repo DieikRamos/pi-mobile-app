@@ -17,6 +17,10 @@ The web version of Pi Mobile is an **installable PWA** built with **React 19 + V
     <td align="center" colspan="2"><img src="../docs/screens/37-desktop-workspace.png" width="820" alt="Wide desktop workspace with sessions sidebar, centered conversation and collapsible Session details panel" /><br/><sub><strong>Wide workspace</strong> — sessions sidebar + conversation + real Session details panel</sub></td>
   </tr>
   <tr>
+    <td align="center" width="50%"><img src="../docs/screens/45-desktop-split.png" width="520" alt="Desktop multi-session split view with two live conversation panes" /><br/><sub><strong>Split view</strong> — two live sessions + focused composer</sub></td>
+    <td align="center" width="50%"><img src="../docs/screens/46-computers.png" width="520" alt="Computers sheet listing paired Pi hubs with the current one marked" /><br/><sub><strong>Computers</strong> — pair and switch between local hubs</sub></td>
+  </tr>
+  <tr>
     <td align="center" width="50%"><img src="../docs/screens/31-web-chat.png" width="520" alt="Web version chat with persistent sessions sidebar on desktop" /><br/><sub><strong>Chat</strong> — wide conversation + persistent sessions sidebar</sub></td>
     <td align="center" width="50%"><img src="../docs/screens/32-web-sessions.png" width="520" alt="Web version sessions workspace on desktop" /><br/><sub><strong>Sessions</strong> — attention groups and recent sessions side by side</sub></td>
   </tr>
@@ -38,6 +42,14 @@ The web version of Pi Mobile is an **installable PWA** built with **React 19 + V
     <td align="center" width="50%"><img src="../docs/screens/39-tool-timeline.png" width="200" alt="Connected consecutive tool calls with collapse control" /><br/><sub><strong>Tool timeline</strong> — connected calls + collapse</sub></td>
     <td align="center" width="50%"><img src="../docs/screens/38-mobile-details.png" width="200" alt="Mobile Session details sheet with real project, model, files and activity" /><br/><sub><strong>Session details</strong> — real data sheet on mobile</sub></td>
   </tr>
+  <tr>
+    <td align="center" width="50%"><img src="../docs/screens/42-approval-inbox.png" width="200" alt="Approval inbox sheet aggregating pending agent requests" /><br/><sub><strong>Approval inbox</strong> — respond across sessions</sub></td>
+    <td align="center" width="50%"><img src="../docs/screens/43-git-diff.png" width="200" alt="Git changes sheet with branch, changed files and real diff" /><br/><sub><strong>Git changes</strong> — branch, files and diff</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="../docs/screens/44-split-view.png" width="200" alt="Mobile multi-session split view with two live panes" /><br/><sub><strong>Multi-session view</strong> — live stacked panes</sub></td>
+    <td align="center" width="50%"><img src="../docs/screens/40-pinned-session.png" width="200" alt="Sessions workspace with a pinned session group" /><br/><sub><strong>Pinned sessions</strong> — favorites on top</sub></td>
+  </tr>
 </table>
 
 Screenshots in `../docs/screens/` are generated automatically by `npm run test:visual` and `npm run test:browser` from the repository root.
@@ -45,17 +57,21 @@ Screenshots in `../docs/screens/` are generated automatically by `npm run test:v
 ## What the web version offers
 
 - Pairing via the `#pair=CODE` link or by entering an address and code; on desktop the pairing screen shows the **Connect pi** steps (`pi` → `/mobile` → copy URL and code) and a **scannable QR code** (inline SVG, updates as the address/code fields change).
-- **Sessions workspace** with priorities derived from real state (Needs attention, Running, Ready, Sleeping), local search, terminal vs hub-managed distinction, and saved sessions grouped by folder (deduplicated against live sessions).
+- **Sessions workspace** with priorities derived from real state (Needs attention, Running, Ready, Sleeping), local search, project filtering, terminal vs hub-managed distinction, pinned/favorite live and saved sessions, and saved sessions grouped by folder (deduplicated against live sessions).
 - Live chat with streaming, collapsible reasoning, markdown, copyable code blocks, tables, images and clickable links.
 - Compact expandable tool timeline with connected consecutive calls, collapsible completed groups, actual tool name/action, arguments, live output, real duration, errors, Copy output and result images.
 - **Session details** sheet/panel derived from real session data: project, type, status, duration, model/provider/id, thinking level, message count, token usage, files involved and recent activity.
+- **Git changes** sheet with branch, tracking, changed files (staged/unstaged/untracked), colored real diff, Copy diff, Refresh and friendly non-repository errors.
+- **Centralized approval inbox** in the sessions header and chat tools (desktop topbar) aggregating pending requests from every session so you can answer one without switching away.
+- **Multi-session view** with up to three live panes (stacked on mobile, side by side on desktop), live updates for non-focused panes and a shared composer targeting the focused pane.
+- **Multiple computers** saved as local profiles: pair another hub without losing the current one, switch between paired computers from the Computers sheet/header/drawer card and remove profiles.
 - Composer with clearly separated actions — image attachment, `@` file mention, `/` command palette, model/thinking pickers, send and Stop — preserving image attachments (gallery/camera, paste, drag-and-drop), up to 4 images per message.
 - Extension dialogs (`confirm`, `select`, `input`, `editor`) in hub sessions and toasts for `notify`.
 - **Notification routing**: session finish is silent when the app is visible and that session is active; another session finishing shows an in-app toast; a hidden app/tab uses the system `Notification` path (browser permission or Android `PiBackground`). Missed notifications catch up on reconnect.
 - **Sleeping hub sessions**: after 5 minutes idle (`PI_MOBILE_IDLE_TIMEOUT_MS`) a hub-managed session's `pi` process is stopped and the session shows a **sleeping** badge; opening it in the app, subscribing or sending a command resumes it automatically with the same transcript.
 - **QR scanner pairing**: **Scan QR code to pair** reads the terminal/desktop QR with the live camera (Android app; browsers with camera access) or decodes a chosen QR image, then fills address/code and connects automatically.
 - **Android browser install popup**: opening the PWA on Android shows a popup offering **Download APK from GitHub** (direct release asset) or **Continue in browser**; after continuing, the sessions screen keeps a highlighted **Get the Android app** card with an **APK** button (and the sessions drawer has a download link).
-- **Desktop layout on large screens**: persistent ~300px sessions sidebar and centered conversation column (~840px max) in chat; a collapsible Session details panel opens automatically at ~1400px and toggles from the chat header, and collapses at narrower widths; sessions rail plus attention groups and recent sessions side by side on the sessions workspace.
+- **Desktop layout on large screens**: persistent ~300px sessions sidebar and centered conversation column (~840px max) in chat; a collapsible Session details panel opens automatically at ~1400px and toggles from the chat header, and collapses at narrower widths; side-by-side multi-session split view; sessions rail plus attention groups and recent sessions side by side on the sessions workspace; Computers switcher in the workspace header.
 - Installable PWA with a service worker (offline shell) and manifest (`public/manifest.webmanifest`).
 
 ## Run locally
@@ -100,6 +116,11 @@ web/
     │   ├── Composer.tsx       # text, / commands, @ files, image attachments
     │   ├── MessageItem.tsx    # user/assistant/tool/custom messages + tool grouping
     │   ├── SessionDetails.tsx # desktop details panel + mobile details sheet
+    │   ├── ApprovalInbox.tsx  # centralized approval inbox + header button
+    │   ├── GitChanges.tsx     # real Git branch/files/diff sheet
+    │   ├── SplitView.tsx      # multi-session picker + live panes
+    │   ├── ComputersSheet.tsx # paired computers list + switcher
+    │   ├── SessionToolsSheet.tsx # mobile session tools menu
     │   ├── ImageBlock.tsx     # image + full-screen lightbox
     │   ├── Markdown.tsx       # sanitized markdown with external links
     │   ├── LinkifiedText.tsx  # clickable links in plain text
@@ -136,7 +157,7 @@ npm --prefix web run preview
 ## Tests covering the web version
 
 ```bash
-npm run test:visual    # 54 checks — mobile UI, desktop layout, QR scanner/code, tool timeline grouping/collapse, Session details sheet and wide three-panel workspace, foreground notification routing, GitHub APK redirect/link, Android install popup and Android APK CTA (docs/screens/31-web-*.png … 39-tool-timeline.png)
+npm run test:visual    # 70 checks — mobile UI, desktop layout, QR scanner/code, pinned sessions, project filter, approval inbox, Git changes, multi-session view, multiple computers, tool timeline grouping/collapse, Session details sheet and wide three-panel workspace, foreground notification routing, GitHub APK redirect/link, Android install popup and Android APK CTA (docs/screens/31-web-*.png … 46-computers.png)
 npm run test:browser   # 23 checks — real mobile Chrome against hub + real pi
 npm run test:native    # 7 checks  — Capacitor native origin + PiBackground plugin
 npm run test:cli       # 23 checks — standalone pi-mobile server CLI + /mobile-server slash commands
