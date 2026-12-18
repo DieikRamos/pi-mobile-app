@@ -1,6 +1,6 @@
 {
   "name": "pi-mobile-bridge",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Pi Mobile \u2014 control your local pi sessions from your phone (pi extension + hub client)",
   "keywords": [
     "pi-package"

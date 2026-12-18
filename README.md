@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/DieikRamos/pi-mobile-app"><img src="https://img.shields.io/badge/repo-DieikRamos%2Fpi--mobile--app-a99afb?logo=github" alt="Repository" /></a>
-  <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.10.0-a99afb" alt="Version 0.10.0" /></a>
+  <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.11.0-a99afb" alt="Version 0.11.0" /></a>
   <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/release-APK%20download-a99afb?logo=android&logoColor=white" alt="Download APK" /></a>
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" />
   <img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2022-339933?logo=node.js&logoColor=white" alt="Node.js 22+" />
@@ -22,7 +22,7 @@
 
 **Pi Mobile** puts your local [`pi`](https://pi.dev) agent in your pocket. A `pi` extension attaches your sessions to a tiny **zero-dependency Node.js hub**, which serves an installable **PWA** and an **Android app** (Capacitor 7). Everything talks over your local network — Wi‑Fi or VPN — with no cloud, no telemetry and no traffic leaving your network.
 
-Watch replies stream, inspect thinking and tool calls live, answer `pi` dialogs from your phone — individually or from a centralized approval inbox — attach images, open external links, resume saved sessions, use `/` commands and `@file` completion like the `pi` editor, pin/favorite sessions, archive sessions, filter or hide projects, group sessions by project or manual folders, quote or reply to selected chat text, review real Git changes, watch up to three sessions live together, pair multiple computers, and control the standalone hub from the terminal. Finish notifications are routed smartly: system notifications while the app is hidden, silent for the session you are viewing, and an in-app toast when another session finishes. Idle hub sessions stop their `pi` process and resume on demand.
+Watch replies stream, inspect thinking and tool calls live, answer `pi` dialogs from your phone — individually or from a centralized approval inbox — attach images, open external links, resume saved sessions, use `/` commands and `@file` completion like the `pi` editor, pin/favorite sessions, archive sessions, filter or hide projects, group sessions by project or manual folders, quote or reply to selected chat text, attach any file type, review real Git changes, watch up to three sessions live together, pair multiple computers, and control the standalone hub from the terminal. Finish notifications are routed smartly: system notifications while the app is hidden, silent for the session you are viewing, and an in-app toast when another session finishes. Idle hub sessions stop their `pi` process and resume on demand.
 
 > Personal, unofficial project. `pi` is a project by Earendil Works; Pi Mobile's UI was inspired by apps such as Paseo and Rex.
 
@@ -34,7 +34,7 @@ Requires Node.js 22+ and [`pi`](https://pi.dev) installed. No repository clone, 
 pi install git:github.com/DieikRamos/pi-mobile-app
 ```
 
-This tracks `main`, so `pi update --extensions` picks up new commits. To pin this exact release instead, use `pi install git:github.com/DieikRamos/pi-mobile-app@v0.10.0` (pinned tags stay fixed and must be reinstalled with a newer tag).
+This tracks `main`, so `pi update --extensions` picks up new commits. To pin this exact release instead, use `pi install git:github.com/DieikRamos/pi-mobile-app@v0.11.0` (pinned tags stay fixed and must be reinstalled with a newer tag).
 
 Start `pi` in any project and run:
 
@@ -55,7 +55,7 @@ Inside pi you can also control the server without leaving the prompt:
 
 After an extension update, run `/reload` inside pi (or restart pi) so the new `/mobile-server` commands are loaded.
 
-- **Update:** run `pi update --extensions` (unpinned installs follow `main`). After an update, run `/reload` inside pi or restart pi to load the new extension code. If you installed a pinned tag such as `@v0.10.0`, run `pi install git:github.com/DieikRamos/pi-mobile-app` once to switch to the unpinned source; future `pi update --extensions` calls will then update it automatically.
+- **Update:** run `pi update --extensions` (unpinned installs follow `main`). After an update, run `/reload` inside pi or restart pi to load the new extension code. If you installed a pinned tag such as `@v0.11.0`, run `pi install git:github.com/DieikRamos/pi-mobile-app` once to switch to the unpinned source; future `pi update --extensions` calls will then update it automatically.
 - **Remove:** `pi remove git:github.com/DieikRamos/pi-mobile-app`.
 - **Private repository note:** if the repository is not public, authenticate `git` on the computer first (`gh auth setup-git`) so Pi can clone it.
 - **Pi package gallery ready:** the root package declares `"keywords": ["pi-package"]`, `pi.extensions`, `pi.changelogPath` and ships the prebuilt PWA (`web/dist`); publish it to npm to make `pi install npm:pi-mobile-app` available in the [Pi package gallery](https://pi.dev/packages).
@@ -170,6 +170,9 @@ Every screenshot below is generated by the repository's own tests (`npm run test
     <td align="center"><img src="docs/screens/52-quote-prompt.png" width="260" alt="Composer with a quoted excerpt block above the message input" /><br/><sub><strong>Quote in prompt</strong> — selected excerpt attached to the composer</sub></td>
     <td align="center"><img src="docs/screens/53-inline-reply.png" width="260" alt="Inline reply box under a message showing the quoted excerpt, reply text and Send reply button" /><br/><sub><strong>Inline reply</strong> — write a reply right under the excerpt</sub></td>
   </tr>
+  <tr>
+    <td align="center" colspan="3"><img src="docs/screens/54-file-attachment.png" width="300" alt="Composer with an attached release-notes.pdf file chip showing its name and size" /><br/><sub><strong>Any-file attachments</strong> — attach PDFs, notes, code, archives or any other file type for pi to read</sub></td>
+  </tr>
 </table>
 
 <details>
@@ -205,6 +208,9 @@ Every screenshot below is generated by the repository's own tests (`npm run test
     <td align="center" width="25%"><img src="docs/screens/51-selection-toolbar.png" width="200" alt="Selected chat text with Reply and Quote actions" /><br/><sub>Select text actions</sub></td>
     <td align="center" width="25%"><img src="docs/screens/52-quote-prompt.png" width="200" alt="Composer quote block with the selected excerpt" /><br/><sub>Quote in prompt</sub></td>
     <td align="center" width="25%"><img src="docs/screens/53-inline-reply.png" width="200" alt="Inline reply box below a message with quoted excerpt and reply text" /><br/><sub>Inline reply</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><img src="docs/screens/54-file-attachment.png" width="200" alt="Composer with a release-notes.pdf file attachment chip" /><br/><sub>File attachments</sub></td>
   </tr>
 </table>
 </details>
@@ -275,8 +281,9 @@ The same React application is served by the hub at `http://<computer-ip>:8787` a
 - **Saved sessions**: the sessions workspace groups `pi` history by folder; tapping a saved session starts `pi --mode rpc --session <file>` and loads the full transcript.
 - **New session from the phone** with recent projects (from transcripts) or a free-form path.
 
-### Images, links and media
-- **Attach images to prompts**: composer button (gallery/camera), clipboard paste or drag-and-drop; up to **4 images** per message in **PNG, JPEG, WebP and GIF**; previews with remove; small originals are sent untouched and large ones are resized (up to 1600 px) and compressed on the device.
+### Files, images, links and media
+- **Attach any file**: the composer **Attach** button, clipboard paste or drag-and-drop accepts any file type. PNG, JPEG, WebP and GIF images keep the inline image pipeline below; every other file (PDF, text, code, Markdown, JSON, CSV, docs, archives, binaries, SVG/HEIC and more) up to **10 MB** is uploaded to the hub, saved byte-for-byte under `STATE_DIR/uploads/<sessionId>/<batch>/` and listed in the prompt with its name, MIME type, size and absolute path so `pi` can read it with its tools. Up to **4 attachments** per message (images and files combined, max **18 MB** total) with a removable chip showing an image thumbnail or file icon, name and size; the same limits apply to drag-and-drop and paste.
+- **Attach images to prompts**: PNG/JPEG/WebP/GIF images from the gallery/camera, clipboard paste or drag-and-drop share the 4-attachment, 18 MB total message limit; small originals are sent untouched and large ones are resized (up to 1600 px) and compressed on the device for inline vision.
 - **Images render like in pi**: user attachments, images in tool results and images in extension custom messages display inline; tap to open a full-screen **lightbox**.
 - **Links actually work**: markdown links, thinking blocks, tool output and user messages are clickable. In the APK a native plugin opens the system browser via `Intent.ACTION_VIEW`; in the PWA it opens a new tab. The app never navigates the WebView away from the conversation.
 - **Extension dialogs**: in hub sessions, `confirm`, `select`, `input` and `editor` become native controls in the app; `notify` becomes a toast. Agent requests use an amber **Action required** hierarchy distinct from settings sheets/dialogs, show the actual request, kind and project/session context, and are never auto-approved. The **Approval inbox** collects pending requests across sessions so you can respond without switching panes.
@@ -389,7 +396,7 @@ The hub starts automatically the first time (and the extension respawns it if it
 
 ### Tips
 - Type `/` for commands and `@` to search project files.
-- Attach images with the image button (gallery/camera), clipboard paste or drag-and-drop; the model must accept images (`input: ["text","image"]`) to see them.
+- Attach any file with the paperclip **Attach** button, clipboard paste or drag-and-drop. Images are sent inline for vision; other files are saved on the computer and their paths are added to the prompt so pi can read them with its tools. The model must accept images (`input: ["text","image"]`) to see image attachments inline.
 - Tap any image to zoom; `Esc` or tap outside to close.
 - Use the side drawer (☰) to switch sessions, create a new one or see all sessions.
 - Home shows **Active sessions** and **Saved sessions** grouped by folder; sessions with no messages are hidden.
@@ -471,7 +478,7 @@ In the native app, the pairing screen asks for the computer address (`http://<la
 | --- | --- | --- |
 | `PI_MOBILE_PORT` | `8787` | Hub port |
 | `PI_MOBILE_HOST` | `0.0.0.0` | Hub listen interface |
-| `PI_MOBILE_STATE_DIR` | `~/.pi/agent/mobile-bridge` | State directory (token, `state.json`, `prefs.json`, log) |
+| `PI_MOBILE_STATE_DIR` | `~/.pi/agent/mobile-bridge` | State directory (token, `state.json`, `prefs.json`, `uploads/` for attached files, log) |
 | `PI_MOBILE_HUB_PATH` | `<repo>/hub/hub.mjs` | Hub path used by the extension |
 | `PI_MOBILE_IDLE_TIMEOUT_MS` | `300000` (5 min) | Stop idle hub-managed `pi` processes after this time; `0` disables. Sleeping sessions resume automatically. |
 | `PI_MOBILE_PI_BIN` | pi wrapper / `pi` on PATH | Binary used for managed sessions |
@@ -493,8 +500,9 @@ In the native app, the pairing screen asks for the computer address (`http://<la
 
 ### App ↔ hub (`/ws?token=...`)
 - Hub → app: `hello` (with `notificationCursor`, `hostname` and workspace `prefs`), `sessions`, `session` (primary snapshot), `watched_session` (snapshot for a watched non-active session), `session_state`, `event`, `notification`, `notifications`, `session_removed`, `cmd_result`, `create_result`, `projects`, `sessions_list`, `files`, `dialog_result`, `prefs_updated`, `prefs_result`, `git_diff_result`.
-- App → hub: `subscribe`, `unsubscribe`, `watch_sessions {sessionIds}`, `set_pinned {key, pinned}`, `set_archived {key, archived}`, `set_project_hidden {path, hidden}`, `set_folders {folders}`, `set_session_folder {key, folderId}`, `git_diff {sessionId}`, `cmd` (`prompt {text, images?}`, `abort`, `compact`, ...), `create_session {cwd, name?}`, `close_session`, `list_projects`, `list_files`, `list_sessions`, `resume_session`, `dialog_response` (with `sessionId` and `requestId`), `notifications_since`, `ping`.
+- App → hub: `subscribe`, `unsubscribe`, `watch_sessions {sessionIds}`, `set_pinned {key, pinned}`, `set_archived {key, archived}`, `set_project_hidden {path, hidden}`, `set_folders {folders}`, `set_session_folder {key, folderId}`, `git_diff {sessionId}`, `cmd` (`prompt {text, images?, files?}`, `abort`, `compact`, ...), `create_session {cwd, name?}`, `close_session`, `list_projects`, `list_files`, `list_sessions`, `resume_session`, `dialog_response` (with `sessionId` and `requestId`), `notifications_since`, `ping`.
 - **Multi-session watching (additive)**: `watch_sessions` keeps a bounded set of extra sessions subscribed on the same app connection alongside the primary `subscribe` session. Non-active watched sessions receive `watched_session` snapshots plus live `event`/`session_state` updates; the primary contract is unchanged.
+- **Any-file attachments (additive)**: `prompt` accepts an optional `files` array of `{name, mimeType, data}` base64 objects. The hub validates up to 8 files per prompt (the app sends up to 4 combined attachments), 10 MB per file and 24 MiB of base64 data per message, sanitizes names and writes the bytes (mode `0600`) under `STATE_DIR/uploads/<sessionId>/<batch>/` before forwarding the prompt to either the terminal extension or a hub-managed `pi --mode rpc` process. `files` is stripped and the prompt text gains `Attached files saved on the computer:` with each file's name, MIME type, size and absolute path; the extension/RPC prompt contract itself is unchanged. Inline `images` remain separate for vision.
 - **Workspace preferences (additive)**: `STATE_DIR/prefs.json` stores bounded lists `pinned`, `archived` and `hiddenProjects` (max 200 strings each), plus `folders` (max 50 `{id, name}` objects; unique id and case-insensitive name, name ≤ 60 chars) and `sessionFolders` (max 500 `{sessionKey: folderId}` entries pointing at existing folders). `set_pinned {key, pinned}`, `set_archived {key, archived}`, `set_project_hidden {path, hidden}`, `set_folders {folders}` and `set_session_folder {key, folderId}` update the matching prefs, persist them, broadcast `prefs_updated` to all apps and reply `prefs_result` with the full `prefs` object (`ok: false` + error for invalid keys, unknown folders or limits). `hello` carries `prefs` so pins, archives, hidden projects, manual folders and assignments survive reloads and hub restarts. Archiving a pinned key removes the pin, pinning an archived key removes the archive; deleting a folder (`set_folders` without it) unfiles its sessions; hidden projects and manual folders are workspace-only filters: sessions keep running and transcripts are never deleted.
 - **Git changes (additive)**: `git_diff {sessionId}` asks the hub to run fixed read-only Git commands (`rev-parse`, `status --porcelain`, `diff HEAD --no-color --no-ext-diff --unified=3`) in that live session's working folder, returning `{branch, tracking, files, diff, truncated, clean}` in `git_diff_result`. Arbitrary paths and Git arguments are never accepted; output is bounded/truncated.
 - **Approvals (additive behavior)**: `dialog_response` already accepted `sessionId`; the app uses it to answer pending dialogs from the centralized inbox for any session, not only the active one. Pending dialog summaries remain in the regular `sessions` list.
@@ -519,7 +527,7 @@ npm run icons:android  # generate Android icons from the SVG
 
 | Script | Checks | Coverage |
 | --- | --- | --- |
-| `npm run test:visual` | **89** | Isolated hub + deterministic simulated extension: pairing, QR scanner auto-pair, active and saved sessions, pinning live and saved sessions, archiving/restoring live and saved sessions, project filtering, showing/hiding projects in the visible-projects sheet, drawer grouping selector (by project, manual folders, flat list), manual folders (create, move session via picker, rename, delete and unfile), selected chat text quote in composer and inline reply (blockquote rendering, focus, send, Escape dismissal), centralized approval inbox aggregation and answering a non-active session, real Git repository diff, multi-session picker/live watch/focus/exit on mobile and desktop, multi-computer pairing/listing/switching, chat, connected/collapsible tool timeline, mobile Session details sheet, streaming, abort, dialogs, new session, `/` commands, `@` files, `/resume`, `/model`, images, links, lightbox, foreground notification routing (silent active session, toast for another session), desktop web layout checks (persistent sidebar, wide chat, wide three-panel workspace with collapsible Session details panel, multi-column sessions, connect-pi guide, QR code), GitHub APK redirect, Android install popup and Android sessions APK CTA checks. Generates `docs/screens/`. |
+| `npm run test:visual` | **92** | Isolated hub + deterministic simulated extension: pairing, QR scanner auto-pair, active and saved sessions, pinning live and saved sessions, archiving/restoring live and saved sessions, project filtering, showing/hiding projects in the visible-projects sheet, drawer grouping selector (by project, manual folders, flat list), manual folders (create, move session via picker, rename, delete and unfile), selected chat text quote in composer and inline reply (blockquote rendering, focus, send, Escape dismissal), any-file attachment chip and upload (hub saves the exact binary bytes and adds the path to the prompt), centralized approval inbox aggregation and answering a non-active session, real Git repository diff, multi-session picker/live watch/focus/exit on mobile and desktop, multi-computer pairing/listing/switching, chat, connected/collapsible tool timeline, mobile Session details sheet, streaming, abort, dialogs, new session, `/` commands, `@` files, `/resume`, `/model`, images, links, lightbox, foreground notification routing (silent active session, toast for another session), desktop web layout checks (persistent sidebar, wide chat, wide three-panel workspace with collapsible Session details panel, multi-column sessions, connect-pi guide, QR code), GitHub APK redirect, Android install popup and Android sessions APK CTA checks. Generates `docs/screens/`. |
 | `npm run test:e2e` | **61** | Real `pi` in RPC mode + real model: hub auto-start, attach, prompt, images through the extension and managed RPC, recovery after killing the hub, managed sessions, real dialogs, commands/models/thinking/files, saved sessions, `/notifications` endpoint, a session continuing with no app connected and finish notification. |
 | `npm run test:browser` | **23** | Real mobile Chrome against hub + real `pi`: creates a session, `@`, `/name`, `/model`, attaches a real image via the composer, sends a prompt to the real model and gets a reply, checks `/resume`, `/imgtest` with image + link, active-session finish stays silent, real dialogs, closes the session. Generates extra screenshots. |
 | `npm run test:native` | **7** | Simulated Capacitor native origin (`http://localhost`) against a cross-origin hub: CORS, pairing, `PiBackground` plugin (configure, permission, `openUrl`, `notify` while hidden, shared cursor). |
@@ -584,7 +592,7 @@ pi-mobile-app/
 - **Hub sessions** are owned by the hub and stored as normal `pi` sessions under `~/.pi/agent/sessions`. Idle processes are stopped after 5 minutes (`PI_MOBILE_IDLE_TIMEOUT_MS`) and appear as **sleeping**; the hub resumes them on demand. Running `pi-mobile stop` or closing the hub terminates managed children, and sessions remain available from **Saved sessions**/`/resume`.
 - **Saved sessions**: the hub reads `~/.pi/agent/sessions` (or `PI_CODING_AGENT_SESSION_DIR`), grouping by folder; sessions from other folders appear on the home screen and can be opened.
 - **`@files`**: index capped at ~5000 files, skipping `node_modules`, `dist`, `build` etc. and `.gitignore` in git repositories.
-- **Images in prompts**: up to 4 images per message in the app (max 20 MB each at the source), PNG/JPEG/WebP/GIF; large images are resized to up to 1600 px and recompressed on the device. The selected model must accept image input.
+- **Files and images in prompts**: up to 4 attachments per message (images and files combined, max 18 MB total). PNG/JPEG/WebP/GIF images are sent inline for vision (max 20 MB source each; large images are resized to up to 1600 px and recompressed on the device; the selected model must accept image input). Every other file is uploaded byte-for-byte (max 10 MB each) and saved under `STATE_DIR/uploads/<sessionId>/<batch>/`; the prompt lists its path so `pi` can read it with its tools — the phone never renders or executes those files. Uploaded files remain on the computer until you delete them, and unsupported image types (e.g. SVG, HEIC) are handled as generic files.
 - **Android background notifications**: require notification permission; the foreground service shows the persistent notification “Pi Mobile — Watching your sessions in the background”. On Android 15, `dataSync` services are time-limited in the background and the system may stop it (hub sessions keep running; reopening the app re-syncs the transcript and pending notifications). Swipe-kill/force-stop or aggressive battery optimization can also stop the service.
 - **PWA in background**: notifications with a hidden tab depend on browser permission and the tab staying alive; on reconnect, missed notifications appear as toasts. The service worker only caches the app shell; sessions still require the hub on the LAN.
 - **No built-in HTTPS**: use on a LAN or via VPN/Tailscale. For a full installable PWA outside `localhost`, put an HTTPS proxy in front of the hub (the hub speaks plain HTTP).
@@ -618,7 +626,7 @@ Contributions are very welcome! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
 ## Changelog
 
-Full version history is in [`CHANGELOG.md`](CHANGELOG.md). Latest version: **0.10.0** (selected-text quote and inline reply in chat, plus workspace organization: archived sessions, visible project folders, drawer grouping by project or manual folders, pinned/favorite sessions, project filtering, centralized approval inbox, real Git changes sheet, multi-session split view, multiple-computer switching, Session details panel/sheet, connected tool timeline and refreshed tour GIF/screenshots).
+Full version history is in [`CHANGELOG.md`](CHANGELOG.md). Latest version: **0.11.0** (attach any file type in chat — images stay inline for vision, all other files upload to the hub with a path listed for pi — plus selected-text quote/inline reply, archived sessions, visible project folders, drawer grouping by project or manual folders, pinned/favorite sessions, project filtering, centralized approval inbox, real Git changes sheet, multi-session split view, multiple-computer switching, Session details panel/sheet, connected tool timeline and refreshed tour GIF/screenshots).
 
 ## License
 

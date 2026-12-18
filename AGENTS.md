@@ -35,7 +35,7 @@ telemetry and no traffic leaving the user's network**.
 | Path | Responsibility |
 | --- | --- |
 | `extension/index.ts` | `pi` extension. Spawns/ensures the detached hub, attaches the current TUI session over `/ext`, streams events, executes app commands, registers `/mobile` and `/mobile-server start\|stop\|status`. Exits early when `PI_MOBILE_MANAGED=1`. |
-| `hub/hub.mjs` | Zero-dependency HTTP + WebSocket hub. Serves `web/dist`, relays terminal sessions, owns hub-managed `pi --mode rpc` sessions (including idle sleep/auto-resume), sessions/saved-session search, notification queue, `/notifications`, persisted workspace `prefs.json` (pinned, archived, hidden projects, manual folders, session folder assignments), multi-session watching (`watch_sessions`), and read-only Git diff queries (`git_diff`). |
+| `hub/hub.mjs` | Zero-dependency HTTP + WebSocket hub. Serves `web/dist`, relays terminal sessions, owns hub-managed `pi --mode rpc` sessions (including idle sleep/auto-resume), sessions/saved-session search, notification queue, `/notifications`, persisted workspace `prefs.json` (pinned, archived, hidden projects, manual folders, session folder assignments), multi-session watching (`watch_sessions`), any-file prompt uploads (`STATE_DIR/uploads`), and read-only Git diff queries (`git_diff`). |
 | `bin/pi-mobile.mjs` | Terminal CLI `pi-mobile start\|stop\|restart\|status\|pair`. Starts/stops the hub detached without opening `pi`. |
 | `web/` | React 19 + Vite 6 + strict TypeScript PWA. Components in `web/src/components/` (including `SessionDetails`, `ApprovalInbox`, `GitChanges`, `SplitView`, `ComputersSheet`, `ArchivedSessions`, `ProjectsSheet`, `SelectionQuote`, `FolderPicker`), bridge/state in `web/src/lib/useBridge.ts`, styling in `web/src/app.css`. |
 | `web/dist/` | **Tracked intentionally** prebuilt PWA. Refresh with `npm run build` (also done by `npm run apk`) before committing web changes. |
@@ -76,9 +76,9 @@ Useful environment variables (full table in `README.md`): `PI_MOBILE_PORT`,
 Run the suites relevant to the change; when touching shared hub/extension
 behavior, run the full matrix.
 
-| Script | Checks (v0.9.0) | Needs | Use it for |
+| Script | Checks (v0.11.0) | Needs | Use it for |
 | --- | --- | --- | --- |
-| `npm run test:visual` | 89 | Chrome/Chromium only | UI/CSS changes, pairing/QR, sessions/chat, pinned and archived sessions, project filter and visible-project controls, drawer grouping (by project, manual folders, flat list) with folder create/move/rename/delete, selected-text quote in prompt and inline reply, approval inbox, Git changes, multi-session view (mobile + desktop), multiple computers, connected tool timeline, Session details sheet and wide desktop three-panel layout, notification routing, Android CTA. Also regenerates `docs/screens/`. Fast visual gate. |
+| `npm run test:visual` | 92 | Chrome/Chromium only | UI/CSS changes, pairing/QR, sessions/chat, pinned and archived sessions, project filter and visible-project controls, drawer grouping (by project, manual folders, flat list) with folder create/move/rename/delete, selected-text quote in prompt and inline reply, any-file attachment upload, approval inbox, Git changes, multi-session view (mobile + desktop), multiple computers, connected tool timeline, Session details sheet and wide desktop three-panel layout, notification routing, Android CTA. Also regenerates `docs/screens/`. Fast visual gate. |
 | `npm run test:e2e` | 61 | Authenticated real `pi` + configured model | End-to-end extension RPC, hub recovery, managed sessions, dialogs, commands, notifications. |
 | `npm run test:browser` | 23 | Chrome + real `pi` + model | Real mobile browser flow against real hub/pi. |
 | `npm run test:native` | 7 | Chrome/Chromium | Capacitor native origin, CORS, `PiBackground` plugin, hidden notification path. |

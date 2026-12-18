@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const WEB_DIST = path.join(ROOT, "web", "dist");
-const VERSION = "0.10.0";
+const VERSION = "0.11.0";
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_FRAME = 32 * 1024 * 1024;
 const APK_URL =
@@ -1443,6 +1443,92 @@ function parsePromptImages(raw) {
   });
 }
 
+const MAX_PROMPT_FILES = 8;
+const MAX_PROMPT_FILE_BASE64 = 14 * 1024 * 1024;
+const MAX_PROMPT_FILES_TOTAL_BASE64 = 24 * 1024 * 1024;
+
+function sanitizeUploadName(raw) {
+  const base = path.basename(String(raw || "").replace(/\\/g, "/"));
+  const cleaned = base
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
+    .replace(/^\.+/, "")
+    .trim();
+  return (cleaned || "file").slice(0, 180);
+}
+
+function formatUploadSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function parsePromptFiles(raw) {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) throw new Error("Invalid file attachments");
+  if (raw.length > MAX_PROMPT_FILES) throw new Error(`Too many files (maximum ${MAX_PROMPT_FILES})`);
+  let totalBase64 = 0;
+  return raw.map((item) => {
+    if (!item || typeof item !== "object") throw new Error("Invalid file attachment");
+    const rawName = typeof item.name === "string" ? item.name.trim() : "";
+    if (!rawName) throw new Error("File attachment needs a name");
+    if (rawName.length > 180) throw new Error("File name too long");
+    const name = sanitizeUploadName(rawName);
+    const rawMime = typeof item.mimeType === "string" ? item.mimeType.trim().toLowerCase() : "";
+    const mimeType = (rawMime || "application/octet-stream").slice(0, 120);
+    const data = typeof item.data === "string" ? item.data.replace(/\s+/g, "") : "";
+    if (!data || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new Error(`Invalid file data: ${name}`);
+    if (data.length > MAX_PROMPT_FILE_BASE64) throw new Error(`File too large (maximum 10 MB): ${name}`);
+    totalBase64 += data.length;
+    if (totalBase64 > MAX_PROMPT_FILES_TOTAL_BASE64) throw new Error("Attachments are too large (maximum 18 MB total)");
+    const buffer = Buffer.from(data, "base64");
+    if (!buffer.length) throw new Error(`File is empty: ${name}`);
+    return { name, mimeType, buffer, bytes: buffer.length };
+  });
+}
+
+async function preparePromptCommand(sessionId, command) {
+  if (!command || typeof command !== "object") return command;
+  if (command.files === undefined) return command;
+  const files = parsePromptFiles(command.files);
+  const { files: _files, ...rest } = command;
+  if (files.length === 0) return rest;
+  const sessionKey = String(sessionId || "session").replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64) || "session";
+  const batch = `${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`;
+  const dir = path.join(STATE_DIR, "uploads", sessionKey, batch);
+  try {
+    await fs.promises.mkdir(dir, { recursive: true, mode: 0o700 });
+  } catch (err) {
+    throw new Error(`Could not create attachments folder: ${(err && err.message) || String(err)}`);
+  }
+  const usedNames = new Set();
+  const saved = [];
+  for (const file of files) {
+    const ext = path.extname(file.name);
+    const stem = file.name.slice(0, Math.max(1, file.name.length - ext.length)) || "file";
+    let name = file.name;
+    let counter = 2;
+    while (usedNames.has(name.toLowerCase())) {
+      name = `${stem}-${counter}${ext}`;
+      counter += 1;
+    }
+    usedNames.add(name.toLowerCase());
+    const target = path.join(dir, name);
+    try {
+      await fs.promises.writeFile(target, file.buffer, { mode: 0o600 });
+    } catch (err) {
+      throw new Error(`Could not save attachment ${file.name}: ${(err && err.message) || String(err)}`);
+    }
+    saved.push({ name, path: target, bytes: file.bytes, mimeType: file.mimeType });
+  }
+  const baseText = typeof rest.text === "string" ? rest.text : "";
+  const list = saved
+    .map((file) => `- ${file.name} (${file.mimeType || "file"}, ${formatUploadSize(file.bytes)}): ${file.path}`)
+    .join("\n");
+  const header = "Attached files saved on the computer:";
+  const text = baseText.trim() ? `${baseText}\n\n${header}\n${list}` : `${header}\n${list}`;
+  return { ...rest, text };
+}
+
 async function handleManagedCommand(conn, rec, id, command) {
   const managed = rec.managed;
   try {
@@ -1515,10 +1601,11 @@ async function handleManagedCommand(conn, rec, id, command) {
         break;
       }
       case "prompt": {
-        const text = typeof command.text === "string" ? command.text : "";
-        const images = parsePromptImages(command.images);
+        const prepared = await preparePromptCommand(rec.info.id, command);
+        const text = typeof prepared.text === "string" ? prepared.text : "";
+        const images = parsePromptImages(prepared.images);
         if (!text.trim() && images.length === 0) throw new Error("Empty message");
-        const behavior = command.behavior === "followUp" ? "followUp" : "steer";
+        const behavior = prepared.behavior === "followUp" ? "followUp" : "steer";
         const cmd = { type: "prompt", message: text };
         if (images.length) cmd.images = images;
         if (rec.info.busy) cmd.streamingBehavior = behavior;
@@ -2290,18 +2377,35 @@ function handleAppMessage(conn, msg) {
         sendJson(conn, { type: "cmd_result", id, ok: false, error: "Session unavailable" });
         return;
       }
-      const timer = setTimeout(
-        () => {
-          const pending = pendingCommands.get(id);
-          if (!pending) return;
-          pendingCommands.delete(id);
-          sendJson(pending.app, { type: "cmd_result", id, ok: false, error: "Request timed out" });
-        },
-        msg.command?.name === "compact" ? 180000 : 15000,
-      );
-      timer.unref?.();
-      pendingCommands.set(id, { app: conn, timer, command: msg.command });
-      rec.ext.ws.sendJson({ type: "cmd", id, sessionId: rec.info.id, command: msg.command });
+      const forwardTerminalCommand = (command) => {
+        const timer = setTimeout(
+          () => {
+            const pending = pendingCommands.get(id);
+            if (!pending) return;
+            pendingCommands.delete(id);
+            sendJson(pending.app, { type: "cmd_result", id, ok: false, error: "Request timed out" });
+          },
+          command?.name === "compact" ? 180000 : 15000,
+        );
+        timer.unref?.();
+        pendingCommands.set(id, { app: conn, timer, command });
+        rec.ext.ws.sendJson({ type: "cmd", id, sessionId: rec.info.id, command });
+      };
+      if (msg.command?.name === "prompt" && msg.command?.files !== undefined) {
+        void preparePromptCommand(rec.info.id, msg.command)
+          .then((command) => {
+            if (!rec.ext) {
+              sendJson(conn, { type: "cmd_result", id, ok: false, error: "Session unavailable" });
+              return;
+            }
+            forwardTerminalCommand(command);
+          })
+          .catch((err) => {
+            sendJson(conn, { type: "cmd_result", id, ok: false, error: (err && err.message) || String(err) });
+          });
+        break;
+      }
+      forwardTerminalCommand(msg.command);
       break;
     }
     case "list_sessions":

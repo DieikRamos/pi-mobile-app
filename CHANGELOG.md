@@ -6,6 +6,43 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-18
+
+### Added
+- **Attach any file type**: the composer **Attach** button, drag-and-drop and
+  clipboard paste now accept every file type, not only images. PNG/JPEG/WebP/GIF
+  images keep the inline resize/compression pipeline for vision; all other files
+  (PDF, text, code, Markdown, JSON, CSV, docs, archives, binaries, SVG/HEIC, …)
+  are uploaded to the hub and saved byte-for-byte (mode `0600`) under
+  `STATE_DIR/uploads/<sessionId>/<batch>/`.
+- **Attachment chips**: non-image files render as removable chips with a file
+  icon, filename and formatted size (images keep thumbnails); drag/drop, paste
+  and send-error restoration preserve all attachment kinds. Limits: up to 4
+  attachments per message (images + files combined), 10 MB per non-image file,
+  18 MB total per message.
+- **Hub file uploads (additive protocol)**: `cmd prompt` accepts a new optional
+  `files: [{name, mimeType, data}]` base64 array (max 8 files, 10 MB per file,
+  24 MiB total base64). The hub validates and sanitizes names, writes bytes to
+  `STATE_DIR/uploads/`, strips `files`, and appends an `Attached files saved on
+  the computer:` list with name, MIME type, size and absolute path to the prompt
+  text before forwarding to the terminal extension or a hub-managed
+  `pi --mode rpc` process. The extension/RPC prompt contract is unchanged.
+- **New screenshot and tour**: `docs/screens/54-file-attachment.png`; the
+  animated tour GIF now has 44 frames.
+
+### Changed
+- **Visual test coverage**: `npm run test:visual` grew from 89 to 92 checks,
+  adding the non-image file chip, the hub file upload (binary bytes verified on
+  disk and path included in the prompt) and the sent-file user bubble/strip
+  clearing. `README.md`, `web/README.md`, `CONTRIBUTING.md` and `AGENTS.md`
+  document the flows, limits, protocol field, uploads directory and counts.
+- **PWA shell cache** bumped to `pi-mobile-v5`.
+- **Test isolation**: the CLI, e2e and browser suites now clear an inherited
+  `PI_MOBILE_MANAGED=1` when spawning their child `pi`, so they still exercise
+  extension attachment when launched from inside a hub-managed Pi Mobile session.
+- Version **0.11.0** (`versionCode 19` / `versionName "0.11.0"`); rebuilt
+  `web/dist` and the Android debug APK.
+
 ## [0.10.0] - 2026-12-18
 
 ### Added
@@ -516,7 +553,8 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.7.0...v0.8.0

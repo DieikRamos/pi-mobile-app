@@ -1,6 +1,6 @@
 {
   "name": "pi-mobile-app",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Pi Mobile \u2014 control your local pi coding agent from your phone over LAN (Pi extension + zero-dependency hub + PWA + Android APK).",
   "license": "MIT",
   "keywords": [
