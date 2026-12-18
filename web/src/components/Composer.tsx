@@ -271,7 +271,7 @@ export function Composer({
       totalBytes += item.bytes;
     }
     if (failure) showError(failure.error);
-    else if (tooLarge) showError("Attachments are too large (maximum 18 MB total)");
+    else if (tooLarge) showError("Attachments are too large (maximum 22 MB total)");
     if (accepted.length > 0) {
       setAttachments((current) => [...current, ...accepted].slice(0, MAX_ATTACHMENTS));
     }

@@ -1,8 +1,8 @@
 import { prepareImageFile, type PreparedImage } from "./images";
 
 export const MAX_ATTACHMENTS = 4;
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
-export const MAX_TOTAL_ATTACHMENT_BYTES = 18 * 1024 * 1024;
+export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+export const MAX_TOTAL_ATTACHMENT_BYTES = 22 * 1024 * 1024;
 
 const INLINE_IMAGE_MIME = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 
@@ -47,7 +47,7 @@ export function formatAttachmentBytes(bytes: number): string {
  * Prepare any picked/dropped/pasted file for a prompt:
  * - PNG/JPEG/WebP/GIF images use the existing resize/compress pipeline so
  *   models can see them inline.
- * - Every other file type is kept byte-for-byte (up to 10 MB) and uploaded to
+ * - Every other file type is kept byte-for-byte (up to 20 MB) and uploaded to
  *   the hub, which saves it on the computer and includes its path in the prompt.
  */
 export async function prepareAttachmentFile(file: File): Promise<PreparedAttachment> {
@@ -55,7 +55,7 @@ export async function prepareAttachmentFile(file: File): Promise<PreparedAttachm
 
   const name = (file.name || "file").trim() || "file";
   if (file.size === 0) throw new Error(`File is empty: ${name}`);
-  if (file.size > MAX_FILE_BYTES) throw new Error(`File too large (maximum 10 MB): ${name}`);
+  if (file.size > MAX_FILE_BYTES) throw new Error(`File too large (maximum 20 MB): ${name}`);
   const dataUrl = await readAsDataUrl(file);
   const comma = dataUrl.indexOf(",");
   const data = comma >= 0 ? dataUrl.slice(comma + 1) : "";

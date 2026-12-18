@@ -156,7 +156,7 @@ const baseMessages = [
     role: "toolResult",
     toolCallId: "call_demo_1b",
     toolName: "read",
-    content: [{ type: "text", text: "{\n  \"name\": \"pi-mobile-app\",\n  \"version\": \"0.11.0\",\n  \"scripts\": {\n    \"test:visual\": \"node scripts/visual-check.mjs\"\n  }\n}" }],
+    content: [{ type: "text", text: "{\n  \"name\": \"pi-mobile-app\",\n  \"version\": \"0.11.1\",\n  \"scripts\": {\n    \"test:visual\": \"node scripts/visual-check.mjs\"\n  }\n}" }],
     isError: false,
     timestamp: now - 178500,
   },
@@ -1666,6 +1666,33 @@ check(
   "sent file prompt renders in the user bubble and clears the attachment strip",
   (await quotePage.locator(".msg-user .bubble", { hasText: "release-notes.pdf" }).count()) >= 1 &&
     (await quotePage.locator(".composer-attachments .attachment-chip").count()) === 0,
+);
+await waitReplyIdle(quotePage);
+
+// 17b. Files above the old 10 MB limit are accepted up to 20 MB.
+const largeBytes = Buffer.alloc(10.5 * 1024 * 1024, 0x5a);
+await quotePage.locator(".composer-file-input").setInputFiles({
+  name: "dataset.bin",
+  mimeType: "application/octet-stream",
+  buffer: largeBytes,
+});
+await quotePage.waitForSelector(".composer-attachments .attachment-chip.file-attachment", { timeout: 8000 });
+const largeChipText = await quotePage.locator(".attachment-chip.file-attachment").innerText();
+await quotePage.locator(".composer-input").fill("Inspect the large dataset.");
+receivedPrompt = null;
+await quotePage.locator(".send-btn.ready").click();
+for (let i = 0; i < 100 && !(receivedPrompt || "").includes("dataset.bin"); i++) await sleep(100);
+const largePrompt = receivedPrompt || "";
+const largeLine = largePrompt.split("\n").find((line) => line.includes("dataset.bin")) || "";
+const largePath = largeLine.slice(largeLine.lastIndexOf("): ") + 3).trim();
+const largeSaved = largePath && fs.existsSync(largePath) ? fs.readFileSync(largePath) : null;
+check(
+  "files above 10 MB are accepted and uploaded up to 20 MB",
+  largeChipText.includes("dataset.bin") &&
+    largeChipText.includes("10.5 MB") &&
+    largePrompt.includes("Attached files saved on the computer:") &&
+    Boolean(largeSaved && largeSaved.length === largeBytes.length && largeSaved[0] === 0x5a && largeSaved[largeSaved.length - 1] === 0x5a),
+  JSON.stringify({ chip: largeChipText, saved: largeSaved?.length }),
 );
 await waitReplyIdle(quotePage);
 await quoteContext.close();

@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const WEB_DIST = path.join(ROOT, "web", "dist");
-const VERSION = "0.11.0";
+const VERSION = "0.11.1";
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_FRAME = 32 * 1024 * 1024;
 const APK_URL =
@@ -1444,8 +1444,8 @@ function parsePromptImages(raw) {
 }
 
 const MAX_PROMPT_FILES = 8;
-const MAX_PROMPT_FILE_BASE64 = 14 * 1024 * 1024;
-const MAX_PROMPT_FILES_TOTAL_BASE64 = 24 * 1024 * 1024;
+const MAX_PROMPT_FILE_BASE64 = 28 * 1024 * 1024;
+const MAX_PROMPT_FILES_TOTAL_BASE64 = 30 * 1024 * 1024;
 
 function sanitizeUploadName(raw) {
   const base = path.basename(String(raw || "").replace(/\\/g, "/"));
@@ -1477,9 +1477,9 @@ function parsePromptFiles(raw) {
     const mimeType = (rawMime || "application/octet-stream").slice(0, 120);
     const data = typeof item.data === "string" ? item.data.replace(/\s+/g, "") : "";
     if (!data || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new Error(`Invalid file data: ${name}`);
-    if (data.length > MAX_PROMPT_FILE_BASE64) throw new Error(`File too large (maximum 10 MB): ${name}`);
+    if (data.length > MAX_PROMPT_FILE_BASE64) throw new Error(`File too large (maximum 20 MB): ${name}`);
     totalBase64 += data.length;
-    if (totalBase64 > MAX_PROMPT_FILES_TOTAL_BASE64) throw new Error("Attachments are too large (maximum 18 MB total)");
+    if (totalBase64 > MAX_PROMPT_FILES_TOTAL_BASE64) throw new Error("Attachments are too large (maximum 22 MB total)");
     const buffer = Buffer.from(data, "base64");
     if (!buffer.length) throw new Error(`File is empty: ${name}`);
     return { name, mimeType, buffer, bytes: buffer.length };
