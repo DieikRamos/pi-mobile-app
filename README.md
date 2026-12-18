@@ -9,6 +9,10 @@
 </p>
 
 <p align="center">
+  Created by <a href="https://github.com/DieikRamos"><strong>Dieik Ramos</strong></a> · Maintained by <a href="https://github.com/offclocklabs"><strong>offclocklabs</strong></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/offclocklabs/pi-mobile-app"><img src="https://img.shields.io/badge/repo-offclocklabs%2Fpi--mobile--app-a99afb?logo=github" alt="Repository" /></a>
   <a href="https://github.com/offclocklabs/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.11.1-a99afb" alt="Version 0.11.1" /></a>
   <a href="https://github.com/offclocklabs/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/release-APK%20download-a99afb?logo=android&logoColor=white" alt="Download APK" /></a>
@@ -24,7 +28,7 @@
 
 Watch replies stream, inspect thinking and tool calls live, answer `pi` dialogs from your phone — individually or from a centralized approval inbox — attach images, open external links, resume saved sessions, use `/` commands and `@file` completion like the `pi` editor, pin/favorite sessions, archive sessions, filter or hide projects, group sessions by project or manual folders, quote or reply to selected chat text, attach any file type, review real Git changes, watch up to three sessions live together, pair multiple computers, and control the standalone hub from the terminal. Finish notifications are routed smartly: system notifications while the app is hidden, silent for the session you are viewing, and an in-app toast when another session finishes. Idle hub sessions stop their `pi` process and resume on demand.
 
-> Unofficial project maintained by [offclocklabs](https://github.com/offclocklabs). `pi` is a project by Earendil Works; Pi Mobile's UI was inspired by apps such as Paseo and Rex.
+> Unofficial project created by [Dieik Ramos](https://github.com/DieikRamos) and maintained by [offclocklabs](https://github.com/offclocklabs). `pi` is a project by Earendil Works; Pi Mobile's UI was inspired by apps such as Paseo and Rex.
 
 ## Watch the commercial
 
@@ -655,6 +659,6 @@ MIT © [offclocklabs](https://github.com/offclocklabs). See [`LICENSE`](LICENSE)
 ## Acknowledgements
 
 - [`pi`](https://pi.dev) and the pi extension community.
-- [Dieik Ramos](https://github.com/DieikRamos) as a collaborator, and everyone who contributes to Pi Mobile.
+- [Dieik Ramos](https://github.com/DieikRamos) — creator of Pi Mobile — and everyone who contributes to the project.
 - UI inspiration: Paseo and Rex.
 - Built with React, Vite, Capacitor, marked, DOMPurify, lucide-react and Playwright.

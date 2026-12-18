@@ -2,6 +2,8 @@
 
 The web version of Pi Mobile is an **installable PWA** built with **React 19 + Vite 6 + TypeScript**, served by the local hub (`hub/hub.mjs`) from `web/dist`. It shares 100% of the UI and logic with the Android app (Capacitor) and can be used in any modern browser on the same network as the computer running `pi`. It is **private by design — nothing goes to the cloud**: your sessions and files stay on your computer and the PWA connects directly to your local hub over a trusted LAN or private VPN (e.g. Tailscale), with no cloud relay, no cloud uploads and no telemetry.
 
+> Created by [Dieik Ramos](https://github.com/DieikRamos) · Maintained by [offclocklabs](https://github.com/offclocklabs).
+>
 > Full project documentation (installation, `pi` extension, APK, notifications, protocol and security): [`../README.md`](../README.md).
 
 ## Screenshots

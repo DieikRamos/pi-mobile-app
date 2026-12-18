@@ -9,9 +9,10 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 - **Organization move to `offclocklabs`**: repository links, package metadata,
   release/APK URLs, documentation commands and tests now point to
-  `github.com/offclocklabs/pi-mobile-app`; the project is presented as an
-  [offclocklabs](https://github.com/offclocklabs) project with Dieik Ramos
-  credited as a collaborator.
+  `github.com/offclocklabs/pi-mobile-app`. Pi Mobile is maintained under the
+  [offclocklabs](https://github.com/offclocklabs) organization, with
+  [Dieik Ramos](https://github.com/DieikRamos) clearly credited as the project
+  creator in the README and web README.
 
 ### Added
 - **Private-by-design commercial video in the README**: added the 32-second
