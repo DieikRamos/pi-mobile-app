@@ -6,6 +6,12 @@ The web version of Pi Mobile is an **installable PWA** built with **React 19 + V
 
 ## Screenshots
 
+<p align="center">
+  <img src="../docs/screens/pi-mobile-tour.gif" width="300" alt="Animated tour of Pi Mobile: pairing, sessions workspace, chat, tools, commands, dialogs, Android and desktop screens" />
+  <br/>
+  <sub><strong>App tour</strong> — all mobile, Android and desktop screens in one loop</sub>
+</p>
+
 <table>
   <tr>
     <td align="center" width="50%"><img src="../docs/screens/31-web-chat.png" width="520" alt="Web version chat with persistent sessions sidebar on desktop" /><br/><sub><strong>Chat</strong> — wide conversation + persistent sessions sidebar</sub></td>

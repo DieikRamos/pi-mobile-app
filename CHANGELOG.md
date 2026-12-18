@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Animated app tour GIF (`docs/screens/pi-mobile-tour.gif`) covering pairing, sessions, chat, tools, commands, pickers, dialogs, Android and desktop screens, embedded in `README.md` and `web/README.md`.
+
+### Fixed
+- More spacing between the Reasoning panel header and its body text.
+
 ## [0.7.0] - 2026-12-17
 
 ### Changed
