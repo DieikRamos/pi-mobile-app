@@ -6,6 +6,7 @@ const KEEP_ORIGINAL_BYTES = 1_500_000;
 const ALLOWED_MIME = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 
 export type PreparedImage = {
+  kind: "image";
   id: string;
   name: string;
   data: string;
@@ -116,6 +117,7 @@ export async function prepareImageFile(file: File): Promise<PreparedImage> {
     const dataUrl = await readAsDataUrl(file);
     const parsed = inspectDataUrl(dataUrl);
     return {
+      kind: "image",
       id,
       name,
       data: parsed.data,
@@ -136,6 +138,7 @@ export async function prepareImageFile(file: File): Promise<PreparedImage> {
       const dataUrl = await readAsDataUrl(file);
       const parsed = inspectDataUrl(dataUrl);
       return {
+        kind: "image",
         id,
         name,
         data: parsed.data,
@@ -162,6 +165,7 @@ export async function prepareImageFile(file: File): Promise<PreparedImage> {
     }
     const scale = Math.min(1, MAX_DIMENSION / Math.max(image.width, image.height));
     return {
+      kind: "image",
       id,
       name,
       data: parsed.data,

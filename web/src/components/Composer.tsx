@@ -11,8 +11,14 @@ import {
   Square,
   X,
 } from "lucide-react";
-import type { CommandInfo, FileSuggestion, PromptImage, SessionStatus } from "../types";
-import { MAX_ATTACHMENTS, prepareImageFile, type PreparedImage } from "../lib/images";
+import type { CommandInfo, FileSuggestion, PromptFile, PromptImage, SessionStatus } from "../types";
+import {
+  MAX_ATTACHMENTS,
+  MAX_TOTAL_ATTACHMENT_BYTES,
+  formatAttachmentBytes,
+  prepareAttachmentFile,
+  type PreparedAttachment,
+} from "../lib/attachments";
 import { formatQuotedPrompt } from "../lib/quote";
 
 type SendResult = { ok: boolean; error?: string };
@@ -39,7 +45,7 @@ export function Composer({
   focusRequest = 0,
 }: {
   status: SessionStatus;
-  onSend: (text: string, images: PromptImage[]) => Promise<SendResult>;
+  onSend: (text: string, images: PromptImage[], files: PromptFile[]) => Promise<SendResult>;
   onAbort: () => Promise<unknown> | void;
   commands?: CommandInfo[];
   onFiles?: (query: string) => Promise<FileSuggestion[]>;
@@ -59,7 +65,7 @@ export function Composer({
   const [filesLoading, setFilesLoading] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [attachments, setAttachments] = useState<PreparedImage[]>([]);
+  const [attachments, setAttachments] = useState<PreparedAttachment[]>([]);
   const [preparing, setPreparing] = useState(0);
   const [dropActive, setDropActive] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -227,40 +233,47 @@ export function Composer({
     }
   };
 
-  const addImages = async (fileList: File[]) => {
+  const addAttachments = async (fileList: File[]) => {
     if (fileList.length === 0) return;
-    const imageFiles = fileList.filter(
-      (file) => file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(file.name || ""),
-    );
-    if (imageFiles.length === 0) {
-      showError("Only images can be attached (PNG, JPEG, WebP or GIF)");
-      return;
-    }
     const room = Math.max(0, MAX_ATTACHMENTS - attachments.length);
     if (room === 0) {
-      showError(`Maximum of ${MAX_ATTACHMENTS} images per message`);
+      showError(`Maximum of ${MAX_ATTACHMENTS} attachments per message`);
       return;
     }
-    const incoming = imageFiles.slice(0, room);
-    if (imageFiles.length > incoming.length) {
-      showError(`Maximum of ${MAX_ATTACHMENTS} images per message`);
+    const incoming = fileList.slice(0, room);
+    if (fileList.length > incoming.length) {
+      showError(`Maximum of ${MAX_ATTACHMENTS} attachments per message`);
     }
     setPreparing((count) => count + incoming.length);
     const results = await Promise.all(
       incoming.map(async (file) => {
         try {
-          return await prepareImageFile(file);
+          return await prepareAttachmentFile(file);
         } catch (err) {
-          return { error: (err as Error)?.message || "Could not prepare the image" };
+          return { error: (err as Error)?.message || "Could not prepare the file" };
         }
       }),
     );
     setPreparing((count) => Math.max(0, count - incoming.length));
-    const prepared = results.filter((result): result is PreparedImage => !("error" in result));
+    const prepared = results.filter((result): result is PreparedAttachment => !("error" in result));
     const failure = results.find((result): result is { error: string } => "error" in result);
+    const existingBytes = attachments.reduce((total, item) => total + item.bytes, 0);
+    let totalBytes = existingBytes;
+    const accepted: PreparedAttachment[] = [];
+    let tooLarge = false;
+    for (const item of prepared) {
+      if (attachments.length + accepted.length >= MAX_ATTACHMENTS) break;
+      if (totalBytes + item.bytes > MAX_TOTAL_ATTACHMENT_BYTES) {
+        tooLarge = true;
+        continue;
+      }
+      accepted.push(item);
+      totalBytes += item.bytes;
+    }
     if (failure) showError(failure.error);
-    if (prepared.length > 0) {
-      setAttachments((current) => [...current, ...prepared].slice(0, MAX_ATTACHMENTS));
+    else if (tooLarge) showError("Attachments are too large (maximum 18 MB total)");
+    if (accepted.length > 0) {
+      setAttachments((current) => [...current, ...accepted].slice(0, MAX_ATTACHMENTS));
     }
   };
 
@@ -276,16 +289,20 @@ export function Composer({
     setSending(true);
     setError(null);
     setDismissed(true);
-    const images: PromptImage[] = attachments.map((item) => ({
-      type: "image",
-      data: item.data,
-      mimeType: item.mimeType,
-    }));
+    const images: PromptImage[] = [];
+    const files: PromptFile[] = [];
+    for (const item of attachments) {
+      if (item.kind === "image") {
+        images.push({ type: "image", data: item.data, mimeType: item.mimeType });
+      } else {
+        files.push({ name: item.name, mimeType: item.mimeType, data: item.data });
+      }
+    }
     setText("");
     setCaret(0);
     let result: SendResult;
     try {
-      result = await onSend(value, images);
+      result = await onSend(value, images, files);
     } catch (err) {
       result = { ok: false, error: (err as Error)?.message || "Could not send" };
     }
@@ -342,11 +359,10 @@ export function Composer({
   };
 
   const handlePaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const files = Array.from(event.clipboardData?.files || []);
-    const images = files.filter((file) => file.type.startsWith("image/"));
-    if (images.length > 0) {
+    const pastedFiles = Array.from(event.clipboardData?.files || []);
+    if (pastedFiles.length > 0) {
       event.preventDefault();
-      void addImages(images);
+      void addAttachments(pastedFiles);
     }
   };
 
@@ -436,23 +452,48 @@ export function Composer({
         )}
 
         {(attachments.length > 0 || preparing > 0) && (
-          <div className="composer-attachments" aria-label="Attached images">
-            {attachments.map((item) => (
-              <div className="attachment-chip" key={item.id}>
-                <img src={item.preview} alt={item.name} />
-                <button
-                  type="button"
-                  className="attachment-remove"
-                  onClick={() => removeAttachment(item.id)}
-                  aria-label={`Remove ${item.name}`}
-                  disabled={sending}
+          <div className="composer-attachments" aria-label="Attached files">
+            {attachments.map((item) =>
+              item.kind === "image" ? (
+                <div className="attachment-chip" key={item.id} title={item.name}>
+                  <img src={item.preview} alt={item.name} />
+                  <button
+                    type="button"
+                    className="attachment-remove"
+                    onClick={() => removeAttachment(item.id)}
+                    aria-label={`Remove ${item.name}`}
+                    disabled={sending}
+                  >
+                    <X size={11} strokeWidth={2.6} />
+                  </button>
+                </div>
+              ) : (
+                <div
+                  className="attachment-chip file-attachment"
+                  key={item.id}
+                  title={`${item.name} · ${formatAttachmentBytes(item.bytes)}`}
                 >
-                  <X size={11} strokeWidth={2.6} />
-                </button>
-              </div>
-            ))}
+                  <span className="file-attachment-icon" aria-hidden="true">
+                    <FileText size={15} />
+                  </span>
+                  <span className="file-attachment-text">
+                    <span className="file-attachment-name">{item.name}</span>
+                    <span className="file-attachment-meta">{formatAttachmentBytes(item.bytes)}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="attachment-remove file-remove"
+                    onClick={() => removeAttachment(item.id)}
+                    aria-label={`Remove ${item.name}`}
+                    disabled={sending}
+                  >
+                    <X size={11} strokeWidth={2.6} />
+                  </button>
+                </div>
+              ),
+            )}
             {preparing > 0 && (
-              <div className="attachment-chip attachment-loading" aria-label="Preparing image">
+              <div className="attachment-chip attachment-loading" aria-label="Preparing attachment">
                 <Loader2 size={15} className="spin" />
               </div>
             )}
@@ -460,7 +501,7 @@ export function Composer({
         )}
         {preparing > 0 && (
           <div className="composer-preparing">
-            <Loader2 size={11} className="spin" /> preparing image…
+            <Loader2 size={11} className="spin" /> preparing attachments…
           </div>
         )}
 
@@ -477,19 +518,18 @@ export function Composer({
             event.preventDefault();
             setDropActive(false);
             const dropped = Array.from(event.dataTransfer?.files || []);
-            if (dropped.length > 0) void addImages(dropped);
+            if (dropped.length > 0) void addAttachments(dropped);
           }}
         >
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*"
             multiple
             className="composer-file-input"
             onChange={(event) => {
               const picked = Array.from(event.target.files || []);
               event.target.value = "";
-              void addImages(picked);
+              void addAttachments(picked);
             }}
           />
           {quote && (
@@ -545,8 +585,8 @@ export function Composer({
               <button
                 type="button"
                 className="composer-tool-btn attach-btn"
-                aria-label="Attach image"
-                title="Attach image"
+                aria-label="Attach files"
+                title="Attach files"
                 disabled={sending || preparing > 0 || attachments.length >= MAX_ATTACHMENTS}
                 onClick={() => fileInputRef.current?.click()}
               >

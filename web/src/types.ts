@@ -7,6 +7,7 @@ export type ImageBlock = {
   source?: { type?: string; media_type?: string; mimeType?: string; data?: string };
 };
 export type PromptImage = { type: "image"; data: string; mimeType: string };
+export type PromptFile = { name: string; mimeType: string; data: string };
 export type ToolCallBlock = {
   type: "toolCall";
   id?: string;

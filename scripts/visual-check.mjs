@@ -156,7 +156,7 @@ const baseMessages = [
     role: "toolResult",
     toolCallId: "call_demo_1b",
     toolName: "read",
-    content: [{ type: "text", text: "{\n  \"name\": \"pi-mobile-app\",\n  \"version\": \"0.10.0\",\n  \"scripts\": {\n    \"test:visual\": \"node scripts/visual-check.mjs\"\n  }\n}" }],
+    content: [{ type: "text", text: "{\n  \"name\": \"pi-mobile-app\",\n  \"version\": \"0.11.0\",\n  \"scripts\": {\n    \"test:visual\": \"node scripts/visual-check.mjs\"\n  }\n}" }],
     isError: false,
     timestamp: now - 178500,
   },
@@ -1620,6 +1620,54 @@ check(
   (await quotePage.locator(".selection-toolbar").count()) === 0 &&
     (await quotePage.evaluate(() => Boolean(window.getSelection()?.isCollapsed))) === true,
 );
+
+// 17. Attach any file type (not only images): the hub saves it for pi and adds its path.
+const pdfBytes = Buffer.from("%PDF-1.4\nPi Mobile attachment fixture\n\x00\x01\xff\n", "latin1");
+await quotePage.locator(".composer-file-input").setInputFiles({
+  name: "release-notes.pdf",
+  mimeType: "application/pdf",
+  buffer: pdfBytes,
+});
+await quotePage.waitForSelector(".composer-attachments .attachment-chip.file-attachment", { timeout: 5000 });
+const fileChipText = await quotePage.locator(".attachment-chip.file-attachment").innerText();
+check(
+  "non-image attachments show a file chip with name and size",
+  fileChipText.includes("release-notes.pdf") &&
+    /[0-9.]+\s?(B|KB|MB)/.test(fileChipText) &&
+    (await quotePage.locator(".attachment-chip.file-attachment img").count()) === 0,
+  fileChipText,
+);
+await sleep(250);
+await shotQuote("54-file-attachment.png");
+await quotePage.locator(".composer-input").fill("Summarize the attached file.");
+receivedPrompt = null;
+await quotePage.locator(".send-btn.ready").click();
+for (let i = 0; i < 80 && !(receivedPrompt || "").includes("release-notes.pdf"); i++) await sleep(100);
+const filePrompt = receivedPrompt || "";
+const savedLine = filePrompt.split("\n").find((line) => line.includes("release-notes.pdf")) || "";
+const savedPath = savedLine.slice(savedLine.lastIndexOf("): ") + 3).trim();
+const savedBytes = savedPath && fs.existsSync(savedPath) ? fs.readFileSync(savedPath) : null;
+check(
+  "sending a file uploads it to the hub and includes its path in the prompt",
+  filePrompt.includes("Attached files saved on the computer:") &&
+    filePrompt.includes("Summarize the attached file.") &&
+    savedPath.includes("/uploads/") &&
+    savedPath.includes("sess-demo-1") &&
+    Boolean(savedBytes && savedBytes.equals(pdfBytes)),
+  JSON.stringify({ savedPath, bytes: savedBytes?.length }),
+);
+await quotePage.waitForFunction(
+  () => !document.querySelector(".composer-attachments .attachment-chip"),
+  null,
+  { timeout: 5000 },
+);
+await quotePage.waitForSelector(".msg-user .bubble", { hasText: "release-notes.pdf", timeout: 5000 });
+check(
+  "sent file prompt renders in the user bubble and clears the attachment strip",
+  (await quotePage.locator(".msg-user .bubble", { hasText: "release-notes.pdf" }).count()) >= 1 &&
+    (await quotePage.locator(".composer-attachments .attachment-chip").count()) === 0,
+);
+await waitReplyIdle(quotePage);
 await quoteContext.close();
 
 check("no browser console errors", consoleErrors.length === 0);

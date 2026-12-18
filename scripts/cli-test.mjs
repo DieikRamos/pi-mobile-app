@@ -38,6 +38,9 @@ fs.writeFileSync(path.join(WORKSPACE, "README.md"), "# standalone\n");
 
 const env = {
   ...process.env,
+  // A hub-managed pi process sets PI_MOBILE_MANAGED=1; clear it so the
+  // extension under test attaches normally when tests run from inside the app.
+  PI_MOBILE_MANAGED: "",
   PI_MOBILE_STATE_DIR: STATE_DIR,
   PI_MOBILE_PORT: String(PORT),
   PI_CODING_AGENT_SESSION_DIR: SESSIONS_DIR,

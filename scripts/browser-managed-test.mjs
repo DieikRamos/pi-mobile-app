@@ -81,6 +81,7 @@ const pi = spawn("pi", ["--mode", "rpc", "--no-session", "-e", path.join(ROOT, "
   cwd: WORKSPACE,
   env: {
     ...process.env,
+    PI_MOBILE_MANAGED: "",
     PI_MOBILE_STATE_DIR: STATE_DIR,
     PI_MOBILE_PORT: String(PORT),
     PI_MOBILE_EXTRA_EXTENSION: askExtensionPath,

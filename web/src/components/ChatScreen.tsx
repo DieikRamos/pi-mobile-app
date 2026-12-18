@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, Columns2, GitBranch, LayoutGrid, Loader2, MoreHorizontal, PanelLeft, PanelRight, X } from "lucide-react";
-import type { CommandInfo, Connection, PromptImage, SessionSummary } from "../types";
+import type { CommandInfo, Connection, PromptFile, PromptImage, SessionSummary } from "../types";
 import type { useBridge } from "../lib/useBridge";
 import { BUILTIN_COMMANDS, THINKING_DESCRIPTIONS, THINKING_LEVELS, mergeCommands } from "../lib/commands";
 import { baseName, homeShorten, modelLabel } from "../lib/format";
@@ -448,16 +448,20 @@ export function ChatScreen({
 
   // Slash commands that the app handles itself; everything else goes to pi.
   const handleSend = useCallback(
-    async (text: string, images: PromptImage[] = []): Promise<{ ok: boolean; error?: string }> => {
+    async (
+      text: string,
+      images: PromptImage[] = [],
+      files: PromptFile[] = [],
+    ): Promise<{ ok: boolean; error?: string }> => {
       const match = /^\/([a-zA-Z0-9_:-]+)(?:\s+([\s\S]*))?$/.exec(text.trim());
-      if (!match) return sendPrompt(text, images);
+      if (!match) return sendPrompt(text, images, files);
       const name = match[1].toLowerCase();
       const args = (match[2] || "").trim();
-      if (images.length > 0) {
+      if (images.length > 0 || files.length > 0) {
         if (APP_COMMANDS.has(name)) {
-          return { ok: false, error: "Remove the images to use this command" };
+          return { ok: false, error: "Remove the attachments to use this command" };
         }
-        return sendPrompt(text, images);
+        return sendPrompt(text, images, files);
       }
       switch (name) {
         case "resume":
