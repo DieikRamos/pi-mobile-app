@@ -5,7 +5,7 @@
 <h1 align="center">Pi Mobile</h1>
 
 <p align="center">
-  <strong>Your local <code>pi</code> coding agent in your pocket — over your LAN, no cloud.</strong>
+  <strong>Your local <code>pi</code> coding agent in your pocket — private by design, over your LAN or VPN. Nothing goes to the cloud.</strong>
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
 
 ---
 
-**Pi Mobile** puts your local [`pi`](https://pi.dev) agent in your pocket. A `pi` extension attaches your sessions to a tiny **zero-dependency Node.js hub**, which serves an installable **PWA** and an **Android app** (Capacitor 7). Everything talks over your local network — Wi‑Fi or VPN — with no cloud, no telemetry and no traffic leaving your network.
+**Pi Mobile** puts your local [`pi`](https://pi.dev) agent in your pocket. A `pi` extension attaches your sessions to a tiny **zero-dependency Node.js hub**, which serves an installable **PWA** and an **Android app** (Capacitor 7). **Private by design — nothing goes to the cloud:** your sessions, transcripts, uploads and approvals stay on your own computer, and your phone talks only to your hub over a trusted local network (Wi‑Fi or a private VPN such as Tailscale). No cloud relay, no cloud uploads, no telemetry and no traffic leaving your network.
 
 Watch replies stream, inspect thinking and tool calls live, answer `pi` dialogs from your phone — individually or from a centralized approval inbox — attach images, open external links, resume saved sessions, use `/` commands and `@file` completion like the `pi` editor, pin/favorite sessions, archive sessions, filter or hide projects, group sessions by project or manual folders, quote or reply to selected chat text, attach any file type, review real Git changes, watch up to three sessions live together, pair multiple computers, and control the standalone hub from the terminal. Finish notifications are routed smartly: system notifications while the app is hidden, silent for the session you are viewing, and an in-app toast when another session finishes. Idle hub sessions stop their `pi` process and resume on demand.
 
@@ -32,14 +32,16 @@ Watch replies stream, inspect thinking and tool calls live, answer `pi` dialogs 
 <tr>
 <td>
 
-https://github.com/user-attachments/assets/f42bad92-7d45-49c7-ad08-9236f4e082d3
+https://github.com/user-attachments/assets/e9596efc-213c-4af0-920b-a479902bf4b9
 
 </td>
 </tr>
 </table>
 
 <p align="center">
-  <sub><strong>Pi Mobile commercial</strong> — 24 seconds, with sound (unmute in the player) · <a href="docs/media/Pi-Mobile-EN.mp4">direct MP4</a></sub>
+  <sub><strong>Pi Mobile commercial</strong> — 32 seconds, with sound (unmute in the player) · <a href="docs/media/Pi-Mobile-Private-EN.mp4">direct MP4</a></sub>
+  <br/>
+  <sub><strong>Private by design — nothing goes to the cloud.</strong> Your Pi stream stays on your computer and travels only over a trusted LAN or private VPN. No cloud uploads. No telemetry. Away from home? Connect through a private VPN such as Tailscale.</sub>
 </p>
 
 ## Quick install with pi (no clone)

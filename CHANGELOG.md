@@ -7,14 +7,21 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
-- **Playable commercial video in the README**: added the 24-second vertical
-  commercial to a **Watch the commercial** section in `README.md` and
-  `web/README.md`. The clip was re-encoded to 6.8 MB (1080×1920, H.264/AAC,
-  with sound) to fit GitHub's 10 MB video attachment limit, uploaded to GitHub
-  user attachments, and embedded as a bare `user-attachments` URL inside a
-  centered 380 px table cell so GitHub renders its native inline player
-  centered (GitHub starts it muted; unmute in the player for sound). A compressed copy stays versioned at
-  `docs/media/Pi-Mobile-EN.mp4` as a direct fallback link.
+- **Private-by-design commercial video in the README**: added the 32-second
+  vertical commercial (`Pi-Mobile-Private-EN.mp4`) to the **Watch the
+  commercial** section in `README.md` and `web/README.md`. The clip was
+  re-encoded to 6.8 MB (1080×1920, H.264/AAC, with sound) to fit GitHub's
+  10 MB video attachment limit, uploaded to GitHub user attachments, and
+  embedded as a bare `user-attachments` URL inside a centered 380 px table
+  cell so GitHub renders its native inline player centered (GitHub starts it
+  muted; unmute in the player for sound). A compressed copy stays versioned at
+  `docs/media/Pi-Mobile-Private-EN.mp4` as a direct fallback link.
+- **README privacy emphasis**: tagline, introduction and `web/README.md` now
+  state **"Private by design — nothing goes to the cloud"** — sessions,
+  transcripts, uploads and approvals stay on the user's computer and traffic
+  runs only over a trusted LAN or a private VPN (such as Tailscale); no cloud
+  relay, no cloud uploads and no telemetry. The commercial caption repeats the
+  same privacy message alongside the video.
 
 ## [0.11.1] - 2026-12-18
 
