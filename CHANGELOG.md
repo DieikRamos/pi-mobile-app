@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versioning follows
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.11.2] - 2026-12-18
 
 ### Fixed
 - **Android adaptive launcher icon sizing**: scaled and centered the
@@ -20,6 +20,8 @@ All notable changes to this project are documented here. The format follows
   [offclocklabs](https://github.com/offclocklabs) organization, with
   [Dieik Ramos](https://github.com/DieikRamos) clearly credited as the project
   creator in the README and web README.
+- Version **0.11.2** (`versionCode 21` / `versionName "0.11.2"`); PWA shell
+  cache bumped to `pi-mobile-v7`; rebuilt `web/dist` and the Android APK.
 
 ### Added
 - **Private-by-design commercial video in the README**: updated the 32-second
@@ -600,7 +602,8 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.11.2...HEAD
+[0.11.2]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.9.0...v0.10.0
