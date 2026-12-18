@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/DieikRamos/pi-mobile-app"><img src="https://img.shields.io/badge/repo-DieikRamos%2Fpi--mobile--app-a99afb?logo=github" alt="Repository" /></a>
-  <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.9.0-a99afb" alt="Version 0.9.0" /></a>
+  <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.10.0-a99afb" alt="Version 0.10.0" /></a>
   <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/release-APK%20download-a99afb?logo=android&logoColor=white" alt="Download APK" /></a>
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" />
   <img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2022-339933?logo=node.js&logoColor=white" alt="Node.js 22+" />
@@ -22,7 +22,7 @@
 
 **Pi Mobile** puts your local [`pi`](https://pi.dev) agent in your pocket. A `pi` extension attaches your sessions to a tiny **zero-dependency Node.js hub**, which serves an installable **PWA** and an **Android app** (Capacitor 7). Everything talks over your local network — Wi‑Fi or VPN — with no cloud, no telemetry and no traffic leaving your network.
 
-Watch replies stream, inspect thinking and tool calls live, answer `pi` dialogs from your phone — individually or from a centralized approval inbox — attach images, open external links, resume saved sessions, use `/` commands and `@file` completion like the `pi` editor, pin/favorite sessions, archive sessions, filter or hide projects, group sessions by project or manual folders, review real Git changes, watch up to three sessions live together, pair multiple computers, and control the standalone hub from the terminal. Finish notifications are routed smartly: system notifications while the app is hidden, silent for the session you are viewing, and an in-app toast when another session finishes. Idle hub sessions stop their `pi` process and resume on demand.
+Watch replies stream, inspect thinking and tool calls live, answer `pi` dialogs from your phone — individually or from a centralized approval inbox — attach images, open external links, resume saved sessions, use `/` commands and `@file` completion like the `pi` editor, pin/favorite sessions, archive sessions, filter or hide projects, group sessions by project or manual folders, quote or reply to selected chat text, review real Git changes, watch up to three sessions live together, pair multiple computers, and control the standalone hub from the terminal. Finish notifications are routed smartly: system notifications while the app is hidden, silent for the session you are viewing, and an in-app toast when another session finishes. Idle hub sessions stop their `pi` process and resume on demand.
 
 > Personal, unofficial project. `pi` is a project by Earendil Works; Pi Mobile's UI was inspired by apps such as Paseo and Rex.
 
@@ -34,7 +34,7 @@ Requires Node.js 22+ and [`pi`](https://pi.dev) installed. No repository clone, 
 pi install git:github.com/DieikRamos/pi-mobile-app
 ```
 
-This tracks `main`, so `pi update --extensions` picks up new commits. To pin this exact release instead, use `pi install git:github.com/DieikRamos/pi-mobile-app@v0.9.0` (pinned tags stay fixed and must be reinstalled with a newer tag).
+This tracks `main`, so `pi update --extensions` picks up new commits. To pin this exact release instead, use `pi install git:github.com/DieikRamos/pi-mobile-app@v0.10.0` (pinned tags stay fixed and must be reinstalled with a newer tag).
 
 Start `pi` in any project and run:
 
@@ -55,7 +55,7 @@ Inside pi you can also control the server without leaving the prompt:
 
 After an extension update, run `/reload` inside pi (or restart pi) so the new `/mobile-server` commands are loaded.
 
-- **Update:** run `pi update --extensions` (unpinned installs follow `main`). After an update, run `/reload` inside pi or restart pi to load the new extension code. If you installed a pinned tag such as `@v0.9.0`, run `pi install git:github.com/DieikRamos/pi-mobile-app` once to switch to the unpinned source; future `pi update --extensions` calls will then update it automatically.
+- **Update:** run `pi update --extensions` (unpinned installs follow `main`). After an update, run `/reload` inside pi or restart pi to load the new extension code. If you installed a pinned tag such as `@v0.10.0`, run `pi install git:github.com/DieikRamos/pi-mobile-app` once to switch to the unpinned source; future `pi update --extensions` calls will then update it automatically.
 - **Remove:** `pi remove git:github.com/DieikRamos/pi-mobile-app`.
 - **Private repository note:** if the repository is not public, authenticate `git` on the computer first (`gh auth setup-git`) so Pi can clone it.
 - **Pi package gallery ready:** the root package declares `"keywords": ["pi-package"]`, `pi.extensions`, `pi.changelogPath` and ships the prebuilt PWA (`web/dist`); publish it to npm to make `pi install npm:pi-mobile-app` available in the [Pi package gallery](https://pi.dev/packages).
@@ -165,6 +165,11 @@ Every screenshot below is generated by the repository's own tests (`npm run test
     <td align="center"><img src="docs/screens/50-move-folder.png" width="260" alt="Move to folder bottom sheet listing Unfiled and custom folders for a session" /><br/><sub><strong>Move to folder</strong> — assign any session from the drawer</sub></td>
     <td align="center"><img src="docs/screens/04-drawer.png" width="260" alt="Sessions drawer grouping sessions by project folder with a grouping selector" /><br/><sub><strong>Drawer grouping</strong> — by project, by manual folder, or flat list</sub></td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/screens/51-selection-toolbar.png" width="260" alt="Selected text in a chat message with a floating Reply and Quote action toolbar" /><br/><sub><strong>Selected text</strong> — Reply inline or Quote in the prompt</sub></td>
+    <td align="center"><img src="docs/screens/52-quote-prompt.png" width="260" alt="Composer with a quoted excerpt block above the message input" /><br/><sub><strong>Quote in prompt</strong> — selected excerpt attached to the composer</sub></td>
+    <td align="center"><img src="docs/screens/53-inline-reply.png" width="260" alt="Inline reply box under a message showing the quoted excerpt, reply text and Send reply button" /><br/><sub><strong>Inline reply</strong> — write a reply right under the excerpt</sub></td>
+  </tr>
 </table>
 
 <details>
@@ -194,6 +199,12 @@ Every screenshot below is generated by the repository's own tests (`npm run test
     <td align="center" width="25%"><img src="docs/screens/04-drawer.png" width="200" alt="Sessions drawer grouping sessions by project folder with a grouping selector" /><br/><sub>Session drawer by project</sub></td>
     <td align="center" width="25%"><img src="docs/screens/06-chat-complete.png" width="200" alt="Complete reply" /><br/><sub>Reply complete</sub></td>
     <td align="center" width="25%"><img src="docs/screens/09-aborted.png" width="200" alt="Aborted run marked in the transcript" /><br/><sub>Aborted run</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><img src="docs/screens/04-drawer.png" width="200" alt="Sessions drawer grouping sessions by project folder with a grouping selector" /><br/><sub>Drawer by project</sub></td>
+    <td align="center" width="25%"><img src="docs/screens/51-selection-toolbar.png" width="200" alt="Selected chat text with Reply and Quote actions" /><br/><sub>Select text actions</sub></td>
+    <td align="center" width="25%"><img src="docs/screens/52-quote-prompt.png" width="200" alt="Composer quote block with the selected excerpt" /><br/><sub>Quote in prompt</sub></td>
+    <td align="center" width="25%"><img src="docs/screens/53-inline-reply.png" width="200" alt="Inline reply box below a message with quoted excerpt and reply text" /><br/><sub>Inline reply</sub></td>
   </tr>
 </table>
 </details>
@@ -233,6 +244,7 @@ The same React application is served by the hub at `http://<computer-ip>:8787` a
   - **Terminal sessions** — you run `pi` normally; the extension attaches the session to the hub and streams events live.
   - **Hub sessions** — started from the phone via **New session**; the hub spawns `pi --mode rpc` in the chosen folder and speaks RPC to it. Idle hub processes stop after 5 minutes of inactivity and resume automatically when you open the session or send a command; sleeping sessions show a **sleeping** badge.
 - **Token-by-token streaming**, collapsible thinking blocks, full markdown (headings, lists, tables, code blocks with *Copy*, inline code), errors and notices.
+- **Selected-text quote and inline reply**: select part of any message text to open a floating action bar. **Reply** opens an inline reply block under that message with the quoted excerpt and a focused text box; **Send reply** sends the selected excerpt as a Markdown blockquote plus your reply and closes the block. **Quote** attaches the excerpt to a quote block inside the bottom composer (with a Remove quote button and focus), so you can write there, keep attachments, or steer a running turn. Sent quotes render as a blockquote in the user bubble. Escape dismisses the selector and clears the selection; selections are scoped to one message and work with desktop drag and mobile selection handles.
 - **Tools** as a compact developer activity timeline: consecutive calls are connected chronologically and completed groups collapse with a single control; actual tool name and action, arguments, live output, distinct running/pending/completed/failed/aborted states, real durations, errors, expandable arguments/output with Copy output, and returned images (e.g. `read` on a PNG).
 - **Sessions workspace**: priorities derived from real state — Needs attention (waiting for input), Running, Ready, Sleeping — with project/model/kind metadata, local search, session-type distinction (terminal vs hub-managed), saved sessions grouped by folder and deduplicated against live sessions, and a compact connection footer that opens settings. The **Sessions drawer/sidebar** has a grouping selector with three views: **By project** (collapsible project folders, attention/running projects first, per-project counts), **My folders** (user-created folders with sessions filed manually), and **Flat list**.
 - **Pinned / favorite sessions**: star any live or saved session; pinned sessions appear in a dedicated **Pinned** group at the top (and first in the drawer). Pins are stored in `STATE_DIR/prefs.json` on the hub and broadcast to every connected device for that computer.
@@ -507,7 +519,7 @@ npm run icons:android  # generate Android icons from the SVG
 
 | Script | Checks | Coverage |
 | --- | --- | --- |
-| `npm run test:visual` | **82** | Isolated hub + deterministic simulated extension: pairing, QR scanner auto-pair, active and saved sessions, pinning live and saved sessions, archiving/restoring live and saved sessions, project filtering, showing/hiding projects in the visible-projects sheet, drawer grouping selector (by project, manual folders, flat list), manual folders (create, move session via picker, rename, delete and unfile), centralized approval inbox aggregation and answering a non-active session, real Git repository diff, multi-session picker/live watch/focus/exit on mobile and desktop, multi-computer pairing/listing/switching, chat, connected/collapsible tool timeline, mobile Session details sheet, streaming, abort, dialogs, new session, `/` commands, `@` files, `/resume`, `/model`, images, links, lightbox, foreground notification routing (silent active session, toast for another session), desktop web layout checks (persistent sidebar, wide chat, wide three-panel workspace with collapsible Session details panel, multi-column sessions, connect-pi guide, QR code), GitHub APK redirect, Android install popup and Android sessions APK CTA checks. Generates `docs/screens/`. |
+| `npm run test:visual` | **89** | Isolated hub + deterministic simulated extension: pairing, QR scanner auto-pair, active and saved sessions, pinning live and saved sessions, archiving/restoring live and saved sessions, project filtering, showing/hiding projects in the visible-projects sheet, drawer grouping selector (by project, manual folders, flat list), manual folders (create, move session via picker, rename, delete and unfile), selected chat text quote in composer and inline reply (blockquote rendering, focus, send, Escape dismissal), centralized approval inbox aggregation and answering a non-active session, real Git repository diff, multi-session picker/live watch/focus/exit on mobile and desktop, multi-computer pairing/listing/switching, chat, connected/collapsible tool timeline, mobile Session details sheet, streaming, abort, dialogs, new session, `/` commands, `@` files, `/resume`, `/model`, images, links, lightbox, foreground notification routing (silent active session, toast for another session), desktop web layout checks (persistent sidebar, wide chat, wide three-panel workspace with collapsible Session details panel, multi-column sessions, connect-pi guide, QR code), GitHub APK redirect, Android install popup and Android sessions APK CTA checks. Generates `docs/screens/`. |
 | `npm run test:e2e` | **61** | Real `pi` in RPC mode + real model: hub auto-start, attach, prompt, images through the extension and managed RPC, recovery after killing the hub, managed sessions, real dialogs, commands/models/thinking/files, saved sessions, `/notifications` endpoint, a session continuing with no app connected and finish notification. |
 | `npm run test:browser` | **23** | Real mobile Chrome against hub + real `pi`: creates a session, `@`, `/name`, `/model`, attaches a real image via the composer, sends a prompt to the real model and gets a reply, checks `/resume`, `/imgtest` with image + link, active-session finish stays silent, real dialogs, closes the session. Generates extra screenshots. |
 | `npm run test:native` | **7** | Simulated Capacitor native origin (`http://localhost`) against a cross-origin hub: CORS, pairing, `PiBackground` plugin (configure, permission, `openUrl`, `notify` while hidden, shared cursor). |
@@ -581,6 +593,7 @@ pi-mobile-app/
 - **Git changes**: shows the working-tree diff against `HEAD` for the session's project folder (branch, status, tracked/untracked files, truncated diff). It is read-only and does not stage, commit or browse history.
 - **Approval inbox**: requests from hub-managed sessions are answerable from the inbox; prompts that `pi` keeps in a terminal TUI are listed as passive “Waiting in the terminal” items.
 - **Manual folders**: organize live sessions in the drawer into up to 50 named folders (500 assignments); saved sessions remain grouped by project folder, and folders are shared per computer via `prefs.json` (not aggregated across computers). Removing a folder moves its sessions to Unfiled.
+- **Selected-text quote / inline reply**: selecting text in the focused main chat message stream shows the floating **Reply** / **Quote** actions; selections spanning multiple messages are ignored, split-view panes do not show the selector, and inline replies are text-only (use **Quote** in the composer to attach images). Quote text is sent as a Markdown blockquote (`> excerpt`) followed by your reply; the selected rendered text is quoted as plain text.
 - **Debug APK**: signed with the debug key, for sideloading; not a store build.
 
 ## Roadmap
@@ -605,7 +618,7 @@ Contributions are very welcome! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
 ## Changelog
 
-Full version history is in [`CHANGELOG.md`](CHANGELOG.md). Latest version: **0.9.0** (workspace organization: archived sessions, visible project folders, drawer grouping by project or manual folders, plus pinned/favorite sessions, project filtering, centralized approval inbox, real Git changes sheet, multi-session split view, multiple-computer switching, Session details panel/sheet, connected tool timeline and refreshed tour GIF/screenshots).
+Full version history is in [`CHANGELOG.md`](CHANGELOG.md). Latest version: **0.10.0** (selected-text quote and inline reply in chat, plus workspace organization: archived sessions, visible project folders, drawer grouping by project or manual folders, pinned/favorite sessions, project filtering, centralized approval inbox, real Git changes sheet, multi-session split view, multiple-computer switching, Session details panel/sheet, connected tool timeline and refreshed tour GIF/screenshots).
 
 ## License
 

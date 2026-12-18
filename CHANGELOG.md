@@ -6,6 +6,51 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-18
+
+### Added
+- **Selected-text quote and inline reply**: selecting text inside a chat
+  message opens a floating **Reply** / **Quote** action toolbar anchored above
+  the selection. Selections are scoped to one message and work with desktop
+  drag selection and mobile selection handles; selecting in the composer or
+  interactive controls is ignored.
+- **Reply inline**: **Reply** opens an inline reply block directly under the
+  selected message with the quoted excerpt, a focused auto-growing text area,
+  **Cancel**, **Send reply**, inline error handling and keyboard support (Enter
+  sends on desktop, Shift+Enter adds a newline, Escape cancels). Sending closes
+  the block and posts the excerpt as a Markdown blockquote followed by the
+  reply, rendered in the user bubble.
+- **Quote in prompt**: **Quote** attaches the selected excerpt to a quote block
+  inside the composer above the input, focuses the prompt, keeps images and
+  `/`/`@` controls available, and clears after a successful send. The quote
+  block has a label showing the source (`Quoted Pi` / `Quoted You`), a scrollable
+  preview and a Remove quote action; sending while the agent is running steers
+  with the quote included.
+- **New screenshots and tour**: `docs/screens/51-selection-toolbar.png`,
+  `52-quote-prompt.png` and `53-inline-reply.png`; the animated tour GIF now has
+  43 frames with selected-text actions, quoting in the prompt and inline reply.
+
+### Changed
+- **Visual test coverage**: `npm run test:visual` grew from 82 to 89 checks,
+  covering selection toolbar actions, composer quote block focus and content,
+  quoted prompt payload and rendered blockquote in chat, inline reply opening
+  and sending, and Escape dismissal/selection clearing. `README.md`,
+  `web/README.md`, `CONTRIBUTING.md` and `AGENTS.md` document the flows,
+  screenshots and counts.
+- **Client-side only**: no hub protocol changes; quoted text is sent as a
+  standard Markdown blockquote (`> excerpt` + blank line + reply) through the
+  existing `prompt` command and rendered by the existing markdown blockquote
+  style.
+- **PWA shell cache** bumped to `pi-mobile-v4`.
+- Version **0.10.0** (`versionCode 18` / `versionName "0.10.0"`); rebuilt
+  `web/dist` and the Android debug APK.
+
+### Fixed
+- Selection toolbar positioning now uses the whole selection bounds so it sits
+  above the selected text instead of covering the first line.
+- **Jump to latest** is hidden while an inline reply block is open so it cannot
+  overlap the reply controls.
+
 ## [0.9.0] - 2026-12-18
 
 ### Added
@@ -471,7 +516,8 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.2...v0.7.0

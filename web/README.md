@@ -58,6 +58,13 @@ The web version of Pi Mobile is an **installable PWA** built with **React 19 + V
     <td align="center" width="50%"><img src="../docs/screens/49-manual-folders.png" width="200" alt="Drawer My folders view with a custom Focus folder and Unfiled sessions" /><br/><sub><strong>Manual folders</strong> — create folders and file sessions</sub></td>
     <td align="center" width="50%"><img src="../docs/screens/50-move-folder.png" width="200" alt="Move to folder sheet listing Unfiled and custom folders" /><br/><sub><strong>Move to folder</strong> — pick a folder for any session</sub></td>
   </tr>
+  <tr>
+    <td align="center" width="50%"><img src="../docs/screens/51-selection-toolbar.png" width="200" alt="Selected text in a chat message with Reply and Quote action toolbar" /><br/><sub><strong>Selected text</strong> — Reply inline or Quote in prompt</sub></td>
+    <td align="center" width="50%"><img src="../docs/screens/52-quote-prompt.png" width="200" alt="Composer quote block with the selected excerpt" /><br/><sub><strong>Quote in prompt</strong> — selected excerpt attached to composer</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="../docs/screens/53-inline-reply.png" width="360" alt="Inline reply box under a message with quoted excerpt, reply text and Send reply button" /><br/><sub><strong>Inline reply</strong> — reply directly under the selected excerpt</sub></td>
+  </tr>
 </table>
 
 Screenshots in `../docs/screens/` are generated automatically by `npm run test:visual` and `npm run test:browser` from the repository root.
@@ -67,6 +74,7 @@ Screenshots in `../docs/screens/` are generated automatically by `npm run test:v
 - Pairing via the `#pair=CODE` link or by entering an address and code; on desktop the pairing screen shows the **Connect pi** steps (`pi` → `/mobile` → copy URL and code) and a **scannable QR code** (inline SVG, updates as the address/code fields change).
 - **Sessions workspace** with priorities derived from real state (Needs attention, Running, Ready, Sleeping), local search, project filtering, terminal vs hub-managed distinction, pinned/favorite live and saved sessions, archived sessions with a restore sheet, visible-project controls, and saved sessions grouped by folder (deduplicated against live sessions). The sessions drawer/sidebar groups sessions by project folder, by user-created manual folders, or as a flat list (with collapsible headers, counts and a grouping selector). Manual folders can be created, renamed and deleted in the drawer, and any session can be moved via the **Move to folder** sheet.
 - Live chat with streaming, collapsible reasoning, markdown, copyable code blocks, tables, images and clickable links.
+- **Selected-text quote and inline reply**: select text inside a chat message to show **Reply** and **Quote** actions. Reply opens an inline reply box under that message; Quote attaches the excerpt to a quote block in the composer with focus and remove controls. Sent prompts include the excerpt as a Markdown blockquote and render it in the user bubble; Escape dismisses the selector and clears the selection.
 - Compact expandable tool timeline with connected consecutive calls, collapsible completed groups, actual tool name/action, arguments, live output, real duration, errors, Copy output and result images.
 - **Session details** sheet/panel derived from real session data: project, type, status, duration, model/provider/id, thinking level, message count, token usage, files involved and recent activity.
 - **Git changes** sheet with branch, tracking, changed files (staged/unstaged/untracked), colored real diff, Copy diff, Refresh and friendly non-repository errors.
@@ -131,6 +139,7 @@ web/
     │   ├── ArchivedSessions.tsx # archived live/saved sessions + restore
     │   ├── ProjectsSheet.tsx  # visible project folders sheet
     │   ├── FolderPicker.tsx   # move a session to a manual folder
+    │   ├── SelectionQuote.tsx # selected-text toolbar + inline reply box
     │   ├── SessionToolsSheet.tsx # mobile session tools menu
     │   ├── ImageBlock.tsx     # image + full-screen lightbox
     │   ├── Markdown.tsx       # sanitized markdown with external links
@@ -168,7 +177,7 @@ npm --prefix web run preview
 ## Tests covering the web version
 
 ```bash
-npm run test:visual    # 82 checks — mobile UI, desktop layout, QR scanner/code, pinned/archived sessions, project filter and visible projects, drawer project grouping and manual folders (create, move, rename, delete), approval inbox, Git changes, multi-session view, multiple computers, tool timeline grouping/collapse, Session details sheet and wide three-panel workspace, foreground notification routing, GitHub APK redirect/link, Android install popup and Android APK CTA (docs/screens/31-web-*.png … 50-move-folder.png)
+npm run test:visual    # 89 checks — mobile UI, desktop layout, QR scanner/code, pinned/archived sessions, project filter and visible projects, drawer project grouping and manual folders (create, move, rename, delete), selected-text quote in prompt and inline reply, approval inbox, Git changes, multi-session view, multiple computers, tool timeline grouping/collapse, Session details sheet and wide three-panel workspace, foreground notification routing, GitHub APK redirect/link, Android install popup and Android APK CTA (docs/screens/31-web-*.png … 53-inline-reply.png)
 npm run test:browser   # 23 checks — real mobile Chrome against hub + real pi
 npm run test:native    # 7 checks  — Capacitor native origin + PiBackground plugin
 npm run test:cli       # 23 checks — standalone pi-mobile server CLI + /mobile-server slash commands
