@@ -11,9 +11,9 @@ All notable changes to this project are documented here. The format follows
   commercial to a **Watch the commercial** section in `README.md` and
   `web/README.md`. The clip was re-encoded to 6.8 MB (1080×1920, H.264/AAC,
   with sound) to fit GitHub's 10 MB video attachment limit, uploaded to GitHub
-  user attachments, and embedded as a bare `user-attachments` URL so GitHub
-  renders a native inline player with controls (GitHub starts it muted;
-  unmute in the player for sound). A compressed copy stays versioned at
+  user attachments, and embedded as a centered `<video>` player (360 px wide)
+  pointing at the `user-attachments` URL (GitHub starts it muted; unmute in
+  the player for sound). A compressed copy stays versioned at
   `docs/media/Pi-Mobile-EN.mp4` as a direct fallback link.
 
 ## [0.11.1] - 2026-12-18
