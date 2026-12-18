@@ -6,6 +6,64 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-18
+
+### Added
+- **Archived sessions**: archive live or saved sessions from the workspace,
+  drawer or saved-session sheet without stopping the live process or deleting
+  the transcript. Archived sessions disappear from active/workspace lists and
+  the `/resume` picker, appear in a dedicated **Archived sessions** sheet with
+  live/saved groups, and can be restored individually. Pinning an archived
+  session restores it automatically. Archive keys are persisted in
+  `STATE_DIR/prefs.json` (additive `set_archived` message, shared prefs in
+  `hello`/`prefs_updated`/`prefs_result`).
+- **Visible projects**: a **Visible projects** sheet beside the workspace
+  project selector toggles which project folders appear in the workspace,
+  drawer, filter options and saved groups. Hidden projects stay on the hub with
+  sessions running, show a `Hidden` state and session count, and can be restored
+  individually or with **Show all projects**. Persisted through additive
+  `set_project_hidden` and `prefs.hiddenProjects`; the header button shows the
+  hidden-folder count.
+- **Drawer grouping**: the sessions drawer/sidebar (also the desktop persistent
+  sidebar) now has a **Group sessions** selector with **By project**, **My
+  folders**, and **Flat list**. Project groups are collapsible, ordered by
+  attention/running state then recency, show folder path and session count, and
+  retain the previous per-card pin/archive actions. The selected grouping is
+  remembered locally.
+- **Manual session folders**: create named folders in the drawer's **My
+  folders** view (max 50; unique case-insensitive names, up to 60 characters),
+  rename or delete them, and file live sessions with the per-row folder button.
+  **Move to folder** bottom sheet lists **Unfiled** plus every custom folder and
+  marks the current one. Deleting a folder moves its sessions to Unfiled;
+  sessions are never ended or deleted. Empty folders show a hint. Folders and
+  assignments are persisted on the hub in `prefs.json` (`folders` +
+  `sessionFolders`, max 500 assignments) through additive `set_folders` and
+  `set_session_folder` messages, broadcast to every connected device and
+  carried in `hello`/`prefs_result`.
+- **Screenshots and tour**: new `docs/screens/47-archived-sessions.png`,
+  `48-visible-projects.png`, `49-manual-folders.png` and
+  `50-move-folder.png`; refreshed `04-drawer.png` and desktop screenshots with
+  grouped sidebars; regenerated `docs/screens/pi-mobile-tour.gif` (40 frames)
+  covering archived sessions, visible projects, manual folders and the folder
+  picker in addition to the existing tour.
+
+### Changed
+- **Workspace preferences protocol (additive)**: `prefs.json` now carries
+  `pinned`, `archived`, `hiddenProjects`, `folders` and `sessionFolders`;
+  `loadPrefs` sanitizes and bounds every field, validates unique folder ids and
+  names, drops assignments to deleted folders, and returns full `prefs` on every
+  `prefs_result`/`prefs_updated`. Archiving a pinned key removes it from pinned;
+  pinning an archived key removes it from archived.
+- **Visual test coverage**: `npm run test:visual` grew from 70 to 82 checks,
+  adding archive/restore of live and saved sessions, project visibility sheet,
+  drawer project grouping and flat-list switching, manual folder creation,
+  moving a session through the folder picker, and folder rename/delete with
+  unfiling. `README.md`, `web/README.md`, `CONTRIBUTING.md` and `AGENTS.md`
+  document the new flows, protocol messages, screenshots and counts.
+- **PWA shell cache** bumped to `pi-mobile-v3`.
+- Version **0.9.0** (`versionCode 17` / `versionName "0.9.0"`); rebuilt
+  `web/dist` and the Android debug APK.
+
 ## [0.8.0] - 2026-12-18
 
 ### Added
@@ -413,7 +471,8 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.1...v0.6.2

@@ -50,6 +50,14 @@ The web version of Pi Mobile is an **installable PWA** built with **React 19 + V
     <td align="center" width="50%"><img src="../docs/screens/44-split-view.png" width="200" alt="Mobile multi-session split view with two live panes" /><br/><sub><strong>Multi-session view</strong> — live stacked panes</sub></td>
     <td align="center" width="50%"><img src="../docs/screens/40-pinned-session.png" width="200" alt="Sessions workspace with a pinned session group" /><br/><sub><strong>Pinned sessions</strong> — favorites on top</sub></td>
   </tr>
+  <tr>
+    <td align="center" width="50%"><img src="../docs/screens/47-archived-sessions.png" width="200" alt="Archived sessions sheet listing hidden live and saved sessions with restore controls" /><br/><sub><strong>Archived sessions</strong> — hidden without ending</sub></td>
+    <td align="center" width="50%"><img src="../docs/screens/48-visible-projects.png" width="200" alt="Visible projects sheet with per-project show or hide controls" /><br/><sub><strong>Visible projects</strong> — choose workspace folders</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="../docs/screens/49-manual-folders.png" width="200" alt="Drawer My folders view with a custom Focus folder and Unfiled sessions" /><br/><sub><strong>Manual folders</strong> — create folders and file sessions</sub></td>
+    <td align="center" width="50%"><img src="../docs/screens/50-move-folder.png" width="200" alt="Move to folder sheet listing Unfiled and custom folders" /><br/><sub><strong>Move to folder</strong> — pick a folder for any session</sub></td>
+  </tr>
 </table>
 
 Screenshots in `../docs/screens/` are generated automatically by `npm run test:visual` and `npm run test:browser` from the repository root.
@@ -57,7 +65,7 @@ Screenshots in `../docs/screens/` are generated automatically by `npm run test:v
 ## What the web version offers
 
 - Pairing via the `#pair=CODE` link or by entering an address and code; on desktop the pairing screen shows the **Connect pi** steps (`pi` → `/mobile` → copy URL and code) and a **scannable QR code** (inline SVG, updates as the address/code fields change).
-- **Sessions workspace** with priorities derived from real state (Needs attention, Running, Ready, Sleeping), local search, project filtering, terminal vs hub-managed distinction, pinned/favorite live and saved sessions, and saved sessions grouped by folder (deduplicated against live sessions).
+- **Sessions workspace** with priorities derived from real state (Needs attention, Running, Ready, Sleeping), local search, project filtering, terminal vs hub-managed distinction, pinned/favorite live and saved sessions, archived sessions with a restore sheet, visible-project controls, and saved sessions grouped by folder (deduplicated against live sessions). The sessions drawer/sidebar groups sessions by project folder, by user-created manual folders, or as a flat list (with collapsible headers, counts and a grouping selector). Manual folders can be created, renamed and deleted in the drawer, and any session can be moved via the **Move to folder** sheet.
 - Live chat with streaming, collapsible reasoning, markdown, copyable code blocks, tables, images and clickable links.
 - Compact expandable tool timeline with connected consecutive calls, collapsible completed groups, actual tool name/action, arguments, live output, real duration, errors, Copy output and result images.
 - **Session details** sheet/panel derived from real session data: project, type, status, duration, model/provider/id, thinking level, message count, token usage, files involved and recent activity.
@@ -120,6 +128,9 @@ web/
     │   ├── GitChanges.tsx     # real Git branch/files/diff sheet
     │   ├── SplitView.tsx      # multi-session picker + live panes
     │   ├── ComputersSheet.tsx # paired computers list + switcher
+    │   ├── ArchivedSessions.tsx # archived live/saved sessions + restore
+    │   ├── ProjectsSheet.tsx  # visible project folders sheet
+    │   ├── FolderPicker.tsx   # move a session to a manual folder
     │   ├── SessionToolsSheet.tsx # mobile session tools menu
     │   ├── ImageBlock.tsx     # image + full-screen lightbox
     │   ├── Markdown.tsx       # sanitized markdown with external links
@@ -157,7 +168,7 @@ npm --prefix web run preview
 ## Tests covering the web version
 
 ```bash
-npm run test:visual    # 70 checks — mobile UI, desktop layout, QR scanner/code, pinned sessions, project filter, approval inbox, Git changes, multi-session view, multiple computers, tool timeline grouping/collapse, Session details sheet and wide three-panel workspace, foreground notification routing, GitHub APK redirect/link, Android install popup and Android APK CTA (docs/screens/31-web-*.png … 46-computers.png)
+npm run test:visual    # 82 checks — mobile UI, desktop layout, QR scanner/code, pinned/archived sessions, project filter and visible projects, drawer project grouping and manual folders (create, move, rename, delete), approval inbox, Git changes, multi-session view, multiple computers, tool timeline grouping/collapse, Session details sheet and wide three-panel workspace, foreground notification routing, GitHub APK redirect/link, Android install popup and Android APK CTA (docs/screens/31-web-*.png … 50-move-folder.png)
 npm run test:browser   # 23 checks — real mobile Chrome against hub + real pi
 npm run test:native    # 7 checks  — Capacitor native origin + PiBackground plugin
 npm run test:cli       # 23 checks — standalone pi-mobile server CLI + /mobile-server slash commands
