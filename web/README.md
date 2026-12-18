@@ -9,7 +9,7 @@ The web version of Pi Mobile is an **installable PWA** built with **React 19 + V
 https://github.com/user-attachments/assets/f42bad92-7d45-49c7-ad08-9236f4e082d3
 
 <p align="center">
-  <sub><strong>Pi Mobile commercial</strong> — 24 seconds, with sound · <a href="../docs/media/Pi-Mobile-EN.mp4">direct MP4</a></sub>
+  <sub><strong>Pi Mobile commercial</strong> — 24 seconds, with sound (unmute in the player) · <a href="../docs/media/Pi-Mobile-EN.mp4">direct MP4</a></sub>
 </p>
 
 <p align="center">
