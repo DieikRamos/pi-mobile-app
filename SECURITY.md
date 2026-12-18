@@ -4,7 +4,7 @@
 
 Please **do not** open a public issue for security reports. Use GitHub's private
 vulnerability reporting for this repository (`Security` → `Report a vulnerability`)
-or contact the maintainer [@DieikRamos](https://github.com/DieikRamos) privately.
+or reach the maintainers privately through the [offclocklabs organization](https://github.com/offclocklabs).
 
 Include the affected version/commit, reproduction steps, impact and any suggested
 fix. You can expect an acknowledgement within a few days.

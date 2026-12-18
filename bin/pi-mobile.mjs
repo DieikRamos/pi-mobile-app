@@ -27,7 +27,7 @@ const STOP_FILE = path.join(STATE_DIR, "stopped");
 const LOG_FILE = path.join(STATE_DIR, "hub.log");
 const DEFAULT_PORT = Number(process.env.PI_MOBILE_PORT || 8787);
 const ANDROID_APP_URL =
-  process.env.PI_MOBILE_APP_URL || "https://github.com/DieikRamos/pi-mobile-app/releases/latest";
+  process.env.PI_MOBILE_APP_URL || "https://github.com/offclocklabs/pi-mobile-app/releases/latest";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function usage() {

@@ -3,6 +3,13 @@
   "version": "0.11.1",
   "description": "Pi Mobile \u2014 control your local pi coding agent from your phone over LAN (Pi extension + zero-dependency hub + PWA + Android APK).",
   "license": "MIT",
+  "author": "offclocklabs (https://github.com/offclocklabs)",
+  "contributors": [
+    {
+      "name": "Dieik Ramos",
+      "url": "https://github.com/DieikRamos"
+    }
+  ],
   "keywords": [
     "pi-package",
     "pi",
@@ -16,13 +23,13 @@
     "local-first",
     "websocket"
   ],
-  "homepage": "https://github.com/DieikRamos/pi-mobile-app#readme",
+  "homepage": "https://github.com/offclocklabs/pi-mobile-app#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/DieikRamos/pi-mobile-app.git"
+    "url": "git+https://github.com/offclocklabs/pi-mobile-app.git"
   },
   "bugs": {
-    "url": "https://github.com/DieikRamos/pi-mobile-app/issues"
+    "url": "https://github.com/offclocklabs/pi-mobile-app/issues"
   },
   "engines": {
     "node": ">=22"

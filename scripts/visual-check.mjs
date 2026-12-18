@@ -574,13 +574,13 @@ const apkRedirect = await fetch(`${BASE}/pi-mobile.apk`, { redirect: "manual" })
 check(
   "hub redirects APK requests to GitHub Releases",
   apkRedirect.status === 302 &&
-    (apkRedirect.headers.get("location") || "").includes("github.com/DieikRamos/pi-mobile-app/releases/latest/download/Pi-Mobile-debug.apk"),
+    (apkRedirect.headers.get("location") || "").includes("github.com/offclocklabs/pi-mobile-app/releases/latest/download/Pi-Mobile-debug.apk"),
   JSON.stringify({ status: apkRedirect.status, location: apkRedirect.headers.get("location") }),
 );
 const pairingDownloadHref = await page.locator(".pairing-card .apk-link").getAttribute("href");
 check(
   "pairing download link points to GitHub Releases",
-  Boolean(pairingDownloadHref && pairingDownloadHref.startsWith("https://github.com/DieikRamos/pi-mobile-app/releases")),
+  Boolean(pairingDownloadHref && pairingDownloadHref.startsWith("https://github.com/offclocklabs/pi-mobile-app/releases")),
   JSON.stringify(pairingDownloadHref),
 );
 
@@ -1426,7 +1426,7 @@ console.log("📸", "34-android-install-prompt.png");
 const androidDownloadHref = await androidPage.locator(".android-download-btn").getAttribute("href");
 check(
   "Android browser shows an install popup with the GitHub APK URL",
-  androidDownloadHref === "https://github.com/DieikRamos/pi-mobile-app/releases/latest/download/Pi-Mobile-debug.apk" &&
+  androidDownloadHref === "https://github.com/offclocklabs/pi-mobile-app/releases/latest/download/Pi-Mobile-debug.apk" &&
     (await androidPage.locator(".android-download-btn").innerText()).includes("Download APK from GitHub"),
   JSON.stringify(androidDownloadHref),
 );
@@ -1444,7 +1444,7 @@ console.log("📸", "35-android-sessions-apk-cta.png");
 const androidCtaHref = await androidPage.locator(".android-app-cta").getAttribute("href");
 check(
   "Android sessions screen highlights the APK download after continuing in browser",
-  androidCtaHref === "https://github.com/DieikRamos/pi-mobile-app/releases/latest/download/Pi-Mobile-debug.apk" &&
+  androidCtaHref === "https://github.com/offclocklabs/pi-mobile-app/releases/latest/download/Pi-Mobile-debug.apk" &&
     (await androidPage.locator(".android-app-cta").innerText()).includes("Get the Android app"),
   JSON.stringify(androidCtaHref),
 );

@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/DieikRamos/pi-mobile-app"><img src="https://img.shields.io/badge/repo-DieikRamos%2Fpi--mobile--app-a99afb?logo=github" alt="Repository" /></a>
-  <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.11.1-a99afb" alt="Version 0.11.1" /></a>
-  <a href="https://github.com/DieikRamos/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/release-APK%20download-a99afb?logo=android&logoColor=white" alt="Download APK" /></a>
+  <a href="https://github.com/offclocklabs/pi-mobile-app"><img src="https://img.shields.io/badge/repo-offclocklabs%2Fpi--mobile--app-a99afb?logo=github" alt="Repository" /></a>
+  <a href="https://github.com/offclocklabs/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.11.1-a99afb" alt="Version 0.11.1" /></a>
+  <a href="https://github.com/offclocklabs/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/release-APK%20download-a99afb?logo=android&logoColor=white" alt="Download APK" /></a>
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" />
   <img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2022-339933?logo=node.js&logoColor=white" alt="Node.js 22+" />
   <img src="https://img.shields.io/badge/Android-APK%20%2B%20Capacitor%207-3ddc84?logo=android&logoColor=white" alt="Android" />
@@ -24,7 +24,7 @@
 
 Watch replies stream, inspect thinking and tool calls live, answer `pi` dialogs from your phone — individually or from a centralized approval inbox — attach images, open external links, resume saved sessions, use `/` commands and `@file` completion like the `pi` editor, pin/favorite sessions, archive sessions, filter or hide projects, group sessions by project or manual folders, quote or reply to selected chat text, attach any file type, review real Git changes, watch up to three sessions live together, pair multiple computers, and control the standalone hub from the terminal. Finish notifications are routed smartly: system notifications while the app is hidden, silent for the session you are viewing, and an in-app toast when another session finishes. Idle hub sessions stop their `pi` process and resume on demand.
 
-> Personal, unofficial project. `pi` is a project by Earendil Works; Pi Mobile's UI was inspired by apps such as Paseo and Rex.
+> Unofficial project maintained by [offclocklabs](https://github.com/offclocklabs). `pi` is a project by Earendil Works; Pi Mobile's UI was inspired by apps such as Paseo and Rex.
 
 ## Watch the commercial
 
@@ -49,10 +49,10 @@ https://github.com/user-attachments/assets/e9596efc-213c-4af0-920b-a479902bf4b9
 Requires Node.js 22+ and [`pi`](https://pi.dev) installed. No repository clone, build or npm install needed — Pi downloads the complete package: extension, hub and prebuilt PWA.
 
 ```bash
-pi install git:github.com/DieikRamos/pi-mobile-app
+pi install git:github.com/offclocklabs/pi-mobile-app
 ```
 
-This tracks `main`, so `pi update --extensions` picks up new commits. To pin this exact release instead, use `pi install git:github.com/DieikRamos/pi-mobile-app@v0.11.1` (pinned tags stay fixed and must be reinstalled with a newer tag).
+This tracks `main`, so `pi update --extensions` picks up new commits. To pin this exact release instead, use `pi install git:github.com/offclocklabs/pi-mobile-app@v0.11.1` (pinned tags stay fixed and must be reinstalled with a newer tag).
 
 Start `pi` in any project and run:
 
@@ -60,7 +60,7 @@ Start `pi` in any project and run:
 /mobile
 ```
 
-The extension starts the hub automatically and prints a **scannable terminal QR code**, the phone URL and the 6-character pairing code. Scan the QR or open the URL on your phone on the same Wi‑Fi and pair — the app also has **Scan QR code to pair** (live camera scanner with an image-picker fallback). On Android, the PWA shows an install popup with a **Download APK from GitHub** button (direct asset from [GitHub Releases](https://github.com/DieikRamos/pi-mobile-app/releases/latest)); the APK is not bundled or served by the hub.
+The extension starts the hub automatically and prints a **scannable terminal QR code**, the phone URL and the 6-character pairing code. Scan the QR or open the URL on your phone on the same Wi‑Fi and pair — the app also has **Scan QR code to pair** (live camera scanner with an image-picker fallback). On Android, the PWA shows an install popup with a **Download APK from GitHub** button (direct asset from [GitHub Releases](https://github.com/offclocklabs/pi-mobile-app/releases/latest)); the APK is not bundled or served by the hub.
 
 Inside pi you can also control the server without leaving the prompt:
 
@@ -73,8 +73,8 @@ Inside pi you can also control the server without leaving the prompt:
 
 After an extension update, run `/reload` inside pi (or restart pi) so the new `/mobile-server` commands are loaded.
 
-- **Update:** run `pi update --extensions` (unpinned installs follow `main`). After an update, run `/reload` inside pi or restart pi to load the new extension code. If you installed a pinned tag such as `@v0.11.1`, run `pi install git:github.com/DieikRamos/pi-mobile-app` once to switch to the unpinned source; future `pi update --extensions` calls will then update it automatically.
-- **Remove:** `pi remove git:github.com/DieikRamos/pi-mobile-app`.
+- **Update:** run `pi update --extensions` (unpinned installs follow `main`). After an update, run `/reload` inside pi or restart pi to load the new extension code. If you installed a pinned tag such as `@v0.11.1`, run `pi install git:github.com/offclocklabs/pi-mobile-app` once to switch to the unpinned source; future `pi update --extensions` calls will then update it automatically.
+- **Remove:** `pi remove git:github.com/offclocklabs/pi-mobile-app`.
 - **Private repository note:** if the repository is not public, authenticate `git` on the computer first (`gh auth setup-git`) so Pi can clone it.
 - **Pi package gallery ready:** the root package declares `"keywords": ["pi-package"]`, `pi.extensions`, `pi.changelogPath` and ships the prebuilt PWA (`web/dist`); publish it to npm to make `pi install npm:pi-mobile-app` available in the [Pi package gallery](https://pi.dev/packages).
 
@@ -109,9 +109,9 @@ pi-mobile restart          # stop then start
 - **Idle shutdown:** hub-managed `pi` processes stop after **5 minutes** without activity (`PI_MOBILE_IDLE_TIMEOUT_MS`; `0` disables). The session stays listed as **sleeping** and resumes automatically when you open it or send the next command. Brand-new empty sessions with no saved transcript are dropped.
 - **Command availability:** the package exposes `pi-mobile` via `bin`. From a clone run `npm link` once; for a Pi package install, link it into Pi's bin directory:
   ```bash
-  ln -sf ~/.pi/agent/git/github.com/DieikRamos/pi-mobile-app/bin/pi-mobile.mjs ~/.pi/agent/bin/pi-mobile
+  ln -sf ~/.pi/agent/git/github.com/offclocklabs/pi-mobile-app/bin/pi-mobile.mjs ~/.pi/agent/bin/pi-mobile
   ```
-  Or invoke it directly with `node bin/pi-mobile.mjs start` / `node ~/.pi/agent/git/github.com/DieikRamos/pi-mobile-app/bin/pi-mobile.mjs start`.
+  Or invoke it directly with `node bin/pi-mobile.mjs start` / `node ~/.pi/agent/git/github.com/offclocklabs/pi-mobile-app/bin/pi-mobile.mjs start`.
 
 ## Table of contents
 
@@ -362,7 +362,7 @@ This section is for running from source or hacking on the repo. For normal use, 
 
 ```bash
 # 1. Clone
-git clone https://github.com/DieikRamos/pi-mobile-app.git
+git clone https://github.com/offclocklabs/pi-mobile-app.git
 cd pi-mobile-app
 
 # 2. Install web app and test dependencies
@@ -396,7 +396,7 @@ The terminal prints the URLs and pair code, for example:
 http://192.168.0.10:8787/#pair=ABC123
 
 Pairing code: ABC123
-Android app (optional): https://github.com/DieikRamos/pi-mobile-app/releases/latest
+Android app (optional): https://github.com/offclocklabs/pi-mobile-app/releases/latest
 ```
 
 The hub starts automatically the first time (and the extension respawns it if it dies). To run the hub manually: `npm run hub`.
@@ -454,8 +454,8 @@ Rebuild requirements:
 - Gradle wrapper included in `native/android/gradlew`.
 
 Install on the phone:
-- Open the PWA URL on Android — the install popup offers **Download APK from GitHub**, which downloads `Pi-Mobile-debug.apk` directly from [GitHub Releases](https://github.com/DieikRamos/pi-mobile-app/releases/latest);
-- or download the latest APK directly: [GitHub Releases](https://github.com/DieikRamos/pi-mobile-app/releases/latest/download/Pi-Mobile-debug.apk);
+- Open the PWA URL on Android — the install popup offers **Download APK from GitHub**, which downloads `Pi-Mobile-debug.apk` directly from [GitHub Releases](https://github.com/offclocklabs/pi-mobile-app/releases/latest);
+- or download the latest APK directly: [GitHub Releases](https://github.com/offclocklabs/pi-mobile-app/releases/latest/download/Pi-Mobile-debug.apk);
 - the old hub URL `http://<computer-ip>:8787/pi-mobile.apk` redirects (302) to the same GitHub release asset; the hub no longer serves the binary itself;
 - for local builds: `adb install -r dist/pi-mobile-debug.apk` (allow “install from unknown sources” on the device).
 
@@ -650,10 +650,11 @@ Full version history is in [`CHANGELOG.md`](CHANGELOG.md). Latest version: **0.1
 
 ## License
 
-MIT © [Dieik Ramos](https://github.com/DieikRamos). See [`LICENSE`](LICENSE).
+MIT © [offclocklabs](https://github.com/offclocklabs). See [`LICENSE`](LICENSE).
 
 ## Acknowledgements
 
 - [`pi`](https://pi.dev) and the pi extension community.
+- [Dieik Ramos](https://github.com/DieikRamos) as a collaborator, and everyone who contributes to Pi Mobile.
 - UI inspiration: Paseo and Rex.
 - Built with React, Vite, Capacitor, marked, DOMPurify, lucide-react and Playwright.

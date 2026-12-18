@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **Organization move to `offclocklabs`**: repository links, package metadata,
+  release/APK URLs, documentation commands and tests now point to
+  `github.com/offclocklabs/pi-mobile-app`; the project is presented as an
+  [offclocklabs](https://github.com/offclocklabs) project with Dieik Ramos
+  credited as a collaborator.
+
 ### Added
 - **Private-by-design commercial video in the README**: added the 32-second
   vertical commercial (`Pi-Mobile-Private-EN.mp4`) to the **Watch the
@@ -377,7 +384,7 @@ All notable changes to this project are documented here. The format follows
   SIGKILL fallback); sleeping processes are waited on before respawning to
   avoid duplicate session locks.
 - README quick install uses the unpinned git Pi package
-  (`pi install git:github.com/DieikRamos/pi-mobile-app`) so
+  (`pi install git:github.com/offclocklabs/pi-mobile-app`) so
   `pi update --extensions` follows `main`; pinned tags stay fixed.
 
 ## [0.5.6] - 2026-12-17
@@ -441,7 +448,7 @@ All notable changes to this project are documented here. The format follows
   Pi package (`pi-package` keyword, `pi.extensions` pointing to
   `extension/index.ts`, `pi.changelogPath`) and tracks the prebuilt
   `web/dist` + `dist/pi-mobile-debug.apk`, so
-  `pi install git:github.com/DieikRamos/pi-mobile-app@v0.5.3` downloads and runs
+  `pi install git:github.com/offclocklabs/pi-mobile-app@v0.5.3` downloads and runs
   the complete app/hub/APK bundle. README documents the quick install at the top;
   package metadata is ready for npm/Pi package gallery publication.
 - GitHub Release `v0.5.3` with `Pi-Mobile-0.5.3-debug.apk` attached.
@@ -584,24 +591,24 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.11.1...HEAD
-[0.11.1]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.11.0...v0.11.1
-[0.11.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.10.0...v0.11.0
-[0.10.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.9.0...v0.10.0
-[0.9.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.8.0...v0.9.0
-[0.8.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.7.0...v0.8.0
-[0.7.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.2...v0.7.0
-[0.6.2]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.1...v0.6.2
-[0.6.1]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.6.0...v0.6.1
-[0.6.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.6...v0.6.0
-[0.5.6]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.5...v0.5.6
-[0.5.5]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.4...v0.5.5
-[0.5.4]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.3...v0.5.4
-[0.5.3]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.2...v0.5.3
-[0.5.2]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.1...v0.5.2
-[0.5.1]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.5.0...v0.5.1
-[0.5.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/DieikRamos/pi-mobile-app/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/DieikRamos/pi-mobile-app/tree/v0.1.0
+[Unreleased]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.11.0...v0.11.1
+[0.11.0]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.10.0...v0.11.0
+[0.10.0]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.6.2...v0.7.0
+[0.6.2]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.6.1...v0.6.2
+[0.6.1]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.5.6...v0.6.0
+[0.5.6]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.5.5...v0.5.6
+[0.5.5]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.5.4...v0.5.5
+[0.5.4]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.5.3...v0.5.4
+[0.5.3]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.5.2...v0.5.3
+[0.5.2]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.5.1...v0.5.2
+[0.5.1]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/offclocklabs/pi-mobile-app/tree/v0.1.0

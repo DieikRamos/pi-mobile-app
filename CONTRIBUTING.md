@@ -94,9 +94,9 @@ pi    # inside pi: /mobile
 - The root `package.json` is the Pi package manifest (`pi.extensions` +
   `pi-package` keyword). Test a release install without touching your main
   settings by using a temporary `PI_CODING_AGENT_DIR` and
-  `pi install git:github.com/DieikRamos/pi-mobile-app@vX.Y.Z`.
+  `pi install git:github.com/offclocklabs/pi-mobile-app@vX.Y.Z`.
 - `web/dist/` is tracked intentionally as a prebuilt runtime asset so
-  `pi install git:github.com/DieikRamos/pi-mobile-app` is self-contained.
+  `pi install git:github.com/offclocklabs/pi-mobile-app` is self-contained.
   Refresh it with `npm run build` / `npm run apk` before a release.
 - `dist/` (the Android APK) is **not** tracked or served by the hub. Build it
   with `npm run apk` and attach `Pi-Mobile-debug.apk` to the GitHub Release.

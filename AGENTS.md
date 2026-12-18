@@ -98,7 +98,7 @@ Rules:
 - Tests create temporary state under `.tmp/` and use dedicated ports. Clean up
   test hubs/processes; never leave a test hub bound to `:8787`.
 - For an isolated package-install check use a temp agent directory:
-  `PI_CODING_AGENT_DIR=$(mktemp -d) pi install git:github.com/DieikRamos/pi-mobile-app@vX.Y.Z`.
+  `PI_CODING_AGENT_DIR=$(mktemp -d) pi install git:github.com/offclocklabs/pi-mobile-app@vX.Y.Z`.
 
 ## Behavioral invariants to preserve
 
@@ -225,7 +225,7 @@ Rules:
 Update docs in the same change when behavior changes:
 
 - `README.md`: feature/highlights, Quick install (keep the unpinned
-  `pi install git:github.com/DieikRamos/pi-mobile-app` as the primary command;
+  `pi install git:github.com/offclocklabs/pi-mobile-app` as the primary command;
   pinned `@vX.Y.Z` is only an example), standalone server + slash command docs,
   env var table, protocol list, test table, known limitations, troubleshooting
   and latest version line.
@@ -269,7 +269,7 @@ workflow requires it):
 7. Verify the published package without polluting user config:
    ```bash
    TMP=$(mktemp -d)
-   PI_CODING_AGENT_DIR="$TMP" pi install git:github.com/DieikRamos/pi-mobile-app@vX.Y.Z
+   PI_CODING_AGENT_DIR="$TMP" pi install git:github.com/offclocklabs/pi-mobile-app@vX.Y.Z
    ```
    Confirm `bin/pi-mobile.mjs` is executable, `web/dist/index.html` exists and
    `node_modules/qrcode-generator` is installed. Verify `/health` version and

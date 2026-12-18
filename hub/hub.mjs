@@ -29,7 +29,7 @@ const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_FRAME = 32 * 1024 * 1024;
 const APK_URL =
   process.env.PI_MOBILE_APK_URL ||
-  "https://github.com/DieikRamos/pi-mobile-app/releases/latest/download/Pi-Mobile-debug.apk";
+  "https://github.com/offclocklabs/pi-mobile-app/releases/latest/download/Pi-Mobile-debug.apk";
 
 const STATE_DIR = process.env.PI_MOBILE_STATE_DIR || path.join(os.homedir(), ".pi", "agent", "mobile-bridge");
 const TOKEN_FILE = path.join(STATE_DIR, "token");

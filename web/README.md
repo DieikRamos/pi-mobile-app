@@ -215,4 +215,4 @@ See the full test matrix and each test's details in the [main README](../README.
 
 ## License
 
-MIT © [Dieik Ramos](https://github.com/DieikRamos). See [`../LICENSE`](../LICENSE).
+MIT © [offclocklabs](https://github.com/offclocklabs). See [`../LICENSE`](../LICENSE).
