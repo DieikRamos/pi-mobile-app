@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versioning follows
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.11.3] - 2026-12-18
 
 ### Fixed
 - **Excessive notifications**: dedupe finish notifications by `seq` across
@@ -15,6 +15,10 @@ All notable changes to this project are documented here. The format follows
   IDs), collapse each session to one tray notification, and clear tray/badge
   notifications when the app returns to the foreground. Added
   `notificationEpoch` to `hello` so hub restarts reset notification dedupe.
+
+### Changed
+- Version **0.11.3** (`versionCode 22` / `versionName "0.11.3"`); PWA shell
+  cache bumped to `pi-mobile-v8`; rebuilt `web/dist` and the Android APK.
 
 ## [0.11.2] - 2026-12-18
 
@@ -614,7 +618,8 @@ All notable changes to this project are documented here. The format follows
 - `/mobile` command in `pi` showing LAN URLs and pairing code.
 - `visual-check` tests (21 checks with screenshots in `docs/screens/`).
 
-[Unreleased]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.11.2...HEAD
+[Unreleased]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.11.3...HEAD
+[0.11.3]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.11.2...v0.11.3
 [0.11.2]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/offclocklabs/pi-mobile-app/compare/v0.10.0...v0.11.0

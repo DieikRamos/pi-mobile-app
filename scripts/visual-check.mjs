@@ -156,7 +156,7 @@ const baseMessages = [
     role: "toolResult",
     toolCallId: "call_demo_1b",
     toolName: "read",
-    content: [{ type: "text", text: "{\n  \"name\": \"pi-mobile-app\",\n  \"version\": \"0.11.2\",\n  \"scripts\": {\n    \"test:visual\": \"node scripts/visual-check.mjs\"\n  }\n}" }],
+    content: [{ type: "text", text: "{\n  \"name\": \"pi-mobile-app\",\n  \"version\": \"0.11.3\",\n  \"scripts\": {\n    \"test:visual\": \"node scripts/visual-check.mjs\"\n  }\n}" }],
     isError: false,
     timestamp: now - 178500,
   },

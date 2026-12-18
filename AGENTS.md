@@ -76,7 +76,7 @@ Useful environment variables (full table in `README.md`): `PI_MOBILE_PORT`,
 Run the suites relevant to the change; when touching shared hub/extension
 behavior, run the full matrix.
 
-| Script | Checks (v0.11.2) | Needs | Use it for |
+| Script | Checks (v0.11.3) | Needs | Use it for |
 | --- | --- | --- | --- |
 | `npm run test:visual` | 93 | Chrome/Chromium only | UI/CSS changes, pairing/QR, sessions/chat, pinned and archived sessions, project filter and visible-project controls, drawer grouping (by project, manual folders, flat list) with folder create/move/rename/delete, selected-text quote in prompt and inline reply, any-file attachment uploads up to 20 MB, approval inbox, Git changes, multi-session view (mobile + desktop), multiple computers, connected tool timeline, Session details sheet and wide desktop three-panel layout, notification routing, Android CTA. Also regenerates `docs/screens/`. Fast visual gate. |
 | `npm run test:e2e` | 61 | Authenticated real `pi` + configured model | End-to-end extension RPC, hub recovery, managed sessions, dialogs, commands, notifications. |

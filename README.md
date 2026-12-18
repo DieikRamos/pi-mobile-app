@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/offclocklabs/pi-mobile-app"><img src="https://img.shields.io/badge/repo-offclocklabs%2Fpi--mobile--app-a99afb?logo=github" alt="Repository" /></a>
-  <a href="https://github.com/offclocklabs/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.11.2-a99afb" alt="Version 0.11.2" /></a>
+  <a href="https://github.com/offclocklabs/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/version-0.11.3-a99afb" alt="Version 0.11.3" /></a>
   <a href="https://github.com/offclocklabs/pi-mobile-app/releases/latest"><img src="https://img.shields.io/badge/release-APK%20download-a99afb?logo=android&logoColor=white" alt="Download APK" /></a>
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" />
   <img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2022-339933?logo=node.js&logoColor=white" alt="Node.js 22+" />
@@ -56,7 +56,7 @@ Requires Node.js 22+ and [`pi`](https://pi.dev) installed. No repository clone, 
 pi install git:github.com/offclocklabs/pi-mobile-app
 ```
 
-This tracks `main`, so `pi update --extensions` picks up new commits. To pin this exact release instead, use `pi install git:github.com/offclocklabs/pi-mobile-app@v0.11.2` (pinned tags stay fixed and must be reinstalled with a newer tag).
+This tracks `main`, so `pi update --extensions` picks up new commits. To pin this exact release instead, use `pi install git:github.com/offclocklabs/pi-mobile-app@v0.11.3` (pinned tags stay fixed and must be reinstalled with a newer tag).
 
 Start `pi` in any project and run:
 
@@ -77,7 +77,7 @@ Inside pi you can also control the server without leaving the prompt:
 
 After an extension update, run `/reload` inside pi (or restart pi) so the new `/mobile-server` commands are loaded.
 
-- **Update:** run `pi update --extensions` (unpinned installs follow `main`). After an update, run `/reload` inside pi or restart pi to load the new extension code. If you installed a pinned tag such as `@v0.11.2`, run `pi install git:github.com/offclocklabs/pi-mobile-app` once to switch to the unpinned source; future `pi update --extensions` calls will then update it automatically.
+- **Update:** run `pi update --extensions` (unpinned installs follow `main`). After an update, run `/reload` inside pi or restart pi to load the new extension code. If you installed a pinned tag such as `@v0.11.3`, run `pi install git:github.com/offclocklabs/pi-mobile-app` once to switch to the unpinned source; future `pi update --extensions` calls will then update it automatically.
 - **Remove:** `pi remove git:github.com/offclocklabs/pi-mobile-app`.
 - **Private repository note:** if the repository is not public, authenticate `git` on the computer first (`gh auth setup-git`) so Pi can clone it.
 - **Pi package gallery ready:** the root package declares `"keywords": ["pi-package"]`, `pi.extensions`, `pi.changelogPath` and ships the prebuilt PWA (`web/dist`); publish it to npm to make `pi install npm:pi-mobile-app` available in the [Pi package gallery](https://pi.dev/packages).
@@ -650,7 +650,7 @@ Contributions are very welcome! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
 ## Changelog
 
-Full version history is in [`CHANGELOG.md`](CHANGELOG.md). Latest version: **0.11.2** (Android adaptive launcher icon sized inside the safe zone; attach any file type in chat — images stay inline for vision, all other files upload to the hub with a path listed for pi — plus selected-text quote/inline reply, archived sessions, visible project folders, drawer grouping by project or manual folders, pinned/favorite sessions, project filtering, centralized approval inbox, real Git changes sheet, multi-session split view, multiple-computer switching, Session details panel/sheet, connected tool timeline and refreshed tour GIF/screenshots).
+Full version history is in [`CHANGELOG.md`](CHANGELOG.md). Latest version: **0.11.3** (deduplicated/grouped finish notifications with tray badge cleanup on resume; Android adaptive launcher icon sized inside the safe zone; attach any file type in chat — images stay inline for vision, all other files upload to the hub with a path listed for pi — plus selected-text quote/inline reply, archived sessions, visible project folders, drawer grouping by project or manual folders, pinned/favorite sessions, project filtering, centralized approval inbox, real Git changes sheet, multi-session split view, multiple-computer switching, Session details panel/sheet, connected tool timeline and refreshed tour GIF/screenshots).
 
 ## License
 
