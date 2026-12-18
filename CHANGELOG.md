@@ -15,15 +15,16 @@ All notable changes to this project are documented here. The format follows
   creator in the README and web README.
 
 ### Added
-- **Private-by-design commercial video in the README**: added the 32-second
-  vertical commercial (`Pi-Mobile-Private-EN.mp4`) to the **Watch the
-  commercial** section in `README.md` and `web/README.md`. The clip was
-  re-encoded to 6.8 MB (1080×1920, H.264/AAC, with sound) to fit GitHub's
-  10 MB video attachment limit, uploaded to GitHub user attachments, and
-  embedded as a bare `user-attachments` URL inside a centered 380 px table
-  cell so GitHub renders its native inline player centered (GitHub starts it
-  muted; unmute in the player for sound). A compressed copy stays versioned at
-  `docs/media/Pi-Mobile-Private-EN.mp4` as a direct fallback link.
+- **Private-by-design commercial video in the README**: updated the 32-second
+  vertical commercial (`Pi-Mobile-EN-OffclockLabs.mp4`) to reference the
+  `offclocklabs` organization and embedded it in the **Watch the commercial**
+  section of `README.md` and `web/README.md`. The clip was re-encoded to
+  6.7 MB (1080×1920, H.264/AAC, with sound) to fit GitHub's 10 MB video
+  attachment limit, uploaded to GitHub user attachments, and embedded as a
+  bare `user-attachments` URL inside a centered 380 px table cell so GitHub
+  renders its native inline player centered (GitHub starts it muted; unmute
+  in the player for sound). A compressed copy stays versioned at
+  `docs/media/Pi-Mobile-EN-OffclockLabs.mp4` as a direct fallback link.
 - **README privacy emphasis**: tagline, introduction and `web/README.md` now
   state **"Private by design — nothing goes to the cloud"** — sessions,
   transcripts, uploads and approvals stay on the user's computer and traffic

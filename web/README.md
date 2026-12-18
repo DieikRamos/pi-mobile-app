@@ -12,14 +12,14 @@ The web version of Pi Mobile is an **installable PWA** built with **React 19 + V
 <tr>
 <td>
 
-https://github.com/user-attachments/assets/e9596efc-213c-4af0-920b-a479902bf4b9
+https://github.com/user-attachments/assets/7811a382-2ac1-4069-b957-3f7020baeeed
 
 </td>
 </tr>
 </table>
 
 <p align="center">
-  <sub><strong>Pi Mobile commercial</strong> — 32 seconds, with sound (unmute in the player) · <a href="../docs/media/Pi-Mobile-Private-EN.mp4">direct MP4</a></sub>
+  <sub><strong>Pi Mobile commercial</strong> — 32 seconds, with sound (unmute in the player) · <a href="../docs/media/Pi-Mobile-EN-OffclockLabs.mp4">direct MP4</a></sub>
   <br/>
   <sub><strong>Private by design — nothing goes to the cloud.</strong> Your Pi stream stays on your computer and travels only over a trusted LAN or private VPN. No cloud uploads. No telemetry. Away from home? Connect through a private VPN such as Tailscale.</sub>
 </p>
