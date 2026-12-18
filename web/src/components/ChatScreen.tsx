@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, Loader2, PanelLeft } from "lucide-react";
+import { ArrowDown, Loader2, PanelLeft, PanelRight } from "lucide-react";
 import type { CommandInfo, Connection, PromptImage } from "../types";
 import type { useBridge } from "../lib/useBridge";
 import { BUILTIN_COMMANDS, THINKING_DESCRIPTIONS, THINKING_LEVELS, mergeCommands } from "../lib/commands";
-import { homeShorten, modelLabel } from "../lib/format";
+import { baseName, homeShorten, modelLabel } from "../lib/format";
 import { ChoiceSheet } from "./ChoiceSheet";
 import { Composer } from "./Composer";
 import { DialogPrompt } from "./DialogPrompt";
@@ -12,25 +12,31 @@ import { MessageList } from "./MessageList";
 import { NewSessionSheet } from "./NewSessionSheet";
 import { SavedSessionsSheet } from "./SavedSessions";
 import { sessionTitle } from "./SessionList";
+import { SessionDetailsPanel, SessionDetailsSheet } from "./SessionDetails";
+import { LogoGlyph } from "./Logo";
 
 type ModelOption = { provider: string; id: string; name: string; reasoning?: boolean };
 
 // Slash commands handled by the app itself; they never carry image attachments.
 const APP_COMMANDS = new Set(["resume", "new", "model", "thinking", "compact", "name", "abort", "stop"]);
 
-function useIsDesktop(): boolean {
-  const [isDesktop, setIsDesktop] = useState(() => {
+function useMediaQuery(queryText: string): boolean {
+  const [matches, setMatches] = useState(() => {
     if (typeof window === "undefined") return false;
-    return window.matchMedia("(min-width: 1000px)").matches;
+    return window.matchMedia(queryText).matches;
   });
   useEffect(() => {
-    const query = window.matchMedia("(min-width: 1000px)");
-    const onChange = () => setIsDesktop(query.matches);
+    const query = window.matchMedia(queryText);
+    const onChange = () => setMatches(query.matches);
     onChange();
     query.addEventListener?.("change", onChange);
     return () => query.removeEventListener?.("change", onChange);
-  }, []);
-  return isDesktop;
+  }, [queryText]);
+  return matches;
+}
+
+function useIsDesktop(): boolean {
+  return useMediaQuery("(min-width: 1000px)");
 }
 
 export function ChatScreen({
@@ -64,7 +70,10 @@ export function ChatScreen({
     resumeSession,
   } = bridge;
   const isDesktop = useIsDesktop();
+  const isWide = useMediaQuery("(min-width: 1400px)");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(() => isWide);
+  const [detailsSheetOpen, setDetailsSheetOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
@@ -83,6 +92,7 @@ export function ChatScreen({
   const title = summary ? sessionTitle(summary) : "Session";
   const model = modelLabel(summary?.model);
   const cwd = homeShorten(summary?.cwd);
+  const project = baseName(summary?.cwd);
   const status = detail?.status || summary?.status || "idle";
   const sleeping = Boolean(detail?.sleeping ?? summary?.sleeping);
   const online = state.phase === "online";
@@ -91,9 +101,9 @@ export function ChatScreen({
     : sleeping
       ? "sleeping"
       : status === "running"
-        ? "working"
+        ? "running"
         : status === "waiting"
-          ? "waiting for you"
+          ? "waiting"
           : "idle";
   const statusClass = !online ? "offline" : sleeping ? "sleeping" : status;
 
@@ -124,7 +134,16 @@ export function ChatScreen({
   useEffect(() => {
     nearBottomRef.current = true;
     setNearBottom(true);
+    setDetailsSheetOpen(false);
   }, [state.activeId]);
+
+  useEffect(() => {
+    setDetailsOpen(isWide);
+  }, [isWide]);
+
+  useEffect(() => {
+    if (isDesktop) setDetailsSheetOpen(false);
+  }, [isDesktop]);
 
   // Command catalog for the current session (pi commands + built-in app shortcuts).
   useEffect(() => {
@@ -283,11 +302,26 @@ export function ChatScreen({
           )}
           <div className="topbar-title">
             <div className="topbar-name">{title}</div>
-            <div className="topbar-sub">{[model, cwd].filter(Boolean).join(" · ") || "pi"}</div>
+            <div className="topbar-sub">{[project, model].filter(Boolean).join(" · ") || "pi"}</div>
           </div>
-          <div className={`status-pill status-${statusClass}`} title={statusLabel}>
-            <span className={`status-dot status-${statusClass}`} aria-hidden="true" />
-            <span>{statusLabel}</span>
+          <div className="topbar-actions">
+            <div className={`status-pill status-${statusClass}`} title={statusLabel}>
+              <span className={`status-dot status-${statusClass}`} aria-hidden="true" />
+              <span>{statusLabel}</span>
+            </div>
+            <button
+              type="button"
+              className="icon-btn topbar-details-btn"
+              aria-label="Session details"
+              aria-pressed={isDesktop ? detailsOpen : detailsSheetOpen}
+              title="Session details"
+              onClick={() => {
+                if (isDesktop) setDetailsOpen((value) => !value);
+                else setDetailsSheetOpen(true);
+              }}
+            >
+              <PanelRight size={17} />
+            </button>
           </div>
         </div>
       </header>
@@ -298,24 +332,26 @@ export function ChatScreen({
         </div>
       )}
 
-      <div className="messages" ref={scrollRef} onScroll={handleScroll}>
-        <div className="messages-inner">
-          {detail ? (
-            <MessageList detail={detail} />
-          ) : (
-            <div className="session-loading">
-              <Loader2 className="spin" size={22} />
-              <span>Loading session…</span>
-            </div>
-          )}
+      <div className="messages-region">
+        <div className="messages" ref={scrollRef} onScroll={handleScroll}>
+          <div className="messages-inner">
+            {detail ? (
+              <MessageList detail={detail} />
+            ) : (
+              <div className="session-loading">
+                <LogoGlyph size={24} />
+                <span><Loader2 className="spin" size={13} /> Loading session…</span>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
 
-      {!nearBottom && (
-        <button type="button" className="jump-btn" onClick={() => scrollToBottom(true)}>
-          <ArrowDown size={15} /> Jump to latest
-        </button>
-      )}
+        {!nearBottom && (
+          <button type="button" className="jump-btn" onClick={() => scrollToBottom(true)}>
+            <ArrowDown size={15} /> Jump to latest
+          </button>
+        )}
+      </div>
 
       <Composer
         status={status}
@@ -355,6 +391,25 @@ export function ChatScreen({
       )}
 
       </main>
+
+      {isDesktop && detailsOpen && (
+        <SessionDetailsPanel
+          detail={detail}
+          summary={summary}
+          online={online}
+          onClose={() => setDetailsOpen(false)}
+        />
+      )}
+
+      {!isDesktop && (
+        <SessionDetailsSheet
+          open={detailsSheetOpen}
+          detail={detail}
+          summary={summary}
+          online={online}
+          onClose={() => setDetailsSheetOpen(false)}
+        />
+      )}
 
       {!isDesktop && (
         <Drawer

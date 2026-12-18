@@ -123,6 +123,7 @@ const baseMessages = [
       { type: "thinking", thinking: "I need to see how the middleware handles tokens today. I will run the auth suite first to get a baseline." },
       { type: "text", text: "I will start by running the auth tests to get a baseline." },
       { type: "toolCall", id: "call_demo_1", name: "bash", arguments: { command: "npm test -- auth" } },
+      { type: "toolCall", id: "call_demo_1b", name: "read", arguments: { path: "package.json", limit: 40 } },
     ],
     stopReason: "toolUse",
     provider: "anthropic",
@@ -137,6 +138,14 @@ const baseMessages = [
     content: [{ type: "text", text: "PASS src/auth.test.ts\n  ✓ accepts valid token (3 ms)\n  ✓ rejects expired token (1 ms)\n\nTest Suites: 1 passed, 1 total\nTests: 2 passed, 2 total\nTime: 1.42 s" }],
     isError: false,
     timestamp: now - 178000,
+  },
+  {
+    role: "toolResult",
+    toolCallId: "call_demo_1b",
+    toolName: "read",
+    content: [{ type: "text", text: "{\n  \"name\": \"pi-mobile-app\",\n  \"version\": \"0.7.0\",\n  \"scripts\": {\n    \"test:visual\": \"node scripts/visual-check.mjs\"\n  }\n}" }],
+    isError: false,
+    timestamp: now - 178500,
   },
   {
     role: "assistant",
@@ -611,6 +620,47 @@ check("chat shows session title and model", (await page.locator(".topbar-name").
 check("tool cards rendered from snapshot", (await page.locator(".tool").count()) >= 2);
 check("markdown code block rendered", (await page.locator(".md .code-block").count()) >= 1);
 
+// 3a. Consecutive tool calls share a connected, collapsible timeline group.
+const toolGroup = page.locator(".tool-group.multi").first();
+await toolGroup.scrollIntoViewIfNeeded();
+await sleep(300);
+await shot("39-tool-timeline.png");
+check(
+  "consecutive tool calls are grouped in a chronological timeline",
+  (await toolGroup.locator(".tool").count()) === 2 &&
+    (await toolGroup.locator(".tool-group-toggle").getAttribute("aria-expanded")) === "true" &&
+    (await toolGroup.innerText()).includes("Collapse tool calls"),
+);
+await toolGroup.locator(".tool-group-toggle").click();
+await sleep(220);
+check(
+  "completed tool group collapses and restores",
+  (await toolGroup.locator(".tool").count()) === 0 &&
+    (await toolGroup.locator(".tool-group-toggle").getAttribute("aria-expanded")) === "false" &&
+    (await toolGroup.locator(".tool-group-toggle").innerText()).includes("Show 2 tool calls"),
+);
+await toolGroup.locator(".tool-group-toggle").click();
+await page.waitForSelector(".tool-group.multi .tool");
+await sleep(150);
+
+// 3b. Mobile session details sheet exposes real session metadata.
+await page.locator('button[aria-label="Session details"]').click();
+await page.waitForSelector(".details-sheet", { timeout: 5000 });
+await sleep(300);
+await shot("38-mobile-details.png");
+const detailsSheetText = (await page.locator(".details-sheet").innerText()).toLowerCase();
+check(
+  "mobile session details sheet shows real project/model/activity data",
+  detailsSheetText.includes("project") &&
+    detailsSheetText.includes("claude sonnet 4.5") &&
+    detailsSheetText.includes("files involved") &&
+    detailsSheetText.includes("recent activity"),
+  detailsSheetText.slice(0, 200),
+);
+await page.locator('.details-sheet button[aria-label="Close"]').click();
+await page.waitForSelector(".details-sheet", { state: "detached" });
+await sleep(150);
+
 // 3b. Images (user attachment + tool result) render inline, link opens outside the app.
 await page.waitForFunction(() => {
   const img = document.querySelector(".msg-user .image-thumb .msg-image");
@@ -822,6 +872,42 @@ check(
   desktopChat.messagesW >= 700 && desktopChat.messagesW <= 1100,
   JSON.stringify(desktopChat),
 );
+
+// 13a. Wide desktop workspace adds a collapsible session details panel.
+await page.setViewportSize({ width: 1600, height: 900 });
+await page.waitForSelector(".session-details-panel", { timeout: 5000 });
+await sleep(450);
+await shot("37-desktop-workspace.png");
+const desktopWide = await page.evaluate(() => {
+  const shell = document.querySelector(".chat-shell")?.getBoundingClientRect();
+  const sidebar = document.querySelector(".desktop-sidebar")?.getBoundingClientRect();
+  const main = document.querySelector(".chat-main")?.getBoundingClientRect();
+  const details = document.querySelector(".session-details-panel")?.getBoundingClientRect();
+  return {
+    shellW: shell?.width || 0,
+    sidebarW: sidebar?.width || 0,
+    mainW: main?.width || 0,
+    detailsW: details?.width || 0,
+    detailsText: document.querySelector(".session-details-panel")?.textContent || "",
+    scrollW: document.documentElement.scrollWidth,
+    innerW: window.innerWidth,
+  };
+});
+check(
+  "wide desktop workspace shows a collapsible session details panel with real data",
+  desktopWide.shellW >= 1560 &&
+    desktopWide.sidebarW >= 300 &&
+    desktopWide.mainW >= 800 &&
+    desktopWide.detailsW >= 280 &&
+    desktopWide.detailsText.includes("Project") &&
+    desktopWide.detailsText.includes("DeepSeek V4.1 Flash") &&
+    desktopWide.scrollW <= desktopWide.innerW + 1,
+  JSON.stringify(desktopWide),
+);
+await page.setViewportSize({ width: 1280, height: 900 });
+await page.waitForFunction(() => !document.querySelector(".session-details-panel"), null, { timeout: 5000 });
+check("desktop session details panel collapses when horizontal space is limited", (await page.locator(".session-details-panel").count()) === 0);
+await sleep(300);
 await page.locator(".desktop-sidebar .ghost-btn", { hasText: "All sessions" }).click();
 await page.waitForSelector(".sessions-page");
 await sleep(450);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, History, Loader2, Radio, Search, X } from "lucide-react";
+import { AlertCircle, ChevronRight, History, Loader2, Radio, Search, X } from "lucide-react";
 import type { SavedSession } from "../types";
 import { baseName, homeShorten, relativeTime } from "../lib/format";
 
@@ -38,7 +38,6 @@ export function SavedSessionCard({
         </span>
         {session.preview && <span className="session-preview">{session.preview}</span>}
         <span className="session-meta">
-          <span className="meta-item">{baseName(session.cwd) || "—"}</span>
           {session.model?.id && <span className="meta-item">{session.model.name || session.model.id}</span>}
           <span className="meta-item">
             {session.messageCount} {session.messageCount === 1 ? "message" : "messages"}
@@ -46,6 +45,7 @@ export function SavedSessionCard({
           {session.live && <span className="meta-badge live">live</span>}
         </span>
       </span>
+      <ChevronRight size={15} className="session-chev" aria-hidden="true" />
     </button>
   );
 }

@@ -264,17 +264,16 @@ export function SessionsScreen({
           <div className="aside-top">
             <div className="page-title-row">
               <h1 className="page-title">Sessions</h1>
+              <button
+                type="button"
+                className="new-session-btn"
+                onClick={() => setNewOpen(true)}
+                disabled={!online}
+              >
+                <Plus size={15} />
+                <span className="new-session-title">New session</span>
+              </button>
             </div>
-
-            <button
-              type="button"
-              className="new-session-btn"
-              onClick={() => setNewOpen(true)}
-              disabled={!online}
-            >
-              <Plus size={16} />
-              <span className="new-session-title">New session</span>
-            </button>
 
             <label className="search-field">
               <Search size={14} aria-hidden="true" />
@@ -302,10 +301,6 @@ export function SessionsScreen({
           </div>
 
           <div className="aside-connection">
-            {!settingsOpen && (
-              <HostCard conn={conn} hostname={hostname} online={online} onUnpair={onUnpair} compact />
-            )}
-
             {androidBrowser && (
               <a className="android-app-cta" href={ANDROID_APK_URL} download rel="noopener noreferrer">
                 <span className="android-app-cta-icon">
@@ -335,10 +330,7 @@ export function SessionsScreen({
 
         <div className="sessions-columns">
           <section className="sessions-section active-section">
-            <div className="section-head">
-              <h2>Active sessions</h2>
-              <span className="count-chip">{hasQuery ? visibleSessions.length : sessions.length}</span>
-            </div>
+            <h2 className="sr-only">Active sessions</h2>
 
             {sessions.length === 0 ? (
               <EmptySessions />
@@ -351,7 +343,12 @@ export function SessionsScreen({
                     <span className="group-label">{group.label}</span>
                     <span className="group-count">{group.items.length}</span>
                   </div>
-                  <SessionList sessions={group.items} activeId={state.activeId} onSelect={selectSession} />
+                  <SessionList
+                    sessions={group.items}
+                    activeId={state.activeId}
+                    onSelect={selectSession}
+                    grouped
+                  />
                 </div>
               ))
             )}
@@ -412,7 +409,17 @@ export function SessionsScreen({
       </div>
 
       <footer className="sessions-foot">
-        <span className="foot-dot" /> Local-first · conventions stay on your machine
+        <button
+          type="button"
+          className="connection-footer"
+          onClick={() => setSettingsOpen((value) => !value)}
+          aria-expanded={settingsOpen}
+          title="Connection settings"
+        >
+          <span className={`status-dot status-${online ? "ready" : "offline"}`} aria-hidden="true" />
+          <span>{online ? `Connected to ${hostname || "your pi"}` : "Reconnecting to pi"}</span>
+        </button>
+        <span className="foot-local">Local-first · no cloud</span>
         {!isNativeShell() && !androidBrowser && (
           <a className="apk-link small" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
             Download Android APK

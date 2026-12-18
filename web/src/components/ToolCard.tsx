@@ -1,62 +1,12 @@
 import { useState } from "react";
-import {
-  Bot,
-  Check,
-  ChevronDown,
-  Clock,
-  Code2,
-  Copy,
-  FilePen,
-  FilePlus2,
-  FileText,
-  Folder,
-  FolderSearch,
-  Globe,
-  Loader2,
-  Search,
-  Terminal,
-  Wrench,
-  X,
-} from "lucide-react";
+import { Check, ChevronDown, Clock, Copy, Loader2, X } from "lucide-react";
 import type { AgentMessage, ContentBlock, ToolCallBlock, ToolRun } from "../types";
 import { formatDuration, prettyArgs, stripAnsi, toolArgs, toolSummary } from "../lib/format";
+import { copyText } from "../lib/clipboard";
 import { ImageBlock } from "./ImageBlock";
 import { LinkifiedText } from "./LinkifiedText";
 
-function ToolIcon({ name }: { name: string }) {
-  const props = { size: 15, strokeWidth: 1.8 };
-  switch (name) {
-    case "bash":
-    case "powershell":
-      return <Terminal {...props} />;
-    case "read":
-      return <FileText {...props} />;
-    case "write":
-      return <FilePlus2 {...props} />;
-    case "edit":
-      return <FilePen {...props} />;
-    case "grep":
-      return <Search {...props} />;
-    case "find":
-      return <FolderSearch {...props} />;
-    case "ls":
-      return <Folder {...props} />;
-    case "web_search":
-    case "fetch_content":
-    case "web_fetch":
-      return <Globe {...props} />;
-    case "codemode":
-      return <Code2 {...props} />;
-    case "subagent":
-    case "agent":
-    case "task":
-      return <Bot {...props} />;
-    default:
-      return <Wrench {...props} />;
-  }
-}
-
-function actionLabel(name: string): string {
+export function actionLabel(name: string): string {
   switch (name) {
     case "bash":
     case "powershell":
@@ -88,31 +38,6 @@ function actionLabel(name: string): string {
   }
 }
 
-async function copyToClipboard(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    /* fall through */
-  }
-  try {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
-    area.focus();
-    area.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(area);
-    return ok;
-  } catch {
-    return false;
-  }
-}
-
 export function toolStatus(
   block: ToolCallBlock,
   resultMessage: AgentMessage | undefined,
@@ -134,7 +59,7 @@ export function ToolCard({
   run?: ToolRun;
 }) {
   const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"args" | "output" | null>(null);
   const name = block.name || "tool";
   const action = actionLabel(name);
   const showRawName = action.toLowerCase() !== name.toLowerCase();
@@ -162,7 +87,8 @@ export function ToolCard({
     : "";
   const output = resultText || stripAnsi(run?.output || "");
   const duration = formatDuration(run?.durationMs);
-  const hasDetails = Boolean(Object.keys(args).length || output || resultImages.length || block._partialArgs);
+  const argsText = Object.keys(args).length > 0 ? prettyArgs(args) : "";
+  const hasDetails = Boolean(argsText || output || resultImages.length || block._partialArgs);
 
   const showPreview = name === "bash" || name === "powershell" || name === "codemode";
   const lastLine = (() => {
@@ -178,14 +104,15 @@ export function ToolCard({
         ? "completed"
         : status === "error"
           ? "failed"
-          : "queued";
+          : "waiting";
 
-  const copyOutput = async () => {
-    if (!output) return;
-    const ok = await copyToClipboard(output);
+  const copySection = async (kind: "args" | "output") => {
+    const value = kind === "args" ? argsText : output;
+    if (!value) return;
+    const ok = await copyText(value);
     if (!ok) return;
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1400);
+    setCopied(kind);
+    window.setTimeout(() => setCopied(null), 1400);
   };
 
   return (
@@ -197,20 +124,20 @@ export function ToolCard({
         aria-expanded={open}
         title={`${name} — ${statusLabel}`}
       >
-        <span className="tool-icon" aria-hidden="true">
-          <ToolIcon name={name} />
+        <span className={`tool-icon tool-icon-${status}`} aria-hidden="true">
+          {status === "running" && <Loader2 size={13} className="spin" />}
+          {status === "done" && <Check size={14} />}
+          {status === "error" && <X size={14} />}
+          {status === "pending" && <Clock size={13} />}
         </span>
         <span className="tool-heading">
           <span className="tool-name">{action}</span>
           {showRawName && <span className="tool-raw">{name}</span>}
           {summary && <span className="tool-summary">{summary}</span>}
+          <span className="sr-only"> — {statusLabel}</span>
         </span>
         <span className="tool-side">
           {duration && status !== "running" && <span className="tool-duration">{duration}</span>}
-          {status === "running" && <Loader2 size={14} className="spin tool-spin" aria-label={statusLabel} />}
-          {status === "done" && <Check size={15} className="tool-ok" aria-label={statusLabel} />}
-          {status === "error" && <X size={15} className="tool-fail" aria-label={statusLabel} />}
-          {status === "pending" && <Clock size={14} className="tool-pending" aria-label={statusLabel} />}
           {hasDetails && <ChevronDown size={14} className={`tool-chev ${open ? "open" : ""}`} aria-hidden="true" />}
         </span>
       </button>
@@ -230,10 +157,15 @@ export function ToolCard({
 
       {open && (
         <div className="tool-body">
-          {Object.keys(args).length > 0 && (
+          {argsText && (
             <div className="tool-section">
-              <div className="tool-label">Arguments</div>
-              <pre className="tool-pre">{prettyArgs(args)}</pre>
+              <div className="tool-section-head">
+                <div className="tool-label">Arguments</div>
+                <button type="button" className="copy-btn" onClick={() => void copySection("args")}>
+                  <Copy size={11} /> {copied === "args" ? "Copied" : "Copy"}
+                </button>
+              </div>
+              <pre className="tool-pre">{argsText}</pre>
             </div>
           )}
           {(output || ((status === "running" || status === "error") && resultImages.length === 0)) && (
@@ -241,8 +173,8 @@ export function ToolCard({
               <div className="tool-section-head">
                 <div className="tool-label">{status === "running" ? "Output (live)" : "Output"}</div>
                 {output && (
-                  <button type="button" className="copy-btn" onClick={() => void copyOutput()}>
-                    <Copy size={11} /> {copied ? "Copied" : "Copy output"}
+                  <button type="button" className="copy-btn" onClick={() => void copySection("output")}>
+                    <Copy size={11} /> {copied === "output" ? "Copied" : "Copy output"}
                   </button>
                 )}
               </div>

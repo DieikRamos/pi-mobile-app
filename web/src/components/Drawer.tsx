@@ -1,10 +1,11 @@
-import { useEffect } from "react";
-import { LayoutGrid, Plus, Power, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { LayoutGrid, Plus, Power, Search, X } from "lucide-react";
 import type { Connection } from "../types";
 import type { useBridge } from "../lib/useBridge";
+import { baseName, modelLabel } from "../lib/format";
 import { HostCard } from "./HostCard";
-import { LogoMark, Wordmark } from "./Logo";
-import { SessionList } from "./SessionList";
+import { LogoGlyph, Wordmark } from "./Logo";
+import { SessionList, sessionTitle } from "./SessionList";
 
 export function Drawer({
   open,
@@ -27,6 +28,7 @@ export function Drawer({
 }) {
   const { state, sessions, detail, selectSession, closeSession } = bridge;
   const sidebar = variant === "sidebar";
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     if (!open || sidebar) return;
@@ -36,6 +38,25 @@ export function Drawer({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose, sidebar]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return sessions;
+    return sessions.filter((session) =>
+      [
+        sessionTitle(session),
+        session.cwd,
+        baseName(session.cwd),
+        session.preview,
+        modelLabel(session.model),
+        session.status,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [sessions, query]);
 
   if (!open && !sidebar) return null;
 
@@ -51,7 +72,7 @@ export function Drawer({
     >
       <div className="drawer-head">
         <div className="brand-row small">
-          <LogoMark size={26} />
+          <LogoGlyph size={22} />
           <Wordmark />
         </div>
         <button type="button" className="icon-btn drawer-close-btn" onClick={onClose} aria-label="Close">
@@ -67,6 +88,25 @@ export function Drawer({
           onUnpair={onUnpair}
           compact
         />
+
+        <label className="search-field drawer-search">
+          <Search size={14} aria-hidden="true" />
+          <input
+            className="search-input"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search sessions…"
+            aria-label="Search sessions"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+          {query && (
+            <button type="button" className="search-clear" aria-label="Clear search" onClick={() => setQuery("")}>
+              <X size={13} />
+            </button>
+          )}
+        </label>
 
         <div className="drawer-section-head">
           <span className="drawer-section-title">Sessions</span>
@@ -87,14 +127,19 @@ export function Drawer({
           </div>
         )}
         {sessions.length > 0 ? (
-          <SessionList
-            sessions={sessions}
-            activeId={state.activeId}
-            onSelect={(id) => {
-              selectSession(id);
-              onClose();
-            }}
-          />
+          filtered.length > 0 ? (
+            <SessionList
+              sessions={filtered}
+              activeId={state.activeId}
+              grouped
+              onSelect={(id) => {
+                selectSession(id);
+                onClose();
+              }}
+            />
+          ) : (
+            <div className="drawer-empty">No sessions match “{query.trim()}”.</div>
+          )
         ) : (
           <div className="drawer-empty">
             No active sessions. Run <code>pi</code> and type <code>/mobile</code> on the computer.

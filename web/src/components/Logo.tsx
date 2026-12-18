@@ -36,6 +36,28 @@ export function LogoMark({ size = 40, className }: { size?: number; className?: 
   );
 }
 
+/** Simplified pi glyph for favicons, compact navigation, activity and loading states. */
+export function LogoGlyph({ size = 20, className }: { size?: number; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      className={`logo-glyph ${className || ""}`.trim()}
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 7h16" />
+      <path d="M8.2 7c-.6 4.4-1.8 7.9-4.2 10.5" />
+      <path d="M15.2 7v6.1c0 2.2 1.1 3.3 2.8 3.3.9 0 1.7-.3 2.3-.8" />
+    </svg>
+  );
+}
+
 export function Wordmark() {
   return (
     <div className="wordmark">

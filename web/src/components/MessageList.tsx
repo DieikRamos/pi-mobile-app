@@ -3,7 +3,7 @@ import { Hand, Loader2 } from "lucide-react";
 import type { SessionDetail } from "../types";
 import { formatElapsed } from "../lib/format";
 import { collectToolState, renderMessage } from "./MessageItem";
-import { LogoMark } from "./Logo";
+import { LogoGlyph, LogoMark } from "./Logo";
 
 function WorkingIndicator({ status, startedAt }: { status: "running" | "waiting"; startedAt: number }) {
   const [now, setNow] = useState(Date.now());
@@ -13,7 +13,9 @@ function WorkingIndicator({ status, startedAt }: { status: "running" | "waiting"
   }, []);
   return (
     <div className="working">
-      <div className="assistant-avatar active">π</div>
+      <div className="assistant-avatar active">
+        <LogoGlyph size={14} />
+      </div>
       <div className="working-body">
         <Loader2 size={14} className="spin working-spin" />
         <span>{status === "waiting" ? "waiting for your input" : "pi is working"}</span>

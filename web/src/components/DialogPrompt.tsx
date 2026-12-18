@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Hand } from "lucide-react";
+import { AlertCircle, AlertTriangle } from "lucide-react";
 import type { DialogResponse, UiPrompt } from "../types";
+import { baseName } from "../lib/format";
 
 type ActivePrompt = NonNullable<UiPrompt> & { requestId: string };
 
@@ -105,15 +106,25 @@ export function DialogPrompt({
         <div className="sheet-handle" />
         <div className="dialog-badge">
           <span className="dialog-badge-label">
-            <Hand size={12} /> Agent request
+            <AlertTriangle size={12} /> Action required
           </span>
           <span className="dialog-kind">{KIND_LABEL[kind] || "Request"}</span>
           {remaining !== null && <span className="dialog-timer">{remaining}s</span>}
         </div>
-        <div className="dialog-context">
-          {sessionName || "Session"}
-          {cwd ? <span className="dialog-context-path"> · {cwd}</span> : null}
-        </div>
+        {(cwd || sessionName) && (
+          <div className="dialog-context">
+            {cwd && (
+              <span className="dialog-context-item">
+                <span className="dialog-context-label">Project</span> {baseName(cwd) || cwd}
+              </span>
+            )}
+            {sessionName && (
+              <span className="dialog-context-item">
+                <span className="dialog-context-label">Session</span> {sessionName}
+              </span>
+            )}
+          </div>
+        )}
         <h2 className="dialog-title" id="dialog-title">
           {prompt.title || "Pi needs a decision"}
         </h2>

@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
-  AtSign,
   Brain,
+  ChevronDown,
   Cpu,
   FileText,
-  ImagePlus,
   Loader2,
-  Slash,
+  Paperclip,
   Square,
   X,
 } from "lucide-react";
@@ -477,7 +476,7 @@ export function Composer({
             className="composer-input"
             value={text}
             rows={1}
-            placeholder={busy ? "Steer the agent or send another instruction…" : "Message pi…"}
+            placeholder={busy ? "Steer the agent…" : "Message or steer the agent..."}
             aria-label="Message"
             onChange={(event) => {
               setText(event.target.value);
@@ -501,28 +500,26 @@ export function Composer({
                 disabled={sending || preparing > 0 || attachments.length >= MAX_ATTACHMENTS}
                 onClick={() => fileInputRef.current?.click()}
               >
-                <ImagePlus size={15} strokeWidth={1.8} />
+                <Paperclip size={15} strokeWidth={1.8} />
                 <span>Attach</span>
               </button>
               <button
                 type="button"
-                className="composer-tool-btn"
+                className="composer-tool-btn composer-shortcut"
                 aria-label="Mention a file"
                 title="Mention a file (@)"
                 onClick={() => insertShortcut("@")}
               >
-                <AtSign size={15} strokeWidth={1.8} />
-                <span className="sr-only">Mention a file</span>
+                <span aria-hidden="true">@</span>
               </button>
               <button
                 type="button"
-                className="composer-tool-btn"
+                className="composer-tool-btn composer-shortcut"
                 aria-label="Run a command"
                 title="Commands (/)"
                 onClick={() => insertShortcut("/")}
               >
-                <Slash size={15} strokeWidth={1.8} />
-                <span className="sr-only">Commands</span>
+                <span aria-hidden="true">/</span>
               </button>
             </div>
 
@@ -550,7 +547,8 @@ export function Composer({
                 disabled={!canSend}
                 onClick={() => void submit()}
               >
-                <ArrowUp size={17} strokeWidth={2.2} />
+                <ArrowUp size={15} strokeWidth={2.2} />
+                <span>{busy ? "Steer" : "Send"}</span>
               </button>
             </div>
           </div>
@@ -565,8 +563,9 @@ export function Composer({
               disabled={!onPickModel}
               title="Change model"
             >
-              <Cpu size={12} strokeWidth={1.8} />
+              <Cpu size={13} strokeWidth={1.8} />
               <span>{model || "Model"}</span>
+              <ChevronDown size={13} strokeWidth={1.8} aria-hidden="true" />
             </button>
           )}
           {(onPickThinking || thinkingLevel) && (
@@ -577,12 +576,17 @@ export function Composer({
               disabled={!onPickThinking}
               title="Change reasoning level"
             >
-              <Brain size={12} strokeWidth={1.8} />
-              <span>{thinkingLevel || "Thinking"}</span>
+              <Brain size={13} strokeWidth={1.8} />
+              <span>
+                {thinkingLevel
+                  ? thinkingLevel.charAt(0).toUpperCase() + thinkingLevel.slice(1)
+                  : "Thinking"}
+              </span>
+              <ChevronDown size={13} strokeWidth={1.8} aria-hidden="true" />
             </button>
           )}
           {busy && (text.trim() || attachments.length > 0) && !paletteOpen && (
-            <span className="composer-hint">steer — pi gets this on the next turn</span>
+            <span className="composer-hint">Steer — pi gets this on the next turn</span>
           )}
         </div>
       </div>

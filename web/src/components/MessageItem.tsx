@@ -1,15 +1,47 @@
-import { AlertTriangle, Ban, CircleSlash, Info } from "lucide-react";
-import type { AgentMessage, ContentBlock, SessionDetail, ToolRun } from "../types";
+import { useState } from "react";
+import { AlertTriangle, Ban, Check, ChevronDown, ChevronUp, CircleSlash, Copy, Info } from "lucide-react";
+import type { AgentMessage, ContentBlock, SessionDetail, ToolCallBlock, ToolRun } from "../types";
 import { contentText } from "../lib/format";
+import { copyText } from "../lib/clipboard";
 import { ImageBlock } from "./ImageBlock";
 import { Markdown } from "./Markdown";
 import { ThinkingBlock } from "./ThinkingBlock";
-import { ToolCard } from "./ToolCard";
+import { ToolCard, toolStatus } from "./ToolCard";
 
 function blocksOf(message: AgentMessage): ContentBlock[] {
   if (Array.isArray(message.content)) return message.content as ContentBlock[];
   if (typeof message.content === "string" && message.content) return [{ type: "text", text: message.content }];
   return [];
+}
+
+function textsOf(message: AgentMessage): string {
+  return blocksOf(message)
+    .filter((block): block is Extract<ContentBlock, { type: "text" }> => block.type === "text")
+    .map((block) => block.text || "")
+    .join("\n\n")
+    .trim();
+}
+
+function CopyMessageButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  if (!text) return null;
+  const onCopy = async () => {
+    const ok = await copyText(text);
+    if (!ok) return;
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1400);
+  };
+  return (
+    <button
+      type="button"
+      className="msg-copy-btn"
+      onClick={() => void onCopy()}
+      aria-label={copied ? "Message copied" : "Copy message"}
+      title={copied ? "Copied" : "Copy message"}
+    >
+      {copied ? <Check size={13} /> : <Copy size={13} />}
+    </button>
+  );
 }
 
 export function UserMessage({ message }: { message: AgentMessage }) {
@@ -18,7 +50,10 @@ export function UserMessage({ message }: { message: AgentMessage }) {
   const images = blocks.filter((b): b is Extract<ContentBlock, { type: "image" }> => b.type === "image");
   return (
     <div className="msg-user">
-      <div className="msg-role">You</div>
+      <div className="msg-meta">
+        <span className="msg-role">You</span>
+        <CopyMessageButton text={textsOf(message)} />
+      </div>
       <div className="bubble">
         {images.map((block, index) => (
           <ImageBlock key={index} block={block} />
@@ -29,6 +64,46 @@ export function UserMessage({ message }: { message: AgentMessage }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+type ToolEntry = {
+  key: string;
+  block: ToolCallBlock;
+  resultMessage?: AgentMessage;
+  run?: ToolRun;
+  status: ReturnType<typeof toolStatus>;
+};
+
+function ToolTimeline({ entries }: { entries: ToolEntry[] }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const canCollapse = entries.length > 1 && entries.every((entry) => entry.status !== "running");
+  return (
+    <div className={`tool-group ${entries.length > 1 ? "multi" : ""} ${collapsed ? "collapsed" : ""}`}>
+      {!collapsed && (
+        <div className="tool-group-items">
+          {entries.map((entry) => (
+            <ToolCard
+              key={entry.key}
+              block={entry.block}
+              resultMessage={entry.resultMessage}
+              run={entry.run}
+            />
+          ))}
+        </div>
+      )}
+      {canCollapse && (
+        <button
+          type="button"
+          className="tool-group-toggle"
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed((value) => !value)}
+        >
+          {collapsed ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+          <span>{collapsed ? `Show ${entries.length} tool calls` : "Collapse tool calls"}</span>
+        </button>
+      )}
     </div>
   );
 }
@@ -48,30 +123,27 @@ export function AssistantMessage({
   const hasText = blocks.some((b) => b.type === "text" && b.text.trim().length > 0);
 
   const rendered: React.ReactNode[] = [];
-  let toolGroup: React.ReactNode[] = [];
+  let toolEntries: ToolEntry[] = [];
   let toolGroupKey = 0;
 
   const flushTools = () => {
-    if (toolGroup.length === 0) return;
-    rendered.push(
-      <div className="tool-group" key={`tools-${toolGroupKey++}`}>
-        {toolGroup}
-      </div>,
-    );
-    toolGroup = [];
+    if (toolEntries.length === 0) return;
+    rendered.push(<ToolTimeline key={`tools-${toolGroupKey++}`} entries={toolEntries} />);
+    toolEntries = [];
   };
 
   blocks.forEach((block, index) => {
     if (block.type === "toolCall") {
       const id = block.id || "";
-      toolGroup.push(
-        <ToolCard
-          key={block.id || index}
-          block={block}
-          resultMessage={id ? toolResults.get(id) : undefined}
-          run={id ? toolRuns[id] : undefined}
-        />,
-      );
+      const resultMessage = id ? toolResults.get(id) : undefined;
+      const run = id ? toolRuns[id] : undefined;
+      toolEntries.push({
+        key: block.id || String(index),
+        block,
+        resultMessage,
+        run,
+        status: toolStatus(block, resultMessage, run),
+      });
       return;
     }
     flushTools();
@@ -103,7 +175,10 @@ export function AssistantMessage({
 
   return (
     <div className="msg-assistant">
-      <div className="msg-role">Pi</div>
+      <div className="msg-meta">
+        <span className="msg-role">Pi</span>
+        <CopyMessageButton text={textsOf(message)} />
+      </div>
       <div className="assistant-body">
         {rendered}
 
@@ -133,7 +208,9 @@ export function AssistantMessage({
 export function ToolResultFallback({ message }: { message: AgentMessage }) {
   return (
     <div className="msg-assistant">
-      <div className="msg-role">Pi</div>
+      <div className="msg-meta">
+        <span className="msg-role">Pi</span>
+      </div>
       <div className="assistant-body">
         <ToolCard
           block={{ type: "toolCall", id: message.toolCallId, name: message.toolName, arguments: {} }}
